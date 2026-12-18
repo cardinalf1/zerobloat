@@ -69,13 +69,14 @@ MODULE_FORMAT.md   module JSON spec
 
 ### Tests
 
-The tests in `source/examples/` drive a built HTML file in headless Chrome with Playwright:
+The scripts in `source/examples/` drive a built HTML file in headless Chrome with Playwright. `smoke_test.py` takes the file as an argument:
 
 ```sh
 pip install playwright
 python3 source/examples/smoke_test.py zeroBloat.html
-python3 source/examples/blocks_test.py zeroBloat.html
 ```
+
+The other scripts (`blocks_test.py`, `feature_test.py`, `subject_test.py`, `wiki_test.py` and friends) are development checks with hard-coded paths at the top; edit those before running them.
 
 ## Licence
 

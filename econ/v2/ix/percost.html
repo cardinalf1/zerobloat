@@ -1,0 +1,21 @@
+<p class="mission"><b>Raise output</b> and watch who's above whom. MC (violet) is the next unit's cost, and the averages just follow it around.</p>
+<div id="g"></div><div id="s"></div><div id="note" class="note"></div>
+<script>
+const TFC=60,MC=q=>q*q-12*q+40,AVC=q=>q*q/3-6*q+40,AFC=q=>TFC/q,ATC=q=>AVC(q)+AFC(q);
+const g=Plot($('#g'),{x0:0,x1:14,y0:0,y1:60,h:360,xt:7,yt:6,yl:'Cost per unit (₹)',xl:'Output (Q) →'});
+let prev=null;
+function draw(q){g.clear();
+ g.fn(AFC,C.mint,{from:1,to:14,w:2});g.fn(AVC,C.coral,{from:.5,to:14});g.fn(ATC,C.blue,{from:1.2,to:14});g.fn(MC,C.violet,{from:1,to:13.6});
+ g.text(13.8,AFC(13.8),'AFC',C.mint,{dy:-6,anchor:'end',bold:1});g.text(14,AVC(14),'AVC',C.coral,{dx:-4,dy:16,anchor:'end',bold:1});
+ g.text(14,ATC(14),'ATC',C.blue,{dx:-4,dy:-6,anchor:'end',bold:1});g.text(13.2,MC(13.2),'MC',C.violet,{dx:-10,dy:0,anchor:'end',bold:1});
+ if(prev!==null&&prev!==q){g.dot(prev,MC(prev),C.ghost,4);g.dot(prev,ATC(prev),C.ghost,4)}
+ g.vline(q,C.ghost,'3 4');[[MC,C.violet],[AVC,C.coral],[ATC,C.blue],[AFC,C.mint]].forEach(([f,c])=>g.dot(q,f(q),c));
+ g.seg(q,AVC(q),q,ATC(q),C.y,{w:3});g.text(q,(AVC(q)+ATC(q))/2,'AFC gap',C.y,{dx:8,dy:4,size:12});
+ let n,lk=true;
+ if(q==6)n='<b>MC is at its minimum (Q = 6).</b> MC bottoms out first. It\'s the impatient one of the family. AVC and ATC are still falling because MC is still below them.';
+ else if(q==9)n='<b>MC = AVC, at AVC\'s minimum (Q = 9, ₹13).</b> MC cuts AVC from below exactly at its lowest point. Remember this point for the shut-down rule later.';
+ else if(q==10)n='<b>MC ≈ ATC, at ATC\'s minimum (Q ≈ 10, ₹19.3).</b> ATC bottoms out after AVC because falling AFC keeps propping it down for a bit longer.';
+ else {lk=false;n=`Q = ${q}: MC ${fmt(MC(q))} · AVC ${fmt(AVC(q))} · ATC ${fmt(ATC(q))}. MC is ${MC(q)<ATC(q)?'<b>below</b> ATC, so ATC is falling':'<b>above</b> ATC, so ATC is rising'}. The yellow gap (AFC) shrinks as Q grows but never hits zero.`}
+ note(n,lk);prev=q;tell(q==10)}
+slider($('#s'),{label:'Output',min:1,max:14,step:1,value:3},draw);draw(3);
+</script>

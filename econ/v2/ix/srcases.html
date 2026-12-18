@@ -1,0 +1,21 @@
+<p class="mission">The industry sets the price and you just take it. <b>Drag the price down</b> and stop at each yellow lock: there are four cases the exam loves.</p>
+<div id="g"></div><div id="s"></div><div id="note" class="note"></div>
+<script>
+const MC=q=>q*q-12*q+40,AVC=q=>q*q/3-6*q+40,ATC=q=>AVC(q)+60/q;
+const qmin=9.95,acmin=ATC(qmin);
+const g=Plot($('#g'),{x0:0,x1:14,y0:0,y1:40,h:360,xt:7,yt:4,yl:'Cost / Revenue (₹)',xl:'Output (Q) →'});
+function draw(P){g.clear();
+ g.fn(AVC,C.coral,{from:2,to:14,w:2.2});g.fn(ATC,C.blue,{from:2.4,to:14});g.fn(MC,C.violet,{from:3,to:13.4});
+ g.text(14,AVC(14),'AVC',C.coral,{dx:-4,dy:16,anchor:'end',bold:1});g.text(13.6,ATC(13.6),'ATC',C.blue,{dx:-4,dy:-6,anchor:'end',bold:1});g.text(13,MC(13),'MC',C.violet,{dx:-10,anchor:'end',bold:1});
+ g.hline(P,C.y,'');g.text(0.2,P,'AR = MR = P = ₹'+fmt(P,1),C.y,{dy:-8,bold:1});
+ let n,lk=false;
+ if(P<13){n=`<b>P (₹${fmt(P,1)}) < min AVC (₹13): shut down.</b> You can't even cover wages and materials. Producing makes things worse, so make zero and lose only TFC (₹60).`;lk=true}
+ else{const q=6+Math.sqrt(P-4),ac=ATC(q),pr=(P-ac)*q;g.dot(q,P,C.y,7);g.vline(q,C.ghost,'3 4',P);g.text(q,0,'Q*',C.mut,{dy:-6,dx:4});
+  g.rect(0,Math.min(P,ac),q,Math.max(P,ac),pr>=0?C.y:C.red,.25);g.dot(q,ac,C.blue,4);
+  if(Math.abs(P-acmin)<.3){n='<b>P = min ATC: break-even.</b> TR = TC, normal profit only. Not rich, not crying. This is also where the firm ends up in the long run.';lk=true}
+  else if(Math.abs(P-13)<.3){n='<b>P = min AVC: shut-down point.</b> You cover TVC exactly and lose all of TFC, which is the same loss as closing. One rupee lower and you close.';lk=true}
+  else if(P>acmin)n=`<b>Supernormal profit</b> (yellow box) = (AR − ATC) × Q = (${fmt(P,1)} − ${fmt(ac,1)}) × ${fmt(q,1)} ≈ ₹${fmt(pr,0)}.`;
+  else n=`<b>Loss, but keep producing.</b> AR (₹${fmt(P,1)}) is above AVC, so you cover all of TVC plus part of TFC. Loss ≈ ₹${fmt(-pr,0)} < TFC ₹60, which is what you'd lose by shutting down.`}
+ note(n,lk);tell(lk)}
+slider($('#s'),{label:'Market price ₹',min:10,max:32,step:.1,value:30,show:v=>fmt(v,1)},draw);draw(30);
+</script>

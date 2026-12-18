@@ -1,0 +1,12 @@
+<p class="mission">Each U is one factory size (an SAC). <b>Add factory sizes</b> and watch the lowest bits trace one big flat U: the LAC.</p>
+<div id="g"></div><div id="s"></div><div id="note" class="note"></div>
+<script>
+const LAC=q=>20+0.08*(q-12)**2;
+const sizes=[3,6,9,12,15,18,21];const SAC=c=>q=>LAC(c)+0.55*(q-c)**2+0.16*(c-12)*(q-c);
+const g=Plot($('#g'),{x0:0,x1:24,y0:10,y1:50,h:340,xt:6,yt:4,yl:'Cost per unit (₹)',xl:'Output (Q) →'});
+function draw(n){g.clear();const show=[3,0,6,1,5,2,4].slice(0,n).map(i=>sizes[i]);
+ show.forEach(c=>{const f=SAC(c);g.fn(f,C.coral,{from:Math.max(.5,c-5),to:Math.min(24,c+5),w:2});g.text(c,f(c),'SAC',C.coral,{dy:20,anchor:'middle',size:11})});
+ if(n>=5){g.fn(LAC,C.blue,{from:1,to:23.5,w:3});g.text(23,LAC(23),'LAC',C.blue,{dy:-10,anchor:'end',bold:1})}
+ const lk=n==7;note(n<5?'One plant = one SAC. Short run: you\'re stuck with it. Add more sizes...':lk?'<b>LAC = the envelope of all SACs.</b> It\'s U-shaped because of <b>returns to scale</b> (economies, then diseconomies), NOT the Law of Variable Proportions. It\'s flatter than any SAC because in the long run you can pick the best plant for each output.':'See it? The blue curve just touches each SAC: it\'s the cheapest way to make each output when you can choose the plant size.',lk);tell(lk)}
+slider($('#s'),{label:'Plant sizes',min:1,max:7,value:1},draw);draw(1);
+</script>

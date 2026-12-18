@@ -1,0 +1,84 @@
+# zeroBloat
+
+**Learn it. Skip the fluff.** zeroBloat is an offline study app that lives in one HTML file. Drag the curves until they make sense, mug up the exact words the examiner wants, and grind questions until you stop second-guessing. No account, no wifi, no server. Everything stays on your device.
+
+![zeroBloat home screen](screens/home.png)
+
+## What's in it
+
+- **Modules, not a fixed syllabus.** Each subject is a `.zbmod.json` module (board, class, subject, chapters). Import one from the Library and it shows up under its subject. Modules for the same board, class and subject merge into one subject.
+- **Lessons as short screens** with predict-before-you-see gates, cloze, faded worked examples, sorting, cause-and-effect chains, labelled diagrams and inline feedback.
+- **Interactive diagrams everywhere.** If it can be a curve, it's a curve you can move: sliders, draggable points and live tables, sandboxed in iframes.
+- **Mug-up cards** for definitions and laws, in exam wording.
+- **Practice** (MCQ, numerical, short and long answer) with hesitation tracking. Answers that took too long count as shaky, even when right.
+- **Analytics**: why you lose marks, an exam-weighted score, what's due for review, and a grind calendar.
+- **Glossary links**: hover a term for a quick definition, click it for its page.
+- **Side panel** with search, an offline dictionary (WordNet) and offline Wikipedia from any `.zim` file you load. Search and side apps lock during practice.
+- **Backups**: export everything (modules and progress) as one `.zerobloat` file and restore it on any device. Restores merge by id.
+- **Make a module** page with the format spec and an AI skill, so a teacher (or their AI) can write a new subject without touching app code.
+
+![Subject page](screens/subject.png)
+
+## Get it
+
+Download `zeroBloat.html` (empty, import your own modules) or `zeroBloat_with_economics.html` (ISC Class XII Economics built in) from the [latest release](../../releases/latest), and open it in Chrome, Edge, Firefox or Safari. That's it.
+
+To add a module to the empty app, go to Library, then **+ Add module**, and pick a `.zbmod.json` file such as [`modules/isc-xii-economics.zbmod.json`](modules/isc-xii-economics.zbmod.json).
+
+## Modules
+
+| Module | Covers |
+|---|---|
+| [ISC Class XII Economics](modules/isc-xii-economics.zbmod.json) | Paper I units (iv) to (vii): Laws of Returns, Cost and Revenue, Producer's Equilibrium, Forms of Market, Equilibrium under Perfect Competition. 141 original ISC-style questions, 101 mug cards, 106 glossary terms, interactive diagrams for every curve. |
+
+Want to write one? Read [`MODULE_FORMAT.md`](MODULE_FORMAT.md). The [`teacher-skill/`](teacher-skill/) folder has a Claude skill that builds and validates modules for you.
+
+## Build from source
+
+You need Python 3.9 or later. There are no other dependencies.
+
+```sh
+python3 source/build.py                 # zeroBloat.html, the empty app
+python3 source/build.py --bundle        # zeroBloat_with_modules.html, every module in modules/ built in
+python3 source/build.py OUT.html modules/isc-xii-economics.zbmod.json   # custom build
+```
+
+Flags: `--no-dict` leaves out the WordNet dictionary (about 5.6 MB) and `--no-wiki` leaves out the libzim WebAssembly engine (about 3 MB; the pure-JS ZIM reader stays). The full app is about 11 MB.
+
+Rebuild the Economics module after editing its lessons:
+
+```sh
+python3 -I econ/v2/build_v2.py          # writes econ/ and modules/ copies of isc-xii-economics.zbmod.json
+```
+
+Lesson screens live in `econ/v2/` (`l1.py` to `l5.py`, interactives in `econ/v2/ix/`). Syllabus, questions, mug cards and glossary live in `econ/source/`. Bump the module `version` on every content change, or open apps won't pick it up.
+
+Past-paper questions (PYQs) are not in this repository. If you have a question bank in the expected format, put it at `econ/pyq/isc_class12_economics_chapterwise_2023_2027.json` and the build adds the matching questions, tagged by year and paper.
+
+### Layout
+
+```
+source/            app source: src/ (app.js, blocks.js, features.js, zim.js, wiki.js, app.css, index.html),
+                   assets/ (dictionary, libzim, example module, bundled skill), fonts/, build.py,
+                   examples/ (browser tests), tools/, skill-tools/ (generates the module skill)
+econ/              ISC Economics module source and built module
+modules/           ready-to-import modules
+teacher-skill/     the zerobloat-module skill (SKILL.md + zip)
+MODULE_FORMAT.md   module JSON spec
+```
+
+### Tests
+
+The tests in `source/examples/` drive a built HTML file in headless Chrome with Playwright:
+
+```sh
+pip install playwright
+python3 source/examples/smoke_test.py zeroBloat.html
+python3 source/examples/blocks_test.py zeroBloat.html
+```
+
+## Licence
+
+zeroBloat's code is GPL-3.0 (see [`LICENSE`](LICENSE)), because the full build bundles libzim, which is GPL-3.0. Bundled fonts, the WordNet dictionary and fzstd keep their own licences; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+zeroBloat is not affiliated with or endorsed by CISCE.

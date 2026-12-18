@@ -1,0 +1,27 @@
+<div class="row"><div class="col"><div class="mut">Total costs</div><div id="p1"></div></div>
+<div class="col"><div class="mut">Per-unit costs</div><div id="p2"></div></div></div>
+<div class="ctl"><label>Output (Q)</label><input id="q" type="range" min="1" max="10" step="0.1" value="4"><b id="qv"></b></div>
+<div class="ctl"><label>Fixed cost (TFC)</label><input id="f" type="range" min="0" max="120" step="5" value="60"><b id="fv"></b><span class="mut">← drag: AFC &amp; ATC move, MC &amp; AVC don't</span></div>
+<div class="row"><div class="col card" id="read"></div><div class="col card" id="why"></div></div>
+<script>
+const TVC=q=>20*q-3*q*q+.25*q**3, MC=q=>20-6*q+.75*q*q, AVC=q=>20-3*q+.25*q*q;
+const p1=Plot($('#p1'),{x0:0,x1:10,y0:0,y1:320,xl:'Q →',yl:'Cost',xt:10,yt:4});
+const p2=Plot($('#p2'),{x0:0,x1:10,y0:0,y1:50,xl:'Q →',yl:'Cost per unit',xt:10,yt:5});
+function minATC(F){let b=1,v=1e9;for(let q=.5;q<=10;q+=.01){const a=AVC(q)+F/q;if(a<v){v=a;b=q}}return[b,v]}
+function draw(){const q=+$('#q').value,F=+$('#f').value;$('#qv').textContent=q;$('#fv').textContent=F;
+p1.clear();p2.clear();
+p1.fn(()=>F,C.e);p1.fn(TVC,C.b);p1.fn(x=>TVC(x)+F,C.a);
+p1.text(9.9,F+4,'TFC',C.e,{anchor:'end',bold:1,dy:-4});p1.text(9.9,TVC(9.9),'TVC',C.b,{anchor:'end',bold:1,dy:14});p1.text(9.5,TVC(9.5)+F,'TC',C.a,{anchor:'end',bold:1,dy:-6});
+p1.seg(q,TVC(q),q,TVC(q)+F,C.e,{w:3});p1.vline(q);p1.dot(q,TVC(q)+F,C.a);p1.dot(q,TVC(q),C.b);
+p1.dot(4,TVC(4)+F,C.text,3);p1.text(4,TVC(4)+F,'inflexion (MC min)',C.mut,{dx:-4,dy:-8,size:10,anchor:'end'});
+if(F>0)p2.fn(x=>F/x,C.e,{from:F/50});p2.fn(AVC,C.b,{from:.2});p2.fn(MC,C.d,{from:.2});if(F>0)p2.fn(x=>AVC(x)+F/x,C.a,{from:.3});
+p2.text(9.9,MC(9.6),'MC',C.d,{anchor:'end',bold:1,dx:-14});p2.text(9.9,AVC(9.9),'AVC',C.b,{anchor:'end',bold:1,dy:14});if(F>0){p2.text(9.9,AVC(9.9)+F/9.9,'ATC',C.a,{anchor:'end',bold:1,dy:-6});p2.text(9.9,F/9.9,'AFC',C.e,{anchor:'end',bold:1,dy:-5})}
+const[mq,mv]=minATC(F);p2.dot(6,11,C.b,5);p2.text(6,11,'MC = AVC at min AVC',C.mut,{dy:18,anchor:'middle',size:10});
+if(F>0){p2.dot(mq,mv,C.a,5);p2.text(mq,mv,'MC = ATC at min ATC',C.mut,{dy:-10,anchor:'middle',size:10})}
+p2.vline(q);p2.dot(q,MC(q),C.d);p2.dot(q,AVC(q),C.b);if(F>0)p2.dot(q,AVC(q)+F/q,C.a);
+const atc=AVC(q)+F/q,mc=MC(q);
+$('#read').innerHTML=`<div class="mut">At Q = ${q}</div><table><tr><th style="text-align:left">TFC</th><td>${F}</td><th style="text-align:left">AFC</th><td>${fmt(F/q,2)}</td></tr><tr><th style="text-align:left">TVC</th><td>${fmt(TVC(q),1)}</td><th style="text-align:left">AVC</th><td>${fmt(AVC(q),2)}</td></tr><tr><th style="text-align:left">TC</th><td>${fmt(TVC(q)+F,1)}</td><th style="text-align:left">ATC</th><td>${fmt(atc,2)}</td></tr><tr><th style="text-align:left">MC</th><td colspan=3 style="text-align:left">${fmt(mc,2)} (slope of TC = slope of TVC)</td></tr></table>`;
+const rel=F==0?'With TFC = 0, ATC = AVC.':Math.abs(mc-atc)<.6?'<b>MC ≈ ATC → ATC is at its minimum.</b>':mc<atc?'MC &lt; ATC → ATC is <b>falling</b>.':'MC &gt; ATC → ATC is <b>rising</b>.';
+$('#why').innerHTML=`<b>Live relationship</b><p style="margin:6px 0">${rel}</p><p class="mut" style="margin:4px 0">MC is ${MC(q+.05)>mc?'rising':'falling'} here. MC reaches its minimum first (Q=4), then cuts AVC at its minimum (Q=6), then ATC at its minimum (Q≈${fmt(mq,1)}).</p><p class="mut" style="margin:4px 0">Gap between ATC and AVC = AFC, which keeps shrinking but never touches zero (AFC is a rectangular hyperbola). Gap between TC and TVC = TFC (constant, parallel curves).</p>`}
+$('#q').oninput=draw;$('#f').oninput=draw;draw();
+</script>

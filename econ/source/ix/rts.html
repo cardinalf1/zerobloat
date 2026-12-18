@@ -1,0 +1,16 @@
+<div class="ctl"><button class="btn on" data-r="1.3">Increasing RTS</button><button class="btn" data-r="1">Constant RTS</button><button class="btn" data-r="0.75">Decreasing RTS</button></div>
+<div class="ctl"><label>Scale up ALL inputs ×</label><input id="k" type="range" min="1" max="3" step="0.1" value="2"><b id="kv">2</b></div>
+<div class="row"><div class="col"><div id="p"></div></div><div class="col card" id="info"></div></div>
+<script>
+let r=1.3;const p=Plot($('#p'),{x0:0,x1:3.2,y0:0,y1:5,xl:'Scale of inputs (×)',yl:'Output (×)',xt:4,yt:5,h:260});
+const T={1.3:['Increasing returns to scale','Output rises by a <b>greater</b> proportion than inputs. Inputs ×2 → output more than ×2. Cause: internal economies of scale (specialisation, better machines, bulk buying).',C.c],
+1:['Constant returns to scale','Output rises in the <b>same</b> proportion as inputs. Inputs ×2 → output ×2. Economies and diseconomies balance out.',C.e],
+0.75:['Decreasing returns to scale','Output rises by a <b>smaller</b> proportion than inputs. Inputs ×2 → output less than ×2. Cause: internal diseconomies (management becomes difficult, coordination problems).',C.r]};
+function draw(){const k=+$('#k').value;$('#kv').textContent=k;p.clear();const t=T[r];
+p.fn(x=>x,C.mut,{dash:'5 5',w:1.4});p.fn(x=>Math.pow(x,r),t[2],{from:0.01});
+const out=Math.pow(k,r);p.seg(k,0,k,out,C.mut,{dash:'3 3'});p.seg(0,out,k,out,C.mut,{dash:'3 3'});p.dot(k,out,t[2],6);
+p.text(3.1,3.1,'45° line = same proportion',C.mut,{anchor:'end',size:10,dy:-14});
+$('#info').innerHTML=`<div class="pill" style="background:${t[2]}22;color:${t[2]}">${t[0]}</div><div style="margin:10px 0" class="big">Inputs ×${k} → Output ×${fmt(out,2)}</div><p>${t[1]}</p><div class="mut">Returns to scale is a <b>long-run</b> idea: ALL factors change in the same proportion. (Returns to a factor = short run, only one factor varies.) Syllabus: meaning only.</div>`}
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-r]').forEach(x=>x.classList.remove('on'));b.classList.add('on');r=+b.dataset.r;draw()});
+$('#k').oninput=draw;draw();
+</script>

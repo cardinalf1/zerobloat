@@ -1,0 +1,15 @@
+<div class="ctl"><button class="btn" id="hi">Start: demand boom (price ₹30)</button><button class="btn" id="lo">Start: demand slump (price ₹14)</button><button class="btn on" id="run">▶ Run time</button></div>
+<div class="row"><div class="col"><div class="mut">Market price over time</div><div id="p1"></div></div><div class="col"><div class="mut">Number of firms in the industry</div><div id="p2"></div></div></div>
+<div class="card" id="info"></div>
+<script>
+const MIN=19.5;let N,hist,tm;const p1=Plot($('#p1'),{x0:0,x1:30,y0:10,y1:34,xl:'time →',yl:'₹',xt:6,yt:4,h:220}),p2=Plot($('#p2'),{x0:0,x1:30,y0:0,y1:260,xl:'time →',yl:'firms',xt:6,yt:4,h:220});
+const k=()=>start; let start=30;
+function price(n){return Math.max(5,start-(n-100)*0.1)}
+function reset(s){start=s;N=100;hist=[[0,price(N),N]];draw()}
+function step(){const P=price(N);const prof=P-MIN;N=Math.max(10,N+prof*2.2);const t=hist.length;hist.push([t,price(N),N]);draw();if(t>=29||Math.abs(prof)<.05)clearInterval(tm)}
+function draw(){p1.clear();p2.clear();p1.hline(MIN,C.y);p1.text(29.5,MIN,'min LAC = ₹19.5',C.y,{anchor:'end',dy:-6,size:10,bold:1});
+p1.pts(hist.map(h=>[h[0],h[1]]),C.c);p2.pts(hist.map(h=>[h[0],h[2]]),C.a);const L=hist.at(-1);p1.dot(L[0],L[1],C.text,5);p2.dot(L[0],L[2],C.text,5);
+const pr=L[1]-MIN;$('#info').innerHTML=`<b>Time ${L[0]} · price ₹${fmt(L[1])} · ${Math.round(L[2])} firms</b><p style="margin:6px 0">${Math.abs(pr)<.1?'<b style="color:#e8c547">Long-run equilibrium: P = min LAC. Only normal profit. Nobody wants to enter or leave.</b>':pr>0?'Supernormal profit (P > min LAC) → new firms <b>enter</b> → supply ↑ → price ↓':'Losses (P < min LAC) → firms <b>exit</b> → supply ↓ → price ↑'}</p><p class="mut">This only works because of free entry and exit. That's why PC firms earn just normal profit in the long run, whatever happens in the short run.</p>`}
+function run(){clearInterval(tm);tm=setInterval(step,220)}
+$('#hi').onclick=()=>{reset(30);run()};$('#lo').onclick=()=>{reset(14);run()};$('#run').onclick=run;reset(30);
+</script>

@@ -1,0 +1,13 @@
+<div class="ctl"><label>Raise your price by</label><input id="r" type="range" min="0" max="30" step="1" value="10"><b id="rv"></b></div>
+<div class="row"><div class="col"><div id="p"></div></div><div class="col card" id="info"></div></div>
+<script>
+const M=[['Perfect competition',C.c,999],['Monopolistic competition',C.a,3],['Monopoly',C.r,0.8]];
+const p=Plot($('#p'),{x0:0,x1:200,y0:0,y1:30,xl:'Quantity demanded from YOUR firm',yl:'Price',xt:4,yt:3,h:260});
+function draw(){const r=+$('#r').value;$('#rv').textContent=r+'%';p.clear();let h='';
+M.forEach(([n,c,e],i)=>{const P0=20,Q0=100;if(e>500){p.fn(()=>P0,c,{w:3})}else{const b=e*Q0/P0;p.fn(x=>P0+(Q0-x)/b,c,{w:2.4})}
+const P1=P0*(1+r/100);const Q1=e>500?(r>0?0:100):Math.max(0,Q0*(1-e*r/100));if(e<=500)p.dot(Q1,P1,c,5);
+h+=`<div style="margin:6px 0"><span class="k" style="background:${c}"></span><b>${n}</b>: sales ${Q0} → <b>${fmt(Q1,0)}</b> ${e>500&&r>0?'<span style="color:#ff6b81">(lost EVERYONE)</span>':''}</div>`});
+p.dot(100,20,C.text,4);p.text(100,20,'start',C.mut,{dx:6,dy:14,size:10});
+$('#info').innerHTML=`<div class="mut">Price +${r}% from ₹20. What happens to each firm's sales?</div>${h}<p class="mut">Perfect competition: identical product, so any price rise = zero sales (horizontal demand). Monopolistic: close substitutes, so you lose a lot of buyers (very elastic). Monopoly: no close substitutes, so most buyers stay (less elastic). This is literally why the AR curves look the way they do.</p>`}
+$('#r').oninput=draw;draw();
+</script>

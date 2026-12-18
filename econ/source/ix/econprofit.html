@@ -1,0 +1,22 @@
+<div class="ctl"><button class="btn on" data-t="acc">Accounting vs economic profit</button><button class="btn" data-t="soc">Private vs social cost</button></div>
+<div id="acc"><div class="ctl"><label>Total revenue</label><input id="tr" type="range" min="200" max="1500" step="10" value="1000"><b id="trv"></b></div>
+<div class="ctl"><label>Explicit costs (paid to outsiders)</label><input id="ex" type="range" min="0" max="1000" step="10" value="600"><b id="exv"></b></div>
+<div class="ctl"><label>Rent of own building</label><input id="i1" type="range" min="0" max="300" step="10" value="120"><b id="i1v"></b></div>
+<div class="ctl"><label>Interest on own capital</label><input id="i2" type="range" min="0" max="300" step="10" value="80"><b id="i2v"></b></div>
+<div class="ctl"><label>Owner's salary elsewhere</label><input id="i3" type="range" min="0" max="300" step="10" value="150"><b id="i3v"></b></div></div>
+<div id="soc" style="display:none"><div class="ctl"><label>Private cost (firm pays)</label><input id="pc" type="range" min="100" max="800" step="10" value="500"><b id="pcv"></b></div>
+<div class="ctl"><label>Pollution / external cost</label><input id="xc" type="range" min="0" max="500" step="10" value="200"><b id="xcv"></b></div></div>
+<div class="row"><div class="col"><svg id="bars" viewBox="0 0 460 230" style="width:100%"></svg></div><div class="col card" id="info"></div></div>
+<script>
+let t='acc';const v=id=>+$('#'+id).value;
+function bar(x,parts,lab){let y=210,h='';const sc=180/1500;parts.forEach(([val,col,name])=>{const hh=val*sc;y-=hh;h+=`<rect x="${x}" y="${y}" width="110" height="${hh}" fill="${col}" opacity=".85"/>`+(hh>14?`<text x="${x+55}" y="${y+hh/2+4}" fill="#101010" font-size="11" font-weight="700" text-anchor="middle">${name} ${val}</text>`:'')});return h+`<text x="${x+55}" y="225" fill="#e3e6ee" font-size="11" text-anchor="middle">${lab}</text>`}
+function draw(){['tr','ex','i1','i2','i3','pc','xc'].forEach(i=>$('#'+i+'v').textContent='₹'+v(i)+'k');let h='',info;
+if(t=='acc'){const imp=v('i1')+v('i2')+v('i3'),ap=v('tr')-v('ex'),ep=ap-imp;
+h=bar(30,[[v('tr'),C.c,'TR']],'Revenue')+bar(175,[[v('ex'),C.b,'Explicit']],'Accounting cost')+bar(320,[[v('ex'),C.b,'Explicit'],[imp,C.y,'Implicit']],'Economic cost');
+info=`<div>Accounting profit = TR − explicit = <b>₹${ap}k</b></div><div>Economic profit = TR − (explicit + implicit) = <b style="color:${ep>=0?C.c:C.r}">₹${ep}k</b></div><p class="mut">${ep<0&&ap>0?'<b style="color:#ff6b81">The books say profit, but economically you\'re LOSING. You\'d earn more renting out the building, lending your money and taking a job. Heck.</b>':ep==0?'Economic profit 0 = normal profit only. Still worth staying.':'Implicit costs never show up in the books, but they\'re real: it\'s what your own stuff could earn elsewhere (opportunity cost).'}</p>`}
+else{const sc=v('pc')+v('xc');h=bar(80,[[v('pc'),C.b,'Private']],'Firm sees')+bar(270,[[v('pc'),C.b,'Private'],[v('xc'),C.r,'External']],'Society pays');
+info=`<div>Private cost = <b>₹${v('pc')}k</b></div><div>Social cost = private + external = <b>₹${sc}k</b></div><p class="mut">The factory only counts what it pays. The pollution damage (health bills, dirty river) lands on everyone else. Social cost is the full bill.</p>`}
+$('#bars').innerHTML=h;$('#info').innerHTML=info}
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-t]').forEach(x=>x.classList.remove('on'));b.classList.add('on');t=b.dataset.t;$('#acc').style.display=t=='acc'?'':'none';$('#soc').style.display=t=='soc'?'':'none';draw()});
+document.querySelectorAll('input').forEach(e=>e.oninput=draw);draw();
+</script>

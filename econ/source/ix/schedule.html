@@ -1,0 +1,19 @@
+<div class="ctl"><label>TFC (₹)</label><input id="F" type="number" value="60" style="width:80px;background:#1b1f2a;color:#e3e6ee;border:1px solid #2c3242;border-radius:6px;padding:4px"><span class="mut">Type any TC values (or paste your homework numbers) and everything recalculates.</span><button class="btn" id="ex">Load example</button></div>
+<div class="row"><div class="col"><table id="tb"></table></div><div class="col"><div id="p"></div><div class="card" id="msg" style="margin-top:8px"></div></div></div>
+<script>
+let TC=[90,110,126,148,180,222];const tb=$('#tb');
+const p=Plot($('#p'),{x0:0,x1:6,y0:0,y1:100,xl:'Q →',yl:'₹ per unit',xt:6,yt:5,h:260});
+function inp(i,v){return `<input data-i="${i}" type="number" value="${v}" style="width:70px;background:#1b1f2a;color:#e3e6ee;border:1px solid #2c3242;border-radius:6px;padding:3px">`}
+function render(){const F=+$('#F').value||0;let h='<tr><th>Q</th><th>TC (edit)</th><th>TVC</th><th>AFC</th><th>AVC</th><th>ATC</th><th>MC</th></tr>',rows=[],prev=F,bad=[];
+TC.forEach((t,i)=>{const q=i+1,tvc=t-F,mc=t-prev;prev=t;rows.push({q,afc:F/q,avc:tvc/q,atc:t/q,mc});if(tvc<0)bad.push(q);
+h+=`<tr><td>${q}</td><td>${inp(i,t)}</td><td>${fmt(tvc,1)}</td><td>${fmt(F/q,1)}</td><td>${fmt(tvc/q,1)}</td><td>${fmt(t/q,1)}</td><td>${fmt(mc,1)}</td></tr>`});
+tb.innerHTML=`<tr><td>0</td><td>${F}</td><td>0</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>`.replace(/^/,'')+'';tb.innerHTML=h+`<tr><td colspan=7 class="mut" style="text-align:left">Q = 0 → TC = TFC = ${F}</td></tr>`;
+tb.querySelectorAll('input').forEach(e=>e.onchange=()=>{TC[+e.dataset.i]=+e.value;render()});
+const ymax=Math.max(20,...rows.map(r=>Math.max(r.atc,r.mc)))*1.1;p.p.y1=ymax;p.svg.remove();
+const np=Plot($('#p'),{x0:0,x1:6,y0:0,y1:Math.ceil(ymax/10)*10,xl:'Q →',yl:'₹ per unit',xt:6,yt:5,h:260});
+[['afc',C.e,'AFC'],['avc',C.b,'AVC'],['atc',C.a,'ATC'],['mc',C.d,'MC']].forEach(([k,c,l])=>{np.pts(rows.map(r=>[r.q,r[k]]),c);rows.forEach(r=>np.dot(r.q,r[k],c,3));np.text(6,rows[5][k],l,c,{anchor:'end',dy:-6,bold:1})});
+Object.assign(p,np);
+const mn=k=>rows.reduce((a,r)=>r[k]<a[k]?r:a);const a=mn('avc'),t=mn('atc'),m=mn('mc');
+$('#msg').innerHTML=bad.length?`<b style="color:#ff6b81">Bruh, TC can't be less than TFC (Q = ${bad.join(', ')}).</b>`:`Min MC at Q = ${m.q} · min AVC at Q = ${a.q} · min ATC at Q = ${t.q}. ${m.q<=a.q&&a.q<=t.q?'<b style="color:#7ee2a0">Order MC → AVC → ATC holds.</b>':'<b style="color:#ffd166">Order looks off: check your numbers.</b>'}<div class="mut">MC = TCₙ − TCₙ₋₁ · AVC = (TC − TFC)/Q · ATC = TC/Q · AFC = TFC/Q</div>`}
+$('#F').oninput=render;$('#ex').onclick=()=>{TC=[90,110,126,148,180,222];$('#F').value=60;render()};render();
+</script>

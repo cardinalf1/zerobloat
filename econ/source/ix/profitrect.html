@@ -1,0 +1,12 @@
+<div class="ctl"><label>Price (AR)</label><input id="P" type="range" min="5" max="40" step="0.5" value="25"><b id="Pv"></b></div>
+<div class="ctl"><label>ATC at that output</label><input id="A" type="range" min="5" max="40" step="0.5" value="21"><b id="Av"></b></div>
+<div class="ctl"><label>Output (Q)</label><input id="Q" type="range" min="10" max="200" step="10" value="100"><b id="Qv"></b></div>
+<div class="row"><div class="col"><div id="p"></div></div><div class="col card" id="info"></div></div>
+<script>
+const p=Plot($('#p'),{x0:0,x1:200,y0:0,y1:42,xl:'Q →',yl:'₹ per unit',xt:4,yt:3,h:250});
+function draw(){const P=+$('#P').value,A=+$('#A').value,Q=+$('#Q').value;$('#Pv').textContent=P;$('#Av').textContent=A;$('#Qv').textContent=Q;p.clear();
+const pr=(P-A)*Q,col=Math.abs(P-A)<.01?C.y:P>A?C.c:C.r;p.poly([[0,P],[Q,P],[Q,A],[0,A]],col,.35);
+p.hline(P,C.c,'');p.text(4,P,'AR = P = '+P,C.c,{dy:-6,size:10,bold:1});p.seg(0,A,Q,A,C.a,{dash:'4 3'});p.text(4,A,'ATC = '+A,C.a,{dy:14,size:10,bold:1});p.seg(Q,0,Q,Math.max(P,A),C.mut,{dash:'4 3'});
+$('#info').innerHTML=`<div>Per unit: AR − ATC = ${fmt(P-A,1)}</div><div class="big" style="color:${col};margin:6px 0">${Math.abs(pr)<.01?'Normal profit only (break-even)':pr>0?'Supernormal profit = ₹'+fmt(pr,0):'Loss = ₹'+fmt(-pr,0)}</div><div class="mut">Formula: (AR − ATC) × Q = (${P} − ${A}) × ${Q}</div><p class="mut">TR = ${fmt(P*Q,0)}, TC = ${fmt(A*Q,0)}. The shaded box IS the profit (or loss): height = per-unit gap, width = output. Draw this box in every SR equilibrium diagram.</p>`}
+document.querySelectorAll('input').forEach(e=>e.oninput=draw);draw();
+</script>

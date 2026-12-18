@@ -1,0 +1,14 @@
+<div class="ctl"><label>Output (Q)</label><input id="q" type="range" min="1" max="19" step="0.1" value="6"><b id="qv"></b><button class="btn" id="env">Show LAC envelope</button></div>
+<div class="row"><div class="col"><div id="p"></div></div><div class="col card" id="info"></div></div>
+<script>
+const plants=[[3,30,1.4],[6.5,22,0.9],[10,18,0.7],[13.5,21,0.9],[17,28,1.3]];
+const sac=(pl,q)=>pl[1]+pl[2]*(q-pl[0])**2/ (1) ;
+const lac=q=>Math.min(...plants.map(pl=>sac(pl,q)));
+let env=false;const p=Plot($('#p'),{x0:0,x1:20,y0:10,y1:50,xl:'Output →',yl:'Average cost',xt:10,yt:4,h:270});
+function draw(){const q=+$('#q').value;$('#qv').textContent=q;p.clear();const cols=[C.a,C.b,C.d,C.c,C.r];
+plants.forEach((pl,i)=>{p.fn(x=>sac(pl,x),cols[i],{w:1.8,op:.8,from:pl[0]-4.5,to:pl[0]+4.5});p.text(pl[0],pl[1],'SAC'+(i+1),cols[i],{dy:16,anchor:'middle',size:10,bold:1})});
+if(env)p.fn(lac,C.y,{w:4,op:.9});
+const best=plants.reduce((b,pl,i)=>sac(pl,q)<sac(plants[b],q)?i:b,0);p.vline(q);p.dot(q,sac(plants[best],q),C.y,6);
+$('#info').innerHTML=`<div class="big">Best plant: SAC${best+1}</div><div>Average cost at Q = ${q}: ₹${fmt(sac(plants[best],q),1)}</div><p class="mut">In the <b>short run</b> you're stuck with one plant (one SAC). In the <b>long run</b> you can pick any plant size, so for each output you choose the lowest SAC. Joining those lowest bits = <b>LAC</b>, the envelope curve (press the button). It's U-shaped but flatter: falls with economies of scale, rises with diseconomies. SAC3 at Q = 10 is the <b>optimum plant</b>: the minimum of LAC.</p>`}
+$('#q').oninput=draw;$('#env').onclick=()=>{env=!env;$('#env').classList.toggle('on',env);draw()};draw();
+</script>

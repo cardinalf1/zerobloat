@@ -1,0 +1,22 @@
+<div class="row"><div class="col"><div class="mut">Approach (a): TR and TC</div><div id="p1"></div></div><div class="col"><div class="mut">Approach (b): MR and MC</div><div id="p2"></div></div></div>
+<div class="ctl"><label>Output (Q)</label><input id="q" type="range" min="0.5" max="10" step="0.1" value="5"><b id="qv"></b><button class="btn" id="go">Jump to equilibrium</button></div>
+<div class="ctl"><label>Price (= MR = AR)</label><input id="P" type="range" min="10" max="34" step="1" value="26"><b id="Pv"></b></div>
+<div class="row"><div class="col card" id="read"></div><div class="col card" id="info"></div></div>
+<script>
+const F=60,TVC=q=>20*q-3*q*q+.25*q**3,TC=q=>TVC(q)+F,MC=q=>20-6*q+.75*q*q;
+const p1=Plot($('#p1'),{x0:0,x1:10,y0:-60,y1:320,xl:'Q →',yl:'TR, TC, profit',xt:10,yt:4}),p2=Plot($('#p2'),{x0:0,x1:10,y0:0,y1:40,xl:'Q →',yl:'MR, MC',xt:10,yt:4});
+function roots(P){const d=3*P-24;if(d<0)return[];const s=Math.sqrt(d);return[(6-s)/1.5,(6+s)/1.5].filter(x=>x>0&&x<=10)}
+function eq(P){const r=roots(P);return r.length?r[r.length-1]:null}
+function draw(){const q=+$('#q').value,P=+$('#P').value;$('#qv').textContent=q;$('#Pv').textContent=P;p1.clear();p2.clear();
+p1.hline(0,C.axis,'');p1.fn(x=>P*x,C.c);p1.fn(TC,C.a);p1.fn(x=>P*x-TC(x),C.e,{dash:'5 4',w:1.8});
+p1.text(9.9,P*9.9,'TR',C.c,{anchor:'end',dy:-6,bold:1});p1.text(9.4,TC(9.4),'TC',C.a,{anchor:'end',dx:-6,bold:1});p1.text(9.9,P*9.9-TC(9.9),'Profit = TR − TC',C.e,{anchor:'end',dy:14,size:10});
+p2.fn(()=>P,C.c,{w:3});p2.fn(MC,C.d,{from:.2});p2.text(9.9,P,'MR = P',C.c,{anchor:'end',dy:-6,bold:1});p2.text(8.4,MC(8.4),'MC',C.d,{dx:-24,bold:1});
+const r=roots(P),e=eq(P);
+r.forEach((x,i)=>{const isE=x===e;p2.dot(x,P,isE?C.c:C.r,6);p2.text(x,P,isE?'B: equilibrium':'A: MC falling ✗',isE?C.c:C.r,{dy:18,anchor:'middle',size:10,bold:1});p2.vline(x,isE?C.c:C.r)});
+if(e){p1.vline(e,C.c);p1.seg(e,P*e,e,TC(e),C.e,{w:3});p1.dot(e,P*e-TC(e),C.e)}
+p1.vline(q);p1.dot(q,P*q,C.c);p1.dot(q,TC(q),C.a);p2.vline(q);p2.dot(q,MC(q),C.d);
+const pr=P*q-TC(q),mc=MC(q);
+$('#read').innerHTML=`<div class="mut">At Q = ${q}</div><div>TR = ${fmt(P*q)} · TC = ${fmt(TC(q))}</div><div class="big" style="color:${pr>=0?C.c:C.r}">Profit = ${fmt(pr)}</div><div>MR = ${P} · MC = ${fmt(mc,2)} → ${Math.abs(mc-P)<.5?'<b>MR = MC</b>':mc<P?'MR &gt; MC: produce <b>more</b>':'MR &lt; MC: produce <b>less</b>'}</div>`;
+$('#info').innerHTML=`<b>Producer's equilibrium = output where profit is maximum.</b><p style="margin:6px 0"><b>(a) TR–TC:</b> where the positive gap TR − TC is greatest (the tangent to TC is parallel to TR there).</p><p style="margin:6px 0"><b>(b) MR–MC:</b> two conditions: <b>(i) MR = MC</b>, and <b>(ii) MC cuts MR from below</b> (MC rising at that point).</p>${r.length>1?'<p class="mut">Point A also has MR = MC, but MC is falling there, so producing more still adds profit. Only B is equilibrium.</p>':'<p class="mut">Drag price down to ~14 to see a second MR = MC point (A) where condition (ii) fails.</p>'}${e?`<p class="mut">Equilibrium here: Q ≈ ${fmt(e,2)}, profit ≈ ${fmt(P*e-TC(e))}${P*e-TC(e)<0?' (best possible is a loss: see short-run equilibrium)':''}.</p>`:''}`}
+$('#q').oninput=draw;$('#P').oninput=draw;$('#go').onclick=()=>{const e=eq(+$('#P').value);if(e){$('#q').value=e.toFixed(1);draw()}};draw();
+</script>

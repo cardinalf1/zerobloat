@@ -1,0 +1,11 @@
+<div class="card"><div class="mut">Price is fixed at ₹10 (perfect competition). Decide one unit at a time: produce the next unit or stop?</div>
+<div class="ctl" style="margin-top:8px"><button class="btn on" id="yes">Produce next unit</button><button class="btn" id="no">Stop here</button><button class="btn" id="rs">Restart</button></div>
+<table id="tb"></table><div id="msg" style="margin-top:8px"></div></div>
+<script>
+const TC=[10,18,24,28,34,42,52,64,78],P=10;let q=0,done=false;
+function row(i){const tr=P*i,mc=i?TC[i]-TC[i-1]:null;return `<tr class="${i==q?'hi':''}"><td>${i}</td><td>${tr}</td><td>${TC[i]}</td><td>${i?P:'—'}</td><td>${mc??'—'}</td><td style="color:${tr-TC[i]>=0?C.c:C.r}">${tr-TC[i]}</td></tr>`}
+function draw(m){let h='<tr><th>Q</th><th>TR</th><th>TC</th><th>MR</th><th>MC</th><th>Profit</th></tr>';for(let i=0;i<=q;i++)h+=row(i);$('#tb').innerHTML=h;$('#msg').innerHTML=m||''}
+$('#yes').onclick=()=>{if(done||q>=8)return;q++;const mc=TC[q]-TC[q-1];draw(mc<P?`Unit ${q}: MR ${P} > MC ${mc} → profit went UP by ${P-mc}. Nice.`:mc==P?`Unit ${q}: MR = MC = ${P}. Profit unchanged. This is the equilibrium unit (and MC is rising). Stop now.`:`Unit ${q}: MC ${mc} > MR ${P} → you just LOST ₹${mc-P} of profit. Bruh. Should've stopped.`)};
+$('#no').onclick=()=>{if(done)return;done=true;const pr=P*q-TC[q];draw(q==6||q==5?`<b style="color:#7ee2a0">You stopped at ${q} units with max profit ₹${pr}.</b> ${q==5?'Q = 5 gives the same ₹8, but the textbook equilibrium is Q = 6 where MR = MC exactly.':'Textbook answer: MR = MC = 10 at Q = 6, MC rising.'}`:`You stopped at ${q} with profit ₹${pr}. Max possible is ₹8 at Q = 6 (MR = MC). ${q<5?'You stopped while MR > MC: free profit left on the table.':'You went past MR = MC and ate losses on the extra units.'}`)};
+$('#rs').onclick=()=>{q=0;done=false;draw('')};draw();
+</script>

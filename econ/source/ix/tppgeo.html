@@ -1,0 +1,15 @@
+<div class="ctl"><label>Labour (L)</label><input id="L" type="range" min="0.5" max="11" step="0.05" value="3"><b id="Lv"></b></div>
+<div class="row"><div class="col"><div class="mut">TPP with tangent (slope = MPP) and ray from origin (slope = APP)</div><div id="p1"></div></div><div class="col"><div class="mut">APP and MPP</div><div id="p2"></div></div></div>
+<div class="card" id="info"></div>
+<script>
+const T=L=>3*L*L-0.2*L*L*L, M=L=>6*L-0.6*L*L, A=L=>3*L-0.2*L*L;
+const p1=Plot($('#p1'),{x0:0,x1:11,y0:0,y1:110,xl:'L →',yl:'TPP',xt:11,yt:5,h:250}),p2=Plot($('#p2'),{x0:0,x1:11,y0:-8,y1:16,xl:'L →',yl:'APP / MPP',xt:11,yt:6,h:250});
+function draw(){const L=+$('#L').value;$('#Lv').textContent=L;p1.clear();p2.clear();
+p1.fn(T,C.y,{w:3});const t=T(L),m=M(L),a=A(L);
+p1.fn(x=>t+m*(x-L),C.d,{w:1.6,dash:'6 4'});p1.fn(x=>a*x,C.b,{w:1.6,dash:'2 4'});p1.dot(L,t,C.text,6);
+p1.dot(5,T(5),C.mut,3);p1.text(5,T(5),'inflexion',C.mut,{dx:-6,dy:-8,anchor:'end',size:10});p1.dot(7.5,T(7.5),C.mut,3);p1.text(7.5,T(7.5),'ray tangent → APP max',C.mut,{dy:-10,anchor:'middle',size:10});p1.dot(10,T(10),C.mut,3);p1.text(10,T(10),'top: MPP = 0',C.mut,{dy:-8,anchor:'middle',size:10});
+p2.hline(0,C.axis,'');p2.fn(A,C.b);p2.fn(M,C.d);p2.text(10.8,A(10.8),'APP',C.b,{anchor:'end',dy:-6,bold:1});p2.text(10.6,M(10.6),'MPP',C.d,{anchor:'end',dy:14,bold:1});p2.vline(L);p2.dot(L,a,C.b);p2.dot(L,m,C.d);
+const st=L<7.5?'Stage I':L<10?'Stage II':'Stage III';
+$('#info').innerHTML=`<b>L = ${L} · ${st}</b> · TPP = ${fmt(t)} · <span style="color:${C.d}">MPP (tangent slope) = ${fmt(m,2)}</span> · <span style="color:${C.b}">APP (ray slope) = ${fmt(a,2)}</span><p class="mut" style="margin:6px 0 0">Drag L. The <b>steeper the tangent</b>, the bigger MPP: steepest at the inflexion (L = 5, MPP max). The <b>ray from the origin</b> is steepest when it just touches TPP (L = 7.5): that's APP max, and the tangent and ray are the same line there, so MPP = APP. At the top (L = 10) the tangent is flat: MPP = 0. After that the tangent slopes down: MPP negative.</p>`}
+$('#L').oninput=draw;draw();
+</script>

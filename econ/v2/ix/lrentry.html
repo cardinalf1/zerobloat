@@ -1,0 +1,17 @@
+<p class="mission">Long run: firms can enter or leave freely. <b>Change the number of firms</b> and see where the price wants to settle.</p>
+<div id="g"></div><div id="s"></div><div id="note" class="note"></div>
+<script>
+const LAC=q=>20+0.5*(q-10)**2,LMC=q=>20+0.5*(q-10)**2+q*(q-10);
+const g=Plot($('#g'),{x0:0,x1:16,y0:10,y1:36,h:340,xt:8,yt:4,yl:'One firm: cost / revenue (₹)',xl:'Firm output →'});
+const qOf=P=>{let lo=10,hi=16;for(let i=0;i<40;i++){const m=(lo+hi)/2;LMC(m)<P?lo=m:hi=m}return lo};
+function draw(n){g.clear();const P=20+(150-n)*0.12;
+ g.fn(LAC,C.blue,{from:4,to:16});g.fn(LMC,C.violet,{from:7.5,to:13});g.text(15.5,LAC(15.5),'LAC',C.blue,{dx:-4,dy:-8,anchor:'end',bold:1});g.text(12.6,LMC(12.6),'LMC',C.violet,{dx:6,bold:1});
+ g.hline(P,C.y,'');g.text(0.2,P,'P = AR = MR = ₹'+fmt(P,1),C.y,{dy:-8,bold:1});
+ const q=P>=20?qOf(P):10,ac=LAC(q);g.dot(q,P,C.y,7);if(Math.abs(P-ac)>.05)g.rect(0,Math.min(P,ac),q,Math.max(P,ac),P>ac?C.y:C.red,.22);
+ let t,lk=n==150;
+ if(lk)t='<b>Long-run equilibrium: P = AR = MR = LMC = min LAC = ₹20.</b> Only normal profit, so nobody wants in or out. Firms produce at the lowest point of LAC (the optimum scale).';
+ else if(n<150)t=`${n} firms: P ₹${fmt(P,1)} > LAC, so <b>supernormal profit</b>. Word gets out and new firms enter. Supply rises, price falls. Drag right ↦`;
+ else t=`${n} firms: P ₹${fmt(P,1)} < min LAC, so <b>losses</b>. Some firms exit, supply falls and price rises. Drag left ↤`;
+ note(t,lk);tell(lk)}
+slider($('#s'),{label:'Firms in industry',min:80,max:200,step:10,value:80},draw);draw(80);
+</script>

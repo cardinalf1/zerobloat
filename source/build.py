@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Build zeroBloat into one self-contained HTML file.
+
+usage:
+  python3 build.py                      -> zerobloat/zeroBloat.html, the EMPTY app (no modules; users import .zbmod.json files)
+  python3 build.py --bundle             -> zerobloat/zeroBloat_with_modules.html, every *.zbmod.json one folder below zerobloat/ built in
+  python3 build.py OUT.html [MOD ...]   -> custom output; modules only if listed (or --bundle)
+  --no-dict   leave out the WordNet dictionary (assets/wordnet.zbdict, ~5.6 MB)
+  --no-wiki   leave out the libzim WASM engine (assets/libzim-wasm.*, ~3 MB); the pure-JS ZIM reader stays
+Bundled modules load on first open; users can still import more.
+"""
+import json, sys, glob, os, base64
+here = os.path.dirname(os.path.abspath(__file__))
+flags = {a for a in sys.argv[1:] if a.startswith('--')}
+args = [a for a in sys.argv[1:] if not a.startswith('--')]
+bundle = '--bundle' in flags
+root = os.path.dirname(here)
+out = args[0] if args else os.path.join(root, 'zeroBloat_with_modules.html' if bundle else 'zeroBloat.html')
+mods = args[1:] or ([] if not bundle else sorted(p for p in glob.glob(os.path.join(root, '*', '*.zbmod.json')) if '/source/' not in p.replace(os.sep, '/')))
+src = lambda n: open(os.path.join(here, 'src', n), encoding='utf-8').read()
+asset = lambda n: os.path.join(here, 'assets', n)
+jsonsafe = lambda o: json.dumps(o, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')   # \/ is a valid JSON escape
+bundled, seen = [], {}
+mods = sorted(mods, key=os.path.getmtime, reverse=True)   # same id twice: keep the newest file
+for p in mods:
+    m = json.load(open(p, encoding='utf-8'))
+    assert m.get('id') and isinstance(m.get('chapters'), list), p + ': not a module'
+    if m['id'] in seen:
+        print('skip duplicate', p); continue
+    seen[m['id']] = p; bundled.append(m)
+    print('bundled', os.path.basename(p), m.get('version'), len(m['chapters']), 'chapters')
+FACES = [('Inter','Inter-Regular',400),('Inter','Inter-Medium',500),('Inter','Inter-SemiBold',600),('Inter','Inter-Bold',700),
+         ('Inter Display','InterDisplay-ExtraBold',800),('JetBrains Mono','JetBrainsMono-Regular',400),('JetBrains Mono','JetBrainsMono-SemiBold',600)]
+fonts = ''.join("@font-face{font-family:'%s';font-weight:%d;font-style:normal;font-display:swap;src:url(data:font/woff2;base64,%s) format('woff2')}" %
+                (fam, w, base64.b64encode(open(os.path.join(here, 'fonts', f + '.woff2'), 'rb').read()).decode()) for fam, f, w in FACES)
+js = src('app.js').replace('/*FEATURES*/', src('blocks.js') + '\n' + src('zim.js') + '\n' + src('wiki.js') + '\n' + src('features.js'))
+for chunk in (js, open(asset('fzstd.umd.js')).read()):
+    assert '</script' not in chunk.lower()
+b64 = lambda p: base64.b64encode(open(p, 'rb').read()).decode()
+parts = {
+    '/*FONTS*/': fonts, '/*CSS*/': src('app.css'),
+    '/*SKILL*/': jsonsafe(open(asset('SKILL.md'), encoding='utf-8').read()),
+    '/*FORMAT*/': jsonsafe(open(os.path.join(root, 'MODULE_FORMAT.md') if os.path.exists(os.path.join(root, 'MODULE_FORMAT.md')) else asset('MODULE_FORMAT.md'), encoding='utf-8').read()),
+    '/*EXAMPLE*/': jsonsafe(open(asset('example-demand-supply.zbmod.json'), encoding='utf-8').read()),
+    '/*DICT*/': '' if '--no-dict' in flags else b64(asset('wordnet.zbdict')),
+    '/*LIBZIMJS*/': '""' if '--no-wiki' in flags else jsonsafe(open(asset('libzim-wasm.js'), encoding='utf-8').read()),
+    '/*LIBZIMWASM*/': '' if '--no-wiki' in flags else b64(asset('libzim-wasm.wasm')),
+    '/*FZSTD*/': open(asset('fzstd.umd.js')).read(),
+    '/*JS*/': js,
+    '/*BUNDLED*/': jsonsafe(bundled),
+}
+html = src('index.html')
+# one pass, so text inside one part can never be mistaken for another placeholder
+import re
+html = re.sub('|'.join(re.escape(k) for k in parts), lambda mo: parts[mo.group(0)], html)
+open(out, 'w', encoding='utf-8').write(html)
+print('wrote', out, round(len(html.encode()) / 1024), 'KB')

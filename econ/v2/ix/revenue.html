@@ -1,0 +1,24 @@
+<p class="mission">Pick a market, then <b>sell more units</b>. Watch when TR stops climbing.</p>
+<div class="btns"><button class="btn on" data-m="pc">Perfect competition (P fixed at ₹10)</button><button class="btn" data-m="im">Imperfect (cut price to sell more)</button></div>
+<div id="g1"></div><div id="g2"></div><div id="s"></div><div id="note" class="note"></div><table id="t"></table>
+<script>
+let M='pc',Q=1;
+const AR=q=>M=='pc'?10:20-2*q,TR=q=>AR(q)*q,MR=q=>M=='pc'?10:TR(q)-TR(q-1);
+const g1=Plot($('#g1'),{x0:0,x1:9.5,y0:0,y1:100,h:220,xt:9,yt:4,yl:'TR (₹)',pad:[16,18,26,46]});
+const g2=Plot($('#g2'),{x0:0,x1:9.5,y0:-16,y1:22,h:220,xt:9,yt:4,yl:'AR, MR (₹)',xl:'Units sold →',pad:[16,18,34,46]});
+function draw(){g1.clear();g2.clear();const qs=[...Array(10).keys()];
+ g1.pts(qs.map(q=>[q,TR(q)]),C.ghost,{w:2});g1.pts(qs.slice(0,Q+1).map(q=>[q,TR(q)]),C.blue);g1.dot(Q,TR(Q),C.blue);g1.text(Q,TR(Q),'TR '+TR(Q),C.blue,{dx:8,dy:-8,bold:1});
+ g2.hline(0,C.axis,'');const q1=qs.slice(1);
+ g2.pts(q1.map(q=>[q,AR(q)]),C.coral,{w:2.4});g2.text(9.2,AR(9.2),M=='pc'?'AR = MR = P':'AR (= price)',C.coral,{dy:-8,anchor:'end',bold:1});
+ if(M=='im'){g2.pts(q1.map(q=>[q,MR(q)]),C.violet);g2.text(8.6,MR(9),'MR',C.violet,{dy:-8,anchor:'end',bold:1})}
+ g2.dot(Q,AR(Q),C.coral);if(M=='im')g2.dot(Q,MR(Q),C.violet);
+ let n,lk=false;
+ if(M=='pc'){n='Every unit sells at ₹10, so each extra unit adds ₹10: <b>AR = MR = P</b>, a flat line. TR is a straight line from O, rising at a constant rate.';lk=Q==9}
+ else if(Q==5){n='<b>TR peaks at ₹50 here.</b> The 5th unit\'s MR is just ₹2. Sell a 6th and MR goes negative, because the price cut on every earlier unit eats the gain. TR is max where MR hits zero.';lk=true}
+ else if(Q>5){n=`<b>MR is negative (${MR(Q)}), so TR falls.</b> You're cutting price on every unit just to sell one more. Painful.`;lk=true}
+ else n=`To sell unit ${Q} you drop the price to ₹${AR(Q)} on <i>all</i> units. So MR (${MR(Q)}) < AR (${AR(Q)}), and MR falls twice as fast.`;
+ note(n,lk);
+ table($('#t'),['Q','AR = P','TR = P×Q','MR = ΔTR'],[1,2,3,4,5,6,7].map(q=>[q,AR(q),TR(q),MR(q)]),Q-1);tell(M=='im'&&Q>=6)}
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{M=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on',x==b));draw()});
+slider($('#s'),{label:'Units sold',min:1,max:9,value:1},v=>{Q=v;draw()});draw();
+</script>

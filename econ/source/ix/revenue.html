@@ -1,0 +1,20 @@
+<div class="ctl"><button class="btn on" data-m="pc">Perfect competition</button><button class="btn" data-m="ic">Imperfect competition (monopoly / monopolistic)</button></div>
+<div class="row"><div class="col"><div class="mut">Total revenue</div><div id="p1"></div></div><div class="col"><div class="mut">AR and MR</div><div id="p2"></div></div></div>
+<div class="ctl"><label>Output sold (Q)</label><input id="q" type="range" min="0" max="10" step="0.5" value="3"><b id="qv"></b></div>
+<div class="ctl" id="pc"><label>Market price (P)</label><input id="P" type="range" min="4" max="16" step="1" value="10"><b id="Pv"></b></div>
+<div class="row"><div class="col"><table id="tb"></table></div><div class="col card" id="info"></div></div>
+<script>
+let m='pc';const p1=Plot($('#p1'),{x0:0,x1:10,y0:0,y1:160,xl:'Q →',yl:'TR',xt:10,yt:4}),p2=Plot($('#p2'),{x0:0,x1:10,y0:-20,y1:20,xl:'Q →',yl:'AR, MR',xt:10,yt:4});
+function draw(){const q=+$('#q').value,P=+$('#P').value;$('#qv').textContent=q;$('#Pv').textContent=P;$('#pc').style.display=m=='pc'?'':'none';p1.clear();p2.clear();p2.hline(0,C.axis,'');
+let AR,MR,TR,info,rows='<tr><th>Q</th><th>AR=P</th><th>TR</th><th>MR</th></tr>';
+if(m=='pc'){AR=()=>P;MR=()=>P;TR=x=>P*x;p1.fn(TR,C.a);p2.fn(AR,C.c,{w:3});p2.text(9.8,P,'AR = MR = P',C.c,{anchor:'end',dy:-7,bold:1});
+info=`<b>Perfect competition: firm is a price-taker.</b><p style="margin:6px 0">Price is set by industry demand &amp; supply. Every extra unit sells at the same price, so <b>AR = MR = Price</b>, a horizontal line (perfectly elastic demand for the firm).</p><p class="mut">TR is a straight line from the origin rising at a constant rate; its slope = MR = P. Drag the price: the line pivots.</p>`}
+else{AR=x=>16-1.6*x;MR=x=>16-3.2*x;TR=x=>AR(x)*x;p1.fn(TR,C.a);p2.fn(AR,C.c);p2.fn(MR,C.d);p2.text(9.6,AR(9.6),'AR (= demand)',C.c,{anchor:'end',dy:-8,bold:1});p2.text(6.4,MR(6.4),'MR',C.d,{dx:6,bold:1});
+p1.vline(5,C.e);p1.dot(5,TR(5),C.e);p1.text(5,TR(5),'TR max',C.e,{dy:-9,anchor:'middle'});p2.vline(5,C.e);p2.dot(5,0,C.e);p2.text(5,0,'MR = 0',C.e,{dx:6,dy:14});
+info=`<b>Imperfect competition: firm is a price-maker.</b><p style="margin:6px 0">To sell more it must <b>lower</b> the price, so AR slopes downward and <b>MR &lt; AR</b> (MR falls twice as fast for a straight-line AR).</p><p class="mut">While MR &gt; 0, TR rises (at a diminishing rate). MR = 0 → TR maximum. MR &lt; 0 → TR falls.${q>5?' <b style="color:#ff6b81">You are past TR max: MR is negative.</b>':''}</p>`}
+for(let i=1;i<=10;i++)rows+=`<tr class="${Math.ceil(q)==i?'hi':''}"><td>${i}</td><td>${fmt(AR(i),1)}</td><td>${fmt(TR(i),1)}</td><td>${fmt(TR(i)-TR(i-1),1)}</td></tr>`;
+p1.vline(q);p1.dot(q,TR(q),C.a);p2.vline(q);p2.dot(q,AR(q),C.c);if(m!='pc')p2.dot(q,MR(q),C.d);
+$('#tb').innerHTML=rows;$('#info').innerHTML=info+`<div class="mut" style="margin-top:6px">At Q=${q}: TR=${fmt(TR(q),1)}, AR=${fmt(AR(q),1)}${m!='pc'?', MR='+fmt(MR(q),1):''}. AR = TR/Q, MR = ΔTR/ΔQ.</div>`}
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-m]').forEach(x=>x.classList.remove('on'));b.classList.add('on');m=b.dataset.m;draw()});
+$('#q').oninput=draw;$('#P').oninput=draw;draw();
+</script>

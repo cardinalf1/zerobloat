@@ -1,0 +1,19 @@
+<p class="mission">Price is ₹20 a unit. <b>Slide output</b> and find where the <b style="color:#f2d24b">yellow gap</b> (TR above TC) is the biggest.</p>
+<div id="g1"></div><div id="g2"></div><div id="s"></div><div id="note" class="note"></div>
+<script>
+const TR=q=>20*q,TC=q=>10+28*q-4*q*q+q*q*q/3,PR=q=>TR(q)-TC(q),MC=q=>28-8*q+q*q;
+const g1=Plot($('#g1'),{x0:0,x1:10,y0:0,y1:230,h:260,xt:10,yt:4,yl:'TR, TC (₹)',pad:[16,18,26,46]});
+const g2=Plot($('#g2'),{x0:0,x1:10,y0:-40,y1:30,h:170,xt:10,yt:2,yl:'Profit (₹)',xl:'Output →',pad:[16,18,34,46]});
+function draw(q){g1.clear();g2.clear();
+ g1.fn(TR,C.blue);g1.fn(TC,C.coral);g1.text(9.9,TR(9.9),'TR',C.blue,{dy:18,anchor:'end',bold:1});g1.text(9.6,TC(9.6),'TC',C.coral,{dx:-6,dy:-4,anchor:'end',bold:1});
+ const p=PR(q);g1.seg(q,TC(q),q,TR(q),p>=0?C.y:C.red,{w:4});g1.dot(q,TR(q),C.blue);g1.dot(q,TC(q),C.coral);
+ const m=MC(q);g1.seg(q-1.2,TC(q)-1.2*m,q+1.2,TC(q)+1.2*m,C.ghost,{w:1.5,dash:'5 4'});
+ g2.hline(0,C.axis,'');g2.fn(PR,C.y,{w:2.2});g2.dot(q,p,p>=0?C.y:C.red);g2.text(q,p,'π = '+fmt(p,1),C.text,{dx:8,dy:-8,bold:1});
+ let n,lk=true;const near=x=>Math.abs(q-x)<.13;
+ if(near(6.83))n='<b>Biggest gap: profit max ≈ ₹15.8 (Q ≈ 6.8).</b> The dashed tangent to TC is now parallel to TR, so slope of TC (MC) = slope of TR (MR) = 20. <b>That\'s producer\'s equilibrium.</b>';
+ else if(near(3.95)||near(8.9))n='<b>TR = TC: break-even point.</b> Zero economic profit, only normal profit. TR and TC cross here.';
+ else if(near(1.17))n='<b>The tangent is parallel to TR here too, but the gap is the WORST loss.</b> Slopes being equal isn\'t enough on its own. Keep this in mind for the MR–MC approach.';
+ else {lk=false;n=p<0?`TC is above TR: a loss of ₹${fmt(-p,1)}.`:`TR is above TC by ₹${fmt(p,1)}. ${MC(q)<20?'The gap is still growing: keep going.':'The gap is shrinking now: you went too far.'}`}
+ note(n,lk);tell(near(6.83))}
+slider($('#s'),{label:'Output',min:0.5,max:10,step:.01,value:2.5,show:v=>fmt(v,2)},draw);draw(2.5);
+</script>

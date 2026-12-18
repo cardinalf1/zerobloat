@@ -1,0 +1,12 @@
+<p class="mission">You're one of 3 cab apps, at ₹10 a km. <b>Move your price</b>. Rivals ignore a rise but match any cut. Watch your revenue.</p>
+<div id="g"></div><div id="s"></div><div id="note" class="note"></div>
+<script>
+const Q=p=>p>=10?50-15*(p-10):50+3*(10-p);
+const g=Plot($('#g'),{x0:0,x1:80,y0:0,y1:16,h:320,xt:8,yt:4,yl:'Price (₹/km)',xl:'Rides (thousands) →'});
+function draw(p){g.clear();g.pts([[5,13],[50,10]],C.blue);g.pts([[50,10],[68,4]],C.coral);
+ g.text(30,14.6,'elastic part: rivals ignore your rise',C.blue,{size:12});g.text(62,8.4,'inelastic part:',C.coral,{size:12});g.text(62,7.4,'rivals match your cut',C.coral,{size:12});
+ g.dot(50,10,C.ghost,6);g.text(50,10,'kink',C.mut,{dx:8,dy:-8});const q=Q(p),tr=p*q;g.rect(0,0,q,p,C.y,.14);g.dot(q,p,C.y,6);
+ g.text(q,p,`₹${fmt(p,1)} × ${fmt(q,0)}k = ₹${fmt(tr,0)}k`,C.text,{dx:8,dy:p>10?-8:16,bold:1});
+ const lk=Math.abs(p-10)<.01;note(lk?'<b>₹10 × 50k = ₹500k is your best revenue.</b> Go up and you lose tons of riders; go down and rivals copy you, so you gain barely any. Result: <b>price rigidity</b>. Oligopoly prices just sit there.':p>10?`Price up, but rivals didn't follow, so riders fled. Revenue ₹${fmt(tr,0)}k < ₹500k. Ouch.`:`Price cut, rivals matched it, so you got only ${fmt(q-50,0)}k extra riders. Revenue ₹${fmt(tr,0)}k < ₹500k. Price war L.`,lk);tell(lk)}
+slider($('#s'),{label:'Your price ₹',min:7,max:13,step:.5,value:12,show:v=>fmt(v,1)},draw);draw(12);
+</script>

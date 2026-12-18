@@ -1,0 +1,15 @@
+<div class="ctl"><label>Quantity the monopolist sells</label><input id="q" type="range" min="1" max="18" step="0.1" value="12"><b id="qv"></b><button class="btn" id="go">Profit-max (MR = MC)</button></div>
+<div class="row"><div class="col"><div id="p"></div></div><div class="col card" id="info"></div></div>
+<script>
+const AR=q=>40-2*q,MR=q=>40-4*q,MC=q=>8+0.1*(q-6)**2+0.2*q*(q-6), ATC=q=>8+40/q+0.1*(q-6)**2;
+const p=Plot($('#p'),{x0:0,x1:20,y0:0,y1:44,xl:'Q →',yl:'₹',xt:10,yt:4,h:290});
+function opt(){let b=1,v=-1e9;for(let q=1;q<=18;q+=.01){const pr=(AR(q)-ATC(q))*q;if(pr>v){v=pr;b=q}}return b}
+function draw(){const q=+$('#q').value;$('#qv').textContent=q;p.clear();const P=AR(q),a=ATC(q),pr=(P-a)*q;
+p.poly([[0,P],[q,P],[q,a],[0,a]],pr>=0?C.c:C.r,.25);
+p.fn(AR,C.y,{w:3});p.fn(MR,C.d,{to:10});p.fn(MC,C.a,{from:1});p.fn(ATC,C.b,{from:1.5});
+p.text(19,AR(19),'AR = D',C.y,{anchor:'end',dy:-6,bold:1});p.text(9.6,MR(9.6),'MR',C.d,{dx:6,bold:1});p.text(17,MC(17),'MC',C.a,{dx:4,bold:1});p.text(18.5,ATC(18.5),'ATC',C.b,{anchor:'end',dy:14,bold:1});
+p.seg(q,0,q,P,C.mut,{dash:'4 3'});p.seg(0,P,q,P,C.mut,{dash:'4 3'});p.dot(q,P,C.y,6);p.dot(q,MR(q),C.d,4);p.dot(q,MC(q),C.a,4);
+const o=opt();
+$('#info').innerHTML=`<div>Sell <b>${q}</b> units → buyers will pay at most <b>₹${fmt(P)}</b> (read off AR).</div><div class="big" style="color:${pr>=0?C.c:C.r};margin:6px 0">Profit = ${fmt(pr)}</div><div>MR = ${fmt(MR(q))} · MC = ${fmt(MC(q))} → ${Math.abs(MR(q)-MC(q))<.6?'<b>MR = MC: max profit</b>':MR(q)>MC(q)?'MR > MC: sell more':'MR < MC: sell less'}</div><p class="mut">See it: the monopolist picks a quantity and the <b>demand curve decides the price</b> (or picks a price and demand decides quantity). It can't choose both. That's why "price-maker" still has limits. Best here: Q ≈ ${fmt(o,1)}, P ≈ ₹${fmt(AR(o))}. MR is below AR because to sell one more it must cut the price on every unit.</p>`}
+$('#q').oninput=draw;$('#go').onclick=()=>{$('#q').value=opt().toFixed(1);draw()};draw();
+</script>

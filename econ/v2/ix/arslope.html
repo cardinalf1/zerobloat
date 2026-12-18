@@ -1,0 +1,20 @@
+<p class="mission">You sell at ₹10. <b>Pick a market, then raise your price</b> and count the customers you lose. That slope is the whole personality of the market.</p>
+<div class="btns"><button class="btn on" data-m="0">Perfect competition</button><button class="btn" data-m="1">Monopolistic competition</button><button class="btn" data-m="2">Monopoly</button><button class="btn" data-m="3">Oligopoly</button></div>
+<div id="g"></div><div id="s"></div><div id="note" class="note"></div>
+<script>
+let M=0,dp=0;const seen=new Set();const slope=[0,0.08,0.3];
+const g=Plot($('#g'),{x0:0,x1:100,y0:0,y1:20,h:320,xt:5,yt:4,yl:'Price (AR)',xl:'Quantity →'});
+const T=['<b>Perfectly elastic AR (horizontal).</b> Thousands of sellers, identical product. Charge 1 paisa more and every buyer walks to the next guy. Price-taker. AR = MR = P.',
+'<b>Downward but FLAT-ish (more elastic).</b> Close substitutes exist (other soaps). Raise the price and lots of buyers switch, but brand loyalists stay. Some price control.',
+'<b>Downward and STEEP (less elastic).</b> No close substitutes. Raise the price and most buyers grumble and pay anyway. Price-maker.',
+'<b>Indeterminate.</b> Your sales depend on what rivals do, and you don\'t know that. Match? Ignore? Undercut? The curve can\'t be drawn definitely.'];
+function draw(){g.clear();const p=10+dp;
+ if(M==0){g.hline(10,C.blue,'');g.text(98,10,'AR = MR',C.blue,{dy:-8,anchor:'end',bold:1});
+  g.dot(60,10,C.y,6);if(dp>0){g.text(50,p,`At ₹${p}: sales = 0. Everyone's gone.`,C.red,{dy:-6,anchor:'middle',bold:1});g.hline(p,C.red,'4 4')}}
+ else if(M<3){const s=slope[M],D=x=>10-s*(x-60);g.fn(D,C.blue,{from:Math.max(0,60-10/s),to:100});g.text(97,D(97),'AR',C.blue,{dy:-8,anchor:'end',bold:1});
+  const q=60-dp/s;g.dot(60,10,C.ghost,5);g.dot(Math.max(0,q),p,C.y,6);if(dp>0)g.text(Math.max(0,q),p,`sales ${fmt(Math.max(0,q),0)} (was 60)`,C.text,{dx:8,dy:-8,bold:1})}
+ else{[[0.06,'5 5'],[0.2,'5 5'],[0.45,'5 5']].forEach(([s,d])=>{g.fn(x=>10-s*(x-60),C.blue,{from:Math.max(0,60-10/s),to:100,dash:d,w:2,op:.7})});g.dot(60,10,C.y,6);g.text(62,13,'?? depends on rivals',C.y,{bold:1})}
+ note(T[M],true);if(dp>0||M==3)seen.add(M);tell(seen.size==4)}
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{M=+b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on',x==b));draw()});
+slider($('#s'),{label:'Raise price by ₹',min:0,max:3,step:1,value:0},v=>{dp=v;draw()});draw();
+</script>

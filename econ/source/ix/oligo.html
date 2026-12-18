@@ -1,0 +1,16 @@
+<div class="card"><div class="mut">You run Airtel-ish. Your rival is Jio-ish. Both charge ₹300. Each round, pick a move. The rival reacts like a real oligopolist.</div>
+<div class="ctl" style="margin-top:8px"><button class="btn" data-a="cut">Cut price to ₹250</button><button class="btn" data-a="keep">Keep ₹300</button><button class="btn" data-a="raise">Raise to ₹350</button><button class="btn" id="rs">Reset</button></div>
+<div id="log"></div><div class="row" style="margin-top:8px"><div class="col"><svg id="sv" viewBox="0 0 460 150" style="width:100%"></svg></div><div class="col" id="tot"></div></div></div>
+<script>
+let you=300,rival=300,tp=0,rp=0,rounds=[];
+function share(a,b){return a==b?.5:a<b?.75:.25}
+function play(act){let note='';
+if(act=='cut'){you=Math.max(200,you-50);rival=you;note='You cut. Rival <b>matches immediately</b> (it would lose customers otherwise). Same shares, lower prices: everyone earns less. Price war energy.'}
+else if(act=='raise'){you+=50;note='You raised. Rival <b>does NOT follow</b> and grabs your customers. You lose market share. Big L.'}
+else{if(you>rival){note='Rival is still cheaper and keeps your customers.'}else note='Nobody moves. Prices stay rigid. This is the "safe" choice, which is why oligopoly prices are sticky.'}
+const s=share(you,rival),yp=Math.round(s*100*(you-150)/10),rpp=Math.round((1-s)*100*(rival-150)/10);tp+=yp;rp+=rpp;rounds.push([you,rival,yp]);
+$('#log').innerHTML=`<p>${note}</p><div class="mut">Your price ₹${you} · rival ₹${rival} · your share ${s*100}% · your profit this round ${yp}</div>`;draw()}
+function draw(){let h='';rounds.slice(-8).forEach((r,i)=>{const x=20+i*55;h+=`<rect x="${x}" y="${140-r[2]/8}" width="20" height="${r[2]/8}" fill="#e8c547"/><text x="${x+10}" y="${135-r[2]/8}" fill="#8d94a7" font-size="9" text-anchor="middle">${r[2]}</text>`});$('#sv').innerHTML=h+'<text x="5" y="12" fill="#8d94a7" font-size="10">your profit per round</text>';
+$('#tot').innerHTML=`<div class="big">Total: you ${tp} · rival ${rp}</div><p class="mut">Lesson: because firms are <b>interdependent</b>, you can't predict your sales without guessing the rival's reaction, so the demand curve is <b>indeterminate</b>. Cuts get matched, rises get ignored, so prices end up <b>rigid</b>. In real life firms often compete on ads/offers instead, or collude (cartel).</p>`}
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>play(b.dataset.a));$('#rs').onclick=()=>{you=rival=300;tp=rp=0;rounds=[];$('#log').innerHTML='';draw()};draw();
+</script>

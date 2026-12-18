@@ -1,0 +1,30 @@
+<div class="row"><div class="col"><div class="mut">Industry: price set by market D and S</div><div id="p1"></div>
+<div class="ctl"><label>Market demand</label><input id="k" type="range" min="10" max="60" step="any" value="40"></div>
+<div class="ctl"><label>Market supply</label><input id="s" type="range" min="0" max="20" step="any" value="5"></div></div>
+<div class="col"><div class="mut">Firm: price-taker, picks Q where P = MR = MC</div><div id="p2"></div>
+<div class="ctl"><button class="btn" id="lr">▶ Let the long run happen (free entry/exit)</button></div></div></div>
+<div class="card" id="info"></div>
+<script>
+const AVC=q=>20-3*q+.25*q*q,MC=q=>20-6*q+.75*q*q,ATC=q=>AVC(q)+60/q,MINATC=19.5,MINAVC=11;
+const p1=Plot($('#p1'),{x0:0,x1:600,y0:0,y1:40,xl:'Market Q →',yl:'Price',xt:6,yt:4,h:260}),p2=Plot($('#p2'),{x0:0,x1:10,y0:0,y1:40,xl:'Firm Q →',yl:'Cost / Revenue',xt:10,yt:4,h:260});
+function qstar(P){const d=3*P-24;return d<0?0:(6+Math.sqrt(d))/1.5}
+function draw(){const k=+$('#k').value,s=+$('#s').value,P=(k+s)/2,Qm=(k-s)/0.1;
+p1.clear();p1.fn(x=>k-.05*x,C.a);p1.fn(x=>s+.05*x,C.b);p1.text(560,k-28,'D',C.a,{bold:1});p1.text(560,s+28,'S',C.b,{bold:1,dy:-6});
+p1.seg(0,P,Qm,P,C.e,{dash:'4 3'});p1.seg(Qm,0,Qm,P,C.e,{dash:'4 3'});p1.dot(Qm,P,C.e,6);p1.text(Qm,P,'E  P='+fmt(P,1),C.e,{dx:8,dy:-6,bold:1});
+p2.clear();const q=qstar(P),a=ATC(q),v=AVC(q);let st,col;
+if(P>=MINAVC-.05&&q>0){const pr=P>a;p2.poly([[0,P],[q,P],[q,a],[0,a]],pr?C.c:C.r,Math.abs(P-a)<.3?0:.28)}
+if(P<MINAVC-.05)p2.poly([[0,v],[6,MINAVC],[6,0],[0,0]],C.r,0);
+p2.fn(MC,C.d,{from:1.5});p2.fn(ATC,C.a,{from:1.8});p2.fn(AVC,C.b,{from:.5});p2.fn(()=>P,C.c,{w:3});
+p2.text(9.9,MC(8.8),'MC',C.d,{anchor:'end',dx:-30,dy:20,bold:1});p2.text(9.9,ATC(9.9),'ATC',C.a,{anchor:'end',dy:-6,bold:1});p2.text(9.9,AVC(9.9),'AVC',C.b,{anchor:'end',dy:14,bold:1});p2.text(.3,P,'AR = MR = P',C.c,{dy:-6,size:10,bold:1});
+p2.dot(6,MINAVC,C.r,4);p2.text(6,MINAVC,'shut-down point',C.r,{dy:16,size:10,anchor:'middle'});p2.dot(8,MINATC,C.e,4);p2.text(8,MINATC,'break-even',C.e,{dx:6,dy:16,size:10});
+if(P>=MINAVC-.05){p2.vline(q,C.c);p2.dot(q,P,C.text,5)}
+if(Math.abs(P-MINATC)<.35){st='Normal profit (break-even): P = min ATC. TR = TC. The firm earns only normal profit (included in costs).';col=C.e}
+else if(P>MINATC){st=`Supernormal profit: P (${fmt(P)}) > ATC (${fmt(a)}) at Q* = ${fmt(q,2)}. Green box = profit = (P − ATC) × Q = ${fmt((P-a)*q)}.`;col=C.c}
+else if(Math.abs(P-MINAVC)<.35){st='Shut-down point: P = min AVC. Loss = TFC whether it produces or not, so the firm is indifferent. Any lower price → shut down.';col=C.r}
+else if(P>MINAVC){st=`Loss, but keep producing: AVC (${fmt(v)}) < P (${fmt(P)}) < ATC (${fmt(a)}). Price covers all variable cost and part of fixed cost, so loss (${fmt((a-P)*q)}) is smaller than TFC (60) it would lose by shutting.`;col=C.b}
+else{st='Shut down: P < min AVC. Cannot even cover variable cost. Producing would lose more than TFC, so output = 0 (loss = TFC = 60).';col=C.r}
+$('#info').innerHTML=`<div class="pill" style="background:${col}22;color:${col}">Market price ${fmt(P)}</div><p style="margin:8px 0">${st}</p><p class="mut">Short-run equilibrium: P = MR = MC and MC rising. The firm's supply curve in the short run = the MC curve above min AVC. Long run: supernormal profit attracts new firms (supply ↑, price ↓); losses make firms leave (supply ↓, price ↑) until P = min LAC → only normal profit (diagram not required for LR in syllabus).</p>`}
+$('#k').oninput=draw;$('#s').oninput=draw;let tm;
+$('#lr').onclick=()=>{clearInterval(tm);tm=setInterval(()=>{const k=+$('#k').value;let s=+$('#s').value;const P=(k+s)/2,t=2*MINATC-k;if(t<0||t>20){clearInterval(tm);$('#k').value=Math.max(10,Math.min(60,2*MINATC-s));draw();return}const ns=s+(t-s)*.15;$('#s').value=Math.abs(ns-t)<.1?t:ns;draw();if(Math.abs(ns-t)<.1)clearInterval(tm)},80)};
+draw();
+</script>

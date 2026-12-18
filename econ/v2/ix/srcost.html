@@ -1,0 +1,17 @@
+<p class="mission">Rent = ₹30 (fixed). <b>Raise output</b> and watch the gap between TC and TVC. It's the most loyal gap in economics.</p>
+<div id="g"></div><div id="s"></div><div id="note" class="note"></div><table id="t"></table>
+<script>
+const TFC=30,TVC=[0,20,32,40,50,66,90],TC=TVC.map(v=>v+TFC);
+const g=Plot($('#g'),{x0:0,x1:6.6,y0:0,y1:130,h:300,xt:6,yt:5,yl:'Cost (₹)',xl:'Output (Q) →'});
+const N={0:'<b>Q = 0: TVC = 0 but TC = TFC = 30.</b> The factory is shut and you still pay rent. That\'s why TC starts at 30 on the Y-axis, not at O.',
+3:'<b>The inverse-S bend.</b> Up to here TVC rose at a diminishing rate (increasing returns). From here it rises at an increasing rate (diminishing returns). Same LVP, just wearing a cost costume.',
+6:'<b>The gap is still 30.</b> TC and TVC run parallel forever, because TC − TVC = TFC, and TFC never moves.'};
+function draw(q){g.clear();const P=a=>a.map((v,i)=>[i,v]);
+ g.pts([[0,TFC],[6.6,TFC]],C.mint);g.text(6.5,TFC,'TFC',C.mint,{dy:-8,anchor:'end',bold:1});
+ g.pts(P(TVC),C.ghost,{w:2});g.pts(P(TC),C.ghost,{w:2});g.pts(P(TVC).slice(0,q+1),C.coral);g.pts(P(TC).slice(0,q+1),C.blue);
+ g.text(6,TVC[6],'TVC',C.coral,{dx:-6,dy:16,bold:1,anchor:'end'});g.text(6,TC[6],'TC',C.blue,{dx:-8,dy:-6,bold:1,anchor:'end'});
+ g.seg(q,TVC[q],q,TC[q],C.y,{w:3});g.dot(q,TC[q],C.blue);g.dot(q,TVC[q],C.coral);g.text(q,(TVC[q]+TC[q])/2,'gap = 30',C.y,{dx:8,dy:4,bold:1});
+ note(N[q]||`At Q = ${q}: TC ${TC[q]} = TFC 30 + TVC ${TVC[q]}.`,!!N[q]);
+ table($('#t'),['Q','TFC','TVC','TC = TFC + TVC'],TVC.map((v,i)=>[i,TFC,v,TC[i]]),q);tell(q==6)}
+slider($('#s'),{label:'Output',min:0,max:6,value:0},draw);draw(0);
+</script>

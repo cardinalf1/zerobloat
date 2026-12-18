@@ -1,0 +1,17 @@
+<p class="mission">Your average over 4 innings is <b>40</b>. <b>Pick your next score</b> and see what happens to the average. This is the whole MC–AC rule, just in a cricket jersey.</p>
+<div id="g"></div><div id="s"></div><div id="note" class="note"></div>
+<script>
+const past=[30,50,35,45];
+const g=Plot($('#g'),{x0:0,x1:6,y0:0,y1:100,h:280,xt:6,yt:5,ticks:false,yl:'Runs'});
+function draw(x){g.clear();const avg=(160+x)/5;
+ past.forEach((r,i)=>{g.rect(i+.6,0,i+1.4,r,C.ghost,.8);g.text(i+1,r,r,C.mut,{dy:-6,anchor:'middle'})});
+ g.rect(4.6,0,5.4,x,x>40?C.mint:x<40?C.red:C.y,.85);g.text(5,x,'next: '+x,C.text,{dy:-6,anchor:'middle',bold:1});
+ g.hline(40,C.ghost,'5 4');g.text(5.9,40,'old avg 40',C.mut,{dy:x>40?16:-6,anchor:'end'});
+ g.hline(avg,C.y,'');g.text(0.1,avg,'new avg '+fmt(avg,1),C.y,{dy:avg>=40?-6:16,bold:1});
+ let n,lk=true;
+ if(x>40)n=`<b>Next score (${x}) > average, so the average rises.</b> In cost terms, MC > AC pulls AC up. That's the rising arm of the U.`;
+ else if(x<40)n=`<b>Next score (${x}) < average, so the average falls.</b> MC < AC drags AC down, even if MC itself is rising.`;
+ else n='<b>Next score = average, so the average stays put.</b> MC = AC happens exactly at the minimum of AC. That\'s why MC cuts AC at its lowest point.';
+ note(n,lk);tell(x==40)}
+slider($('#s'),{label:'Next innings',min:0,max:100,value:70},draw);draw(70);
+</script>

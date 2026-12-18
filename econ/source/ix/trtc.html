@@ -1,0 +1,20 @@
+<div class="ctl"><button class="btn on" data-m="pc">Perfect competition (TR straight)</button><button class="btn" data-m="ic">Imperfect competition (TR curved)</button></div>
+<div class="ctl"><label>Output (Q)</label><input id="q" type="range" min="0" max="12" step="0.1" value="3"><b id="qv"></b><button class="btn" id="go">Find max gap</button></div>
+<div class="ctl"><label>Fixed cost</label><input id="f" type="range" min="10" max="120" step="5" value="60"><b id="fv"></b></div>
+<div class="row"><div class="col"><div id="p"></div></div><div class="col card" id="info"></div></div>
+<script>
+let m='pc';const TVC=q=>20*q-3*q*q+.25*q**3;
+const p=Plot($('#p'),{x0:0,x1:12,y0:-80,y1:340,xl:'Q →',yl:'TR, TC',xt:12,yt:6,h:300});
+const TR=q=>m=='pc'?26*q:60*q-3.6*q*q;
+function best(F){let b=0,v=-1e9;for(let q=0;q<=12;q+=.01){const pr=TR(q)-TVC(q)-F;if(pr>v){v=pr;b=q}}return[b,v]}
+function draw(){const q=+$('#q').value,F=+$('#f').value;$('#qv').textContent=q;$('#fv').textContent=F;p.clear();p.hline(0,C.axis,'');
+const TC=x=>TVC(x)+F;p.fn(TR,C.c,{w:2.6});p.fn(TC,C.a,{w:2.6});p.fn(x=>TR(x)-TC(x),C.y,{dash:'5 4',w:1.8});
+p.text(11.8,TR(11.8),'TR',C.c,{anchor:'end',dy:-6,bold:1});p.text(9.5,TC(9.5),'TC',C.a,{dx:6,bold:1});p.text(11.8,TR(11.8)-TC(11.8),'profit',C.y,{anchor:'end',dy:14,size:10});
+const[b,v]=best(F);
+for(let x=.05;x<12;x+=.05){const a=TR(x)-TC(x),c=TR(x+.05)-TC(x+.05);if(a*c<0){p.dot(x,TR(x),C.e,4);p.text(x,TR(x),'break-even',C.e,{dy:-8,anchor:'middle',size:9})}}
+const s=(TR(b+.01)-TR(b-.01))/.02;p.fn(x=>TC(b)+s*(x-b),C.mut,{dash:'2 3',w:1.2,from:b-3,to:b+3});
+const pr=TR(q)-TC(q);p.seg(q,TR(q),q,TC(q),pr>=0?C.c:C.r,{w:4});p.vline(q);p.dot(b,v,C.y,5);
+$('#info').innerHTML=`<div class="big" style="color:${pr>=0?C.c:C.r}">Profit at Q=${q}: ${fmt(pr)}</div><div class="mut">TR ${fmt(TR(q))} − TC ${fmt(TC(q))}</div><p>Max profit ${fmt(v)} at Q ≈ <b>${fmt(b,2)}</b>. The dotted line is a tangent to TC there: it's <b>parallel to TR</b> ${m=='pc'?'':'(to the TR curve\'s slope)'} because slope of TC (MC) = slope of TR (MR).</p><p class="mut">Where TC is above TR = loss. Crossing points = break-even. Raise fixed cost: TC shifts up, profit shrinks, but the best Q doesn't move (MC ignores fixed cost).</p>`}
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-m]').forEach(x=>x.classList.remove('on'));b.classList.add('on');m=b.dataset.m;draw()});
+$('#q').oninput=draw;$('#f').oninput=draw;$('#go').onclick=()=>{$('#q').value=best(+$('#f').value)[0].toFixed(1);draw()};draw();
+</script>

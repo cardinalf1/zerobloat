@@ -1,0 +1,25 @@
+<p class="mission">Market for tomatoes. <b>Shift demand and/or supply</b> (or tap a headline) and compare the new equilibrium with the grey ghost.</p>
+<div class="btns"><button class="btn" data-p="0,-30">Crop damage in Himachal</button><button class="btn" data-p="25,0">Festival season</button><button class="btn" data-p="0,25">GST cut on inputs</button><button class="btn" data-p="-20,-20">D and S fall equally</button><button class="btn" data-p="0,0">Reset</button></div>
+<div id="g"></div><div id="s1"></div><div id="s2"></div><div id="note" class="note"></div>
+<script>
+let dD=0,dS=0;const eq=(a,b)=>{const P=(120+a-b)/10;return[100+a-5*P,P]};
+const g=Plot($('#g'),{x0:0,x1:120,y0:0,y1:26,h:320,xt:6,yt:4,yl:'Price (₹/kg)',xl:'Quantity (kg) →'});
+let rD,rS;
+function draw(){g.clear();const [q0,p0]=eq(0,0),[q,p]=eq(dD,dS);
+ const D=(a)=>x=>(100+a-x)/5,S=(b)=>x=>(x+20-b)/5;
+ g.fn(D(0),C.ghost,{w:2,from:0,to:120});g.fn(S(0),C.ghost,{w:2,from:0,to:120});g.dot(q0,p0,C.ghost,5);
+ g.fn(D(dD),C.blue,{from:0,to:120});g.fn(S(dS),C.coral,{from:0,to:120});
+ const xd=85+dD,xs=5*22-20+dS;g.text(xd,D(dD)(xd),'D',C.blue,{dx:6,dy:-6,bold:1});if(xs<118)g.text(xs,22,'S',C.coral,{dx:8,dy:4,bold:1});
+ g.vline(q,C.ghost,'3 4',p);g.hline(p,C.ghost,'3 4',q);g.dot(q,p,C.y,7);g.text(q,p,`E: ₹${fmt(p,1)}, ${fmt(q,0)} kg`,C.y,{dx:10,dy:-10,bold:1});
+ const dp=p-p0,dq=q-q0,ar=v=>Math.abs(v)<.05?'unchanged':v>0?'↑':'↓';
+ let n=`Price ${ar(dp)} (${fmt(p0,1)} → ${fmt(p,1)}) · Quantity ${ar(dq)} (${fmt(q0,0)} → ${fmt(q,0)}).`;
+ const lk=dD!=0&&dD==dS;if(lk)n+=' <b>Equal shifts in the same direction: price stays the same and only quantity moves.</b> That\'s the PYQ trick.';
+ else if(dD==0&&dS<0)n+=' Less supply, same demand: price shoots up. Tomato prices go brrr.';
+ else if(dD==0&&dS>0)n+=' More supply, same demand: price falls and quantity rises.';
+ else if(dS==0&&dD>0)n+=' More demand, same supply: price and quantity both rise.';
+ note(n,lk);tell(lk)}
+rD=slider($('#s1'),{label:'Shift demand',min:-30,max:30,step:5,value:0},v=>{dD=v;draw()});
+rS=slider($('#s2'),{label:'Shift supply',min:-30,max:30,step:5,value:0},v=>{dS=v;draw()});
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{[dD,dS]=b.dataset.p.split(',').map(Number);rD.value=dD;rS.value=dS;rD.nextElementSibling.textContent=dD;rS.nextElementSibling.textContent=dS;draw()});
+draw();
+</script>

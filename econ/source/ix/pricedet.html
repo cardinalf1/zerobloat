@@ -1,0 +1,14 @@
+<div class="ctl"><label>Try a price (₹)</label><input id="P" type="range" min="8" max="20" step="0.5" value="18"><b id="Pv"></b><button class="btn" id="auto">▶ Let the market sort it out</button></div>
+<div class="row"><div class="col"><div id="p"></div></div><div class="col"><div class="card" id="info"></div><table id="tb" style="margin-top:8px"></table></div></div>
+<script>
+const D=P=>200-10*P,S=P=>10*P-80; // eq P=14, Q=60
+const p=Plot($('#p'),{x0:0,x1:140,y0:6,y1:22,xl:'Quantity →',yl:'Price',xt:7,yt:4,h:280});
+function draw(){const P=+$('#P').value;$('#Pv').textContent=P;p.clear();
+p.fn(q=>(200-q)/10,C.a,{w:2.6});p.fn(q=>(q+80)/10,C.b,{w:2.6});p.text(130,(200-130)/10,'D',C.a,{bold:1,dy:-6});p.text(130,(130+80)/10,'S',C.b,{bold:1,dy:-6});
+const qd=D(P),qs=Math.max(0,S(P));p.hline(P,C.y,'');p.dot(qd,P,C.a,5);p.dot(qs,P,C.b,5);p.seg(Math.min(qd,qs),P,Math.max(qd,qs),P,qd>qs?C.c:C.r,{w:6});
+p.dot(60,14,C.text,4);p.text(60,14,'E (₹14, 60)',C.mut,{dx:8,dy:14,size:10});
+const gap=qd-qs;
+$('#info').innerHTML=Math.abs(gap)<1?'<div class="big" style="color:#e8c547">Equilibrium! Qd = Qs = 60</div><p class="mut">No shortage, no surplus, no pressure on price. Every firm now takes ₹14 as its AR = MR.</p>':gap>0?`<div class="big" style="color:${C.c}">Excess demand: ${gap}</div><p>Buyers want ${qd}, sellers offer ${qs}. Buyers compete for the limited stuff → <b>price rises</b> ↑</p>`:`<div class="big" style="color:${C.r}">Excess supply: ${-gap}</div><p>Sellers offer ${qs}, buyers want only ${qd}. Unsold stock piles up → sellers cut prices → <b>price falls</b> ↓</p>`;
+let h='<tr><th>P</th><th>Qd</th><th>Qs</th><th>Situation</th></tr>';for(let x=10;x<=18;x+=2)h+=`<tr class="${x==P?'hi':''}"><td>${x}</td><td>${D(x)}</td><td>${S(x)}</td><td>${D(x)>S(x)?'Excess D':D(x)<S(x)?'Excess S':'Equilibrium'}</td></tr>`;$('#tb').innerHTML=h}
+$('#P').oninput=draw;let tm;$('#auto').onclick=()=>{clearInterval(tm);tm=setInterval(()=>{let P=+$('#P').value;const n=P+(14-P)*.25;P=Math.abs(n-14)<.3?14:Math.round(n*2)/2;if(P==+$('#P').value&&P!=14)P+=P<14?.5:-.5;$('#P').value=P;draw();if(P==14)clearInterval(tm)},350)};draw();
+</script>

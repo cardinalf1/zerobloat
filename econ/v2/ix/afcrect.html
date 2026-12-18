@@ -1,0 +1,9 @@
+<p class="mission">Fixed cost = ₹60, split over your output. <b>Slide Q</b> and watch the yellow rectangle. Its area is AFC × Q.</p>
+<div id="g"></div><div id="s"></div><div id="note" class="note"></div>
+<script>
+const g=Plot($('#g'),{x0:0,x1:12.5,y0:0,y1:65,h:320,xt:12,yt:6,yl:'AFC (₹)',xl:'Output (Q) →'});
+function draw(q){g.clear();const a=60/q;g.rect(0,0,q,a,C.y,.22);g.fn(x=>60/x,C.mint,{from:.95,to:12.5});
+ g.dot(q,a,C.mint);g.text(q,a,`AFC ${fmt(a,1)} × Q ${q} = 60`,C.text,{dx:8,dy:-8,bold:1});g.text(12.3,60/12.3,'AFC',C.mint,{dy:-8,anchor:'end',bold:1});
+ const lk=q==12;note(lk?'<b>Q = 12: AFC = 5, still not zero.</b> Rent doesn\'t disappear just because you\'re busy. AFC gets close to the X-axis but never touches it, and it never touches the Y-axis either. That\'s a <b>rectangular hyperbola</b>.':'The area is always 60 because AFC × Q = TFC. Bigger Q, thinner rectangle, lower AFC. That\'s why AFC falls forever.',lk);tell(lk)}
+slider($('#s'),{label:'Output',min:1,max:12,value:2},draw);draw(2);
+</script>

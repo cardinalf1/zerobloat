@@ -1,0 +1,172 @@
+# zeroBloat module format (v1)
+
+A **module** is one subject for one class and board (e.g. ISC Class XII Economics). It is a single plain-JSON file named `<id>.zbmod.json`. Import it from the app's Library (＋ Import module, or drag and drop). Importing a module with the same `id` replaces the old copy; analytics are kept because they are keyed by module id + question id.
+
+You never touch app code to make a module. Interactive diagrams are self-contained HTML documents inside the JSON.
+
+## Core principles (non-negotiable)
+
+**1. If it can be a curve, it's a curve you can move.** Every graphable concept gets an `interactive` (or `plot`) block where the student drags sliders or points and watches the curves, the numbers and the equilibrium change live. This matters most in Economics (TP/AP/MP, cost curves, AR/MR, MC = MR, demand and supply shifts, short-run vs long-run equilibrium), but it applies to any subject. The aim: they see why it happens, so they never have to guess or memorise a picture. A static diagram is the fallback, not the default. Show the numbers next to the curve (a live table or readout) so the graph and the arithmetic stay linked.
+
+**2. Voice: funny and memorable everywhere, serious where it counts.** Everything outside a definition teaches through humour: the joke carries the mechanism, so remembering the joke means remembering the concept. Gen Z texting energy, easygoing, not hyped: no emoji spam, no "slay bestie", no all-caps walls. Roast the mistake, never the person. Soft profanity is fine when it lands; **"shit" is the ceiling**, never "fuck" or worse, no slurs, nothing aimed at real groups. Write fresh lines each time instead of reusing stock phrases. Definitions, statements of laws and model answers stay in proper exam wording (say "write this word for word" and give it clean). Keep each screen tight (about 60 to 110 words), and make students predict before an interactive reveals the answer.
+
+**3. Zero bloat.** No intros, no "in this chapter we will learn", no filler. Every line either teaches, tests or warns.
+
+## Top level
+
+```json
+{
+  "zb": 1,
+  "id": "isc-xii-economics",            // unique, lowercase, never change it after release
+  "board": "ISC", "class": "XII", "subject": "Economics",
+  "title": "ISC Class XII Economics",
+  "version": "1.0",                       // bump when you change content
+  "about": "markdown, optional, shown under the title",
+  "exam": "markdown, optional: paper pattern, duration, internal assessment",
+  "syllabus":   [ { "unit": "Unit 3: Production", "marks": 20, "text": "markdown: exact syllabus wording" } ],
+  "priorities": [ { "topic": "Laws of Returns", "chapter": "laws-of-returns", "marks": 8,
+                    "level": "high|med|low", "why": "markdown: why it matters, how often it comes" } ],
+  "chapters":   [ CHAPTER, ... ]
+}
+```
+
+The app turns `syllabus` into the Syllabus tab and the marks-distribution bars, and `priorities` plus the student's own analytics into the ranked "What to do next" list. `chapter` inside a priority links it to a chapter id (optional but better).
+
+
+## Subjects: how modules merge (app 1.0.2+)
+
+The app groups every module with the same `board` + `class` + `subject` into one **subject** (for example ISC · Class XII · Economics). Its chapters sit side by side under that subject, so a new Econ chapter can ship as its own small module and still land next to the others. Spell `board`, `class` and `subject` exactly the same in every module of a subject.
+
+- **Whole-subject syllabus:** the top-level `syllabus` array. List every unit with marks and set `in_module: true` on units that have chapters. Units from all modules of a subject merge by `unit` name, so repeating the full list in each module is fine.
+- **Chapter syllabus:** each chapter's own `syllabus` text, shown only on that chapter. Copy the official wording; the app formats it (topics, `;` lists, and scope notes like "(meaning only)" or "(diagram not required)" become tags). Markdown lists also work.
+- `title` names the module file (a "pack"), not the subject. `about` shows as collapsed study notes on the subject page.
+- Optional `order` (number) puts this module's chapters earlier or later within the subject.
+- Progress is keyed by module `id` + chapter `id`, so keep both stable.
+
+## Chapter
+
+```json
+{
+  "id": "laws-of-returns", "title": "Laws of Returns",
+  "syllabus": "markdown: the syllabus text for just this chapter, verbatim",
+  "marks": 8,               // optional: exam weight, used for prioritising
+  "priority": "high",       // optional: high | med | low
+  "submodules": [ { "id": "returns-to-a-factor", "title": "Returns to a factor", "blocks": [ BLOCK, ... ] } ],
+  "mug":       [ { "q": "Define marginal product", "a": "markdown answer" } ],
+  "questions": [ QUESTION, ... ]
+}
+```
+
+- **submodules** are the lessons, in reading order. Keep each one short and focused.
+- **mug** ("mug ts up") is the rote-memorise list: definitions, statements of laws, formulas, lists of features, diagram labels. The app shows them as a read-through list and as flashcards rated Missed / Shaky / Knew it.
+
+## Blocks (lesson content)
+
+| type | fields | what it is |
+|---|---|---|
+| `md` | `md` | Markdown: headings, **bold**, _italic_, lists (nested by 2 spaces), tables, `> quotes`, `code`, links. `$...$` is light maths: `\Delta \times \le \ge \frac{a}{b} x_1 x^2`. |
+| `callout` | `tone`: `tip` `trap` `exam` `def` `note`; `md`; optional `label` | Coloured box. Use `trap` for common mistakes, `exam` for "how examiners mark this". |
+| `table` | `head`: [..], `rows`: [[..]], optional `title` | Cells accept inline markdown. |
+| `steps` | `title`, `steps`: [md, ...] | Reveal one step at a time (derivations, diagram construction). |
+| `interactive` | `title`, `height` (px), `html` | **Preferred for diagrams.** A complete HTML document (CSS + JS inline) run in a sandboxed iframe. |
+| `plot` | see below | Built-in function plotter with sliders, no code. |
+| `mcq` | `stem`, `options`, `answer` (index), `solution` | Quick inline check inside a lesson. Not recorded in analytics. |
+| `image` | `svg` (inline SVG string) or `src` (data: URI); `caption` | Static figure. Scripts in SVG are stripped. |
+
+### `interactive` rules
+- Sandbox is `allow-scripts` only: no network, no `localStorage`, no access to the parent page. Everything must be inline. No CDN libraries.
+- Use the app's palette: background `#15171e` (transparent is fine too), text `#ecebe4`, muted `#a3a6b3`, grid/lines `#2a2e3b`. Curve colours: blue `#7aa7ff` (demand / AR), coral `#ff8f6b` (supply / cost), violet `#b49cff` (marginal curves), mint `#63d9a8`, sky `#5cc8e8`; highlighter yellow `#f2d24b` for the equilibrium point or the one thing to notice. Font: `Inter, system-ui, sans-serif` (the iframe can't see the app's embedded fonts, so system fallback is fine).
+- Make it fill the width (`width:100%`, redraw on resize) and fit inside `height`. The user can expand it full screen.
+- Aim for things the student can **move**: sliders that shift curves, draggable points, animated stages, live-updating tables.
+
+### `plot`
+```json
+{ "type": "plot", "title": "TP and MP", "x": [0, 10], "y": [0, 60], "xLabel": "Labour", "yLabel": "Output",
+  "params": [ { "id": "a", "label": "Technology", "min": 1, "max": 5, "step": 0.1, "value": 3 } ],
+  "curves": [ { "expr": "a*x^2 - 0.3*x^3", "label": "TP" }, { "expr": "2*a*x - 0.9*x^2", "label": "MP", "dash": true } ],
+  "points": [ { "x": "a/0.45", "y": "0", "label": "MP = 0" } ],
+  "caption": "markdown" }
+```
+Expressions use `x`, the param ids, numbers, `+ - * / ^ ( )`, comparisons and `? :`, and `sin cos tan sqrt abs log exp min max pow floor ceil round sign PI E`. Points take expressions of the params only.
+
+### Learning blocks (app 1.0.2+)
+
+Built for retrieval, not rereading. Students answer, get feedback, and every answer is timed and logged.
+
+| type | fields | what the app does |
+|---|---|---|
+| `screen` | `title` (a question or takeaway) | Starts a new screen. A lesson with screens shows one at a time with Back / Next and progress dots. Aim for 60 to 110 words per screen. |
+| `predict` | `stem`, `options[]`, `answer` (index), `feedback[]` (one line per option), `reveal` (md) | Prediction gate: everything after it on the same screen stays hidden until they pick. Then it shows that option's feedback and `reveal`. Put one right before every interactive or plot. |
+| `mcq` / `check` | `stem`, `options[]`, `answer`, optional `feedback[]`, `solution` | Inline quick check. `feedback[i]` shows for the option picked; `solution` says why the right one holds. |
+| `cloze` | `term`, `text` with keywords as `[[word]]` | Three stages: keywords blank, then every other clause blank, then only the term (recall, reveal, rate Missed / Shaky / Knew). |
+| `faded` | `title`, `steps:[{md, blank?, options?, answer?}]` | Worked example. A `blank` step shows `options` as buttons and reveals its `md` only after the right pick. Steps appear in order. |
+| `sort` | `title`, `buckets[]`, `items:[{text, bucket, why}]`, optional `seconds` (default 30) | Timed classify: tap a card, tap its bucket. Shows `why` on a miss. |
+| `chain` | `stem`, `slots:[{label, options[], answer}]`, `feedback` (md) | Give-reasons builder, usually two slots: Principle, then Applies because. |
+| `anatomy` | `title`, `parts:[{label, md}]` in rubric order | Labels come shuffled; they tap them in the order a full-marks answer goes, then the model answer shows with each part tagged. |
+| `basis` | `title`, `head:[Basis, A, B]`, `rows:[[basis, a, b]]` | Distinguish drill: recall each basis first, then reveal both sides of that row. |
+
+Callout tones: only `def` and `trap` are boxed. `rule` (formulas, rules), `tip`, `exam` and `note` render as a 3px strip with no box.
+
+An `interactive` iframe may report a result with `parent.postMessage({zb: "check", ok: true}, "*")`; the app shows a verdict on that widget and logs it.
+
+## Questions (practice, recorded in analytics)
+
+```json
+{ "id": "lor-q01",                       // unique within the module; never reuse or renumber
+  "kind": "mcq | numerical | short | long",
+  "marks": 2,
+  "stem": "markdown",
+  "options": ["...", "..."],             // mcq only
+  "answer": 1,                           // mcq: option index. numerical: a number. short/long: omit (use solution)
+  "tolerance": 0.01,                     // numerical, optional (default 0.5% of the answer)
+  "unit": "units",                       // numerical, optional
+  "solution": "markdown: worked solution / model answer with the marking points",
+  "tags": ["TP-MP relation"],            // used for 'weakest topics'
+  "source": "ISC 2019 Q3(b) | ISC Specimen 2025 | Original",
+  "blocks": [ BLOCK ]                    // optional: a table/plot/diagram that belongs to the question
+}
+```
+
+- `source` drives the "PYQs only" filter: anything mentioning ISC / PYQ / board / specimen / a year counts as a PYQ; start it with `Original` for your own questions. Only label a question as a PYQ when it really is one, from a source the user gave you.
+- `mcq` and `numerical` are auto-marked. `short` and `long` show the model answer and the student marks themselves Missed / Partly / Got it, so write `solution` as the marking points.
+- Every attempt records time, time to first answer, answer changes and the confidence the student submits with (sure / unsure / guess). **Hesitant** = not "sure", or changed answer, or slower than 40 s (mcq), 90 s (numerical), 2 min (short), 5 min (long). Override per question with `"slowMs"`.
+
+
+Question fields from 1.0.2: `concept_tags: [...]` (sub-topics, used for interleaving and the weak-spots chart; `tags` still works) and `expected_latency_ms` (int: how long a student who knows it should take; slower than this counts as hesitation). MCQs take `feedback[]`, one line per option, explaining why that option is right or wrong.
+
+## Glossary (term links)
+
+Add a top-level `glossary` so the app can hyperlink terms everywhere: hover shows `def`, click opens a term page with `md`.
+
+```json
+"glossary": [ { "term": "Marginal cost", "aliases": ["MC", "marginal costs"],
+                "def": "plain text, under 200 characters, exam-serious",
+                "md": "markdown: the full term page (definition, formula, diagram notes, traps)",
+                "chapter": "cost-revenue", "lesson": "sr-costs" } ]
+```
+- Every term the syllabus names should be here, with the definition in exam wording.
+- An ALL-CAPS alias (MC, TFC) matches only when written in caps, so "mc" in a word won't light up.
+- Skip generic aliases ("Entry", "Loss", "Cost"): they'd turn half the page blue.
+- `chapter` and `lesson` are ids; the term page links back to that lesson.
+
+## .zerobloat backup files
+
+Export writes `zerobloat-YYYY-MM-DD.zerobloat`, plain JSON:
+```json
+{ "zb": 1, "kind": "zerobloat-backup", "app": "1.0.0", "exportedAt": "...",
+  "modules": [ MODULE, ... ],
+  "progress": { "attempts": [ { "id","mid","cid","qid","sid","ts","kind","score","resp","timeMs","firstMs","changes","conf","hesitant" } ],
+                "sessions": [ { "id","mid","ts","end","qids","n","label" } ],
+                "read": { "mid/cid/sid": ts }, "mug": { "mid/cid/hash": { "k": 0|1|2, "n", "last" } }, "flags": { "mid/qid": ts } } }
+```
+Restoring merges: modules are added or replaced by id, attempts are deduplicated by id.
+
+## Checklist for an AI writing a module
+1. Stick to the syllabus the user gives. Copy syllabus wording verbatim into `syllabus` / chapter `syllabus`.
+2. Keep ids stable and lowercase-with-dashes. Bump `version` on every change.
+3. Every lesson needs at least one thing to play with, and every curve the syllabus mentions must be draggable (principle 1). No filler text.
+3b. Write in the zeroBloat voice (principle 2). Exam wording stays clean.
+4. Put every definition and statement the exam wants word-for-word into `mug`, and every syllabus term into `glossary`.
+5. Questions: mix of mcq / numerical / short / long, with full solutions; PYQs only from sources the user provides.
+6. Validate: `python3 -c "import json;json.load(open('x.zbmod.json'))"`, then import it into the app and click through.
+7. Bundle into the app: drop the file in `zerobloat/modules/` and run `python3 zerobloat/source/build.py`.

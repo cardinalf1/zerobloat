@@ -1,0 +1,17 @@
+<p class="mission">MR = ₹20 for every unit. <b>Step through the units.</b> Make the unit if it adds more revenue than cost, and stop when it doesn't.</p>
+<div id="g"></div><div id="s"></div><div id="note" class="note"></div>
+<script>
+const MC=q=>28-8*q+q*q,PR=q=>-10-8*q+4*q*q-q*q*q/3;
+const g=Plot($('#g'),{x0:0,x1:10,y0:0,y1:50,h:340,xt:10,yt:5,yl:'Cost / Revenue (₹)',xl:'Output →'});
+const A=4-Math.sqrt(8),E=4+Math.sqrt(8);
+function draw(q){g.clear();g.hline(20,C.blue,'');g.text(9.9,20,'MR = AR = ₹20',C.blue,{dy:-8,anchor:'end',bold:1});
+ g.fn(MC,C.violet,{from:0.2,to:9.6});g.text(9.4,MC(9.4),'MC',C.violet,{dx:-8,anchor:'end',bold:1});
+ g.dot(A,20,C.ghost,5);g.text(A,20,'A',C.mut,{dx:-6,dy:-10,anchor:'end',bold:1});g.dot(E,20,C.y,6);g.text(E,20,'E',C.y,{dx:6,dy:-10,bold:1});g.vline(E,C.ghost,'3 4',20);
+ g.dot(q,MC(q),C.text,5);
+ const m=MC(q);let n,lk=true;const near=x=>Math.abs(q-x)<.13;
+ if(near(A))n='<b>Point A: MR = MC, but MC is falling.</b> Units just after this cost less than ₹20, so producing more ADDS profit. A is where profit is lowest. Stopping here? Bro, no.';
+ else if(near(E))n=`<b>Point E: MR = MC AND MC is rising.</b> Both conditions met: (1) MR = MC, (2) MC cuts MR from below, so the next unit costs more than ₹20. Profit is max here (≈ ₹${fmt(PR(E),1)}).`;
+ else {lk=false;n=m<20?`Unit at Q ${fmt(q,1)}: MC ₹${fmt(m,1)} < MR ₹20, so it <b>adds</b> ₹${fmt(20-m,1)} to profit. Keep producing.`:`Unit at Q ${fmt(q,1)}: MC ₹${fmt(m,1)} > MR ₹20, so it <b>loses</b> ₹${fmt(m-20,1)}. ${q<A?'(Early units are pricey, but the cheap ones are coming.)':'Cut back.'}`}
+ note(n,lk);tell(near(E))}
+slider($('#s'),{label:'Output',min:0.2,max:9.6,step:.01,value:0.5,show:v=>fmt(v,2)},draw);draw(.5);
+</script>

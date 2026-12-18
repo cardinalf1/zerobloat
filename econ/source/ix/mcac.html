@@ -1,0 +1,15 @@
+<div class="ctl"><label>MC of the next unit</label><input id="m" type="range" min="2" max="40" step="1" value="10"><b id="mv"></b><button class="btn on" id="add">+ Produce it</button><button class="btn" id="rs">Reset</button></div>
+<div class="row"><div class="col"><div id="p"></div></div><div class="col card" id="msg"></div></div>
+<script>
+let mcs=[30,20];const p=Plot($('#p'),{x0:0,x1:12,y0:0,y1:45,xl:'Units produced →',yl:'₹',xt:12,yt:3,h:250});
+function avg(a){return a.reduce((s,x)=>s+x,0)/a.length}
+function draw(last){$('#mv').textContent=$('#m').value;p.clear();const ac=mcs.map((_,i)=>avg(mcs.slice(0,i+1)));
+p.pts(mcs.map((v,i)=>[i+1,v]),C.d);p.pts(ac.map((v,i)=>[i+1,v]),C.a);mcs.forEach((v,i)=>{p.dot(i+1,v,C.d,4);p.dot(i+1,ac[i],C.a,4)});
+p.text(mcs.length,mcs.at(-1),'MC',C.d,{dx:8,bold:1});p.text(mcs.length,ac.at(-1),'AC',C.a,{dx:8,bold:1});
+const nx=+$('#m').value,cur=ac.at(-1);p.dot(mcs.length+1,nx,C.text,5);p.hline(cur,C.a);
+let s=`<div class="mut">Current AC = ${fmt(cur,2)}. Next unit's MC = ${nx}.</div><div class="big" style="margin:8px 0">${nx<cur?'MC < AC → AC will FALL':nx>cur?'MC > AC → AC will RISE':'MC = AC → AC stays put (that\'s the minimum)'}</div>`;
+if(last)s+=`<p>${last}</p>`;s+=`<p class="mut">Same logic as your class average: score below the average and you drag it down, even if your score went up from last time. That's why MC can be rising while AC is still falling. And MC hits AC exactly where AC bottoms out.</p>`;$('#msg').innerHTML=s}
+$('#m').oninput=()=>draw();$('#add').onclick=()=>{if(mcs.length>=11){draw('Chart\'s full lol. Hit reset.');return}const before=avg(mcs),nx=+$('#m').value,prevMC=mcs.at(-1);mcs.push(nx);const after=avg(mcs);
+draw(`AC went ${fmt(before,2)} → ${fmt(after,2)}. ${nx>prevMC&&after<before?'<b style="color:#7ee2a0">MC ROSE but AC still FELL. That\'s the trap examiners love.</b>':''}`)};
+$('#rs').onclick=()=>{mcs=[30,20];draw()};draw();
+</script>

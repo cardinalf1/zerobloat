@@ -1,0 +1,35 @@
+<div class="row"><div class="col"><div class="mut">Total Physical Product (TPP)</div><div id="p1"></div></div>
+<div class="col"><div class="mut">Average &amp; Marginal Physical Product (APP, MPP)</div><div id="p2"></div></div></div>
+<div class="ctl"><label>Units of labour (L)</label><input id="L" type="range" min="1" max="10" value="10" step="1"><b id="Lv">10</b>
+<button class="btn" id="play">▶ Play</button></div>
+<div class="row"><div class="col card" id="info"></div><div class="col"><table id="tb"></table></div></div>
+<script>
+const L=[0,1,2,3,4,5,6,7,8,9,10],TP=[0,10,24,39,52,60,66,70,72,72,70];
+const MP=TP.map((t,i)=>i?t-TP[i-1]:null),AP=TP.map((t,i)=>i?t/i:null);
+const p1=Plot($('#p1'),{x0:0,x1:10,y0:0,y1:80,xl:'Labour →',yl:'TPP',xt:10,yt:4});
+const p2=Plot($('#p2'),{x0:0,x1:10,y0:-4,y1:16,xl:'Labour →',yl:'APP / MPP',xt:10,yt:5});
+function stage(l){return l<=4?1:l<=9?2:3}
+const S={1:['Stage I · Increasing returns to a factor',C.c,'MPP > APP, so APP keeps rising. TPP rises at an increasing rate first (MPP rising, till the point of inflexion), then at a diminishing rate. Ends where APP is maximum and APP = MPP. Reason: fixed factor under-utilised, better division of labour. A rational producer never stops here.'],
+2:['Stage II · Diminishing returns to a factor',C.e,'MPP and APP both fall, MPP < APP, MPP still positive. TPP rises at a diminishing rate and reaches its maximum where MPP = 0. Reason: fixed factor becomes scarce relative to the variable factor. ★ The rational producer operates in THIS stage.'],
+3:['Stage III · Negative returns to a factor',C.r,'MPP is negative and TPP falls. Too many workers for the fixed factor: overcrowding, inefficiency. A rational producer never operates here.']};
+function draw(l){
+  $('#Lv').textContent=l;[p1,p2].forEach(p=>{p.clear();p.band(0,4,C.c,.07);p.band(4,9,C.e,.07);p.band(9,10,C.r,.08)});
+  p1.text(1.6,76,'I',C.c,{bold:1});p1.text(6.3,76,'II',C.e,{bold:1});p1.text(9.3,76,'III',C.r,{bold:1});
+  p1.pts(L.map((x,i)=>[x,TP[i]]),C.a,{op:.18});p1.pts(L.slice(0,l+1).map((x,i)=>[x,TP[i]]),C.a);
+  for(let i=1;i<=l;i++)p1.dot(i,TP[i],i==l?C.text:C.a,i==l?5:3);
+  p2.hline(0,C.axis,'');
+  const ap=[],mp=[];for(let i=1;i<=l;i++){ap.push([i,AP[i]]);mp.push([i,MP[i]])}
+  p2.pts(L.slice(1).map(i=>[i,AP[i]]),C.b,{op:.15});p2.pts(L.slice(1).map(i=>[i,MP[i]]),C.d,{op:.15});
+  p2.pts(ap,C.b);p2.pts(mp,C.d);ap.forEach(q=>p2.dot(q[0],q[1],C.b,3));mp.forEach(q=>p2.dot(q[0],q[1],C.d,3));
+  p2.text(9.6,AP[10]+1,'APP',C.b,{anchor:'end',bold:1});p2.text(9.7,MP[10]-1.6,'MPP',C.d,{anchor:'end',bold:1});
+  if(l>=4){p2.dot(4,13,C.text,5);p2.text(4,13,'APP max = MPP',C.text,{dx:6,dy:-8,size:10})}
+  if(l>=9){p2.dot(9,0,C.text,5);p2.text(9,0,'MPP = 0 → TPP max',C.text,{dx:-4,dy:-9,size:10,anchor:'end'});p1.text(9,72,'TPP max',C.text,{dy:-9,anchor:'middle',size:10})}
+  const s=S[stage(l)];
+  $('#info').innerHTML=`<div class="pill" style="background:${s[1]}22;color:${s[1]}">${s[0]}</div><p style="margin:8px 0 6px">${s[2]}</p><div class="mut">At L=${l}: TPP=${TP[l]}, APP=${fmt(AP[l],2)}, MPP=${MP[l]}</div><div class="mut" style="margin-top:6px">MPP = ΔTPP/ΔL · APP = TPP/L · Land (fixed) held constant.</div>`;
+  let h='<tr><th>L</th><th>TPP</th><th>APP</th><th>MPP</th><th>Stage</th></tr>';
+  for(let i=1;i<=10;i++)h+=`<tr class="${i==l?'hi':''}" style="opacity:${i<=l?1:.3}"><td>${i}</td><td>${TP[i]}</td><td>${fmt(AP[i],2)}</td><td>${MP[i]}</td><td>${['','I','II','III'][stage(i)]}</td></tr>`;
+  $('#tb').innerHTML=h}
+$('#L').oninput=e=>draw(+e.target.value);let tm;
+$('#play').onclick=()=>{clearInterval(tm);let l=1;draw(l);$('#L').value=1;tm=setInterval(()=>{l++;if(l>10){clearInterval(tm);return}$('#L').value=l;draw(l)},700)};
+draw(10);
+</script>

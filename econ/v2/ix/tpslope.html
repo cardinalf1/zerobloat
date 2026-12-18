@@ -1,0 +1,17 @@
+<p class="mission">Slide along TP. The <b style="color:#b49cff">violet tangent</b> has slope MP and the <b style="color:#ff8f6b">coral ray from O</b> has slope AP. Find where they're the same line.</p>
+<div id="g"></div><div id="s"></div><div id="note" class="note"></div>
+<script>
+const TP=L=>3*L*L-L*L*L/6, MP=L=>6*L-L*L/2, AP=L=>3*L-L*L/6;
+const g=Plot($('#g'),{x0:0,x1:13,y0:0,y1:320,h:340,xt:13,yt:4,yl:'TP',xl:'Labour (L) →'});
+function draw(L){g.clear();g.fn(TP,C.blue,{from:0,to:13});g.text(12.6,TP(12.6),'TP',C.blue,{dx:-4,dy:-8,bold:1,anchor:'end'});
+ const y=TP(L),m=MP(L),a=AP(L);
+ g.seg(L-3,y-3*m,L+3,y+3*m,C.violet,{w:2.2});g.seg(0,0,13,13*a,C.coral,{w:2,dash:'6 5'});
+ g.dot(L,y,C.y,6);g.text(L,y,'MP '+fmt(m,1)+'  ·  AP '+fmt(a,1),C.text,{dx:10,dy:22,size:13});
+ let n,lk=true;
+ if(Math.abs(L-6)<.01)n='<b>Point of inflexion (L = 6).</b> The tangent is at its steepest, so MP is at its max. TP stops speeding up and starts slowing down.';
+ else if(Math.abs(L-9)<.01)n='<b>Tangent = ray (L = 9).</b> One line does both jobs, so AP = MP, and that\'s the max of AP. Every ray drawn to a later point is flatter.';
+ else if(Math.abs(L-12)<.01)n='<b>Flat tangent (L = 12).</b> MP = 0, so TP is at its max. Add one more worker and TP falls, because MP is negative.';
+ else {lk=false;n=L<6?'MP is rising, so TP is getting steeper and rises at an increasing rate.':L<9?'MP is falling but still above AP, so AP keeps rising.':L<12?'MP < AP, so AP is falling now. MP is still positive, so TP still rises.':'MP is negative: TP is going downhill. Stage III vibes.'}
+ note(n,lk);tell(Math.abs(L-9)<.01)}
+slider($('#s'),{label:'Labour',min:1,max:13,step:.5,value:3},draw);draw(3);
+</script>

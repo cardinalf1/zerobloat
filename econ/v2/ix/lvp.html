@@ -1,0 +1,25 @@
+<p class="mission">One acre of land is fixed. <b>Add farm workers one at a time</b> and stop when the box below turns yellow.</p>
+<div id="g1"></div><div id="g2"></div><div id="s"></div><div id="note" class="note"></div><table id="t"></table>
+<script>
+const TP=[0,10,24,36,44,48,48,44],MP=TP.map((t,i)=>i?t-TP[i-1]:0),AP=TP.map((t,i)=>i?t/i:0);
+const g1=Plot($('#g1'),{x0:0,x1:7.6,y0:0,y1:56,h:230,xt:7,yt:4,yl:'TP (kg)',pad:[16,18,26,46]});
+const g2=Plot($('#g2'),{x0:0,x1:7.6,y0:-6,y1:16,h:230,xt:7,yt:4,yl:'AP, MP (kg)',xl:'Workers (L) →',pad:[16,18,34,46]});
+const st=l=>l<=3?0:l<=6?1:2, SC=[C.mint,C.y,C.red], SN=['Stage I: increasing returns','Stage II: diminishing returns','Stage III: negative returns'];
+const LOCK={2:'<b>Point of inflexion.</b> MP peaks at 14 here. TP has been speeding up, and from now on it slows down. Worker 2 is the GOAT and no one after them adds as much.',
+3:'<b>AP is at its max, so AP = MP (12 = 12).</b> MP was above AP and pulled it up. From here MP drops below AP and drags it down. Stage I ends here.',
+6:'<b>MP = 0, so TP is at its max (48).</b> Worker 6 just stands there adding nothing. Stage II ends here, and <b>a rational producer stops somewhere in Stage II.</b>',
+7:'<b>MP is negative (−4), so TP falls.</b> Worker 7 is literally sabotaging the farm by getting in everyone\'s way. Stage III: no sane farmer goes here.'};
+function draw(l){[g1,g2].forEach(g=>{g.clear();g.band(0,3,C.mint,.07);g.band(3,6,C.y,.06);g.band(6,7.6,C.red,.07)});
+ g1.text(1.4,52,'I',C.mint,{bold:1});g1.text(4.4,52,'II',C.y,{bold:1});g1.text(6.7,52,'III',C.red,{bold:1});
+ const pts=a=>a.map((v,i)=>[i,v]);
+ g1.pts(pts(TP),C.ghost,{w:2});g1.pts(pts(TP).slice(0,l+1),C.blue);g1.dot(l,TP[l],C.text);g1.text(l,TP[l],'TP = '+TP[l],C.blue,{dx:-8,dy:-12,anchor:'end',bold:1});
+ g2.hline(0,C.axis,'');
+ const ap=pts(AP).slice(1),mp=pts(MP).slice(1);
+ g2.pts(ap,C.ghost,{w:2});g2.pts(mp,C.ghost,{w:2});g2.pts(ap.slice(0,l),C.coral);g2.pts(mp.slice(0,l),C.violet);
+ g2.dot(l,AP[l],C.coral);g2.dot(l,MP[l],C.violet);
+ if(Math.abs(AP[l]-MP[l])<.01)g2.text(l,AP[l],'AP = MP = '+MP[l],C.y,{dx:8,dy:-10,bold:1});else{g2.text(l,AP[l],'AP '+fmt(AP[l],1),C.coral,{dx:8,dy:AP[l]>MP[l]?-8:14,bold:1});g2.text(l,MP[l],'MP '+MP[l],C.violet,{dx:8,dy:AP[l]>MP[l]?14:-8,bold:1})}
+ const s=st(l);note((LOCK[l]||`<span style="color:${SC[s]}">${SN[s]}</span>: TP ${MP[l]>0?'still rises':'falls'}, MP ${l>1&&MP[l]<MP[l-1]?'falls':'rises'}, AP ${l>1&&AP[l]<AP[l-1]?'falls':'rises'}.`),!!LOCK[l]);
+ table($('#t'),['L','TP','AP = TP/L','MP = ΔTP','Stage'],TP.slice(1).map((t,i)=>[i+1,t,fmt(AP[i+1],2),MP[i+1],['I','II','III'][st(i+1)]]),l-1);
+ tell(l>=6)}
+slider($('#s'),{label:'Workers',min:1,max:7,value:1},draw);draw(1);
+</script>

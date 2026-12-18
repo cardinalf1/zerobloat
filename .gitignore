@@ -1,0 +1,18 @@
+# build output (published as release assets instead)
+/zeroBloat.html
+/zeroBloat_with_modules.html
+*.preview.html
+
+# personal save files and backups
+*.zerobloat
+
+# past-paper question banks are not redistributed (CISCE copyright)
+econ/pyq/
+
+# generated skill copies
+raghav-skill/
+
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/

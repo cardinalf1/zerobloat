@@ -1,0 +1,15 @@
+<div class="ctl"><button class="btn on" data-r="sr">Short run (capital fixed)</button><button class="btn" data-r="lr">Long run (everything variable)</button></div>
+<div class="ctl"><label>Labour (L)</label><input id="L" type="range" min="0" max="10" step="0.5" value="4"><b id="Lv"></b></div>
+<div class="ctl"><label>Capital (K)</label><input id="K" type="range" min="1" max="10" step="0.5" value="4"><b id="Kv"></b><span id="lock" class="mut"></span></div>
+<div class="row"><div class="col"><div id="p"></div></div><div class="col card" id="info"></div></div>
+<script>
+let r='sr';const f=(L,K)=>10*Math.pow(L,.5)*Math.pow(K,.5);
+const p=Plot($('#p'),{x0:0,x1:10,y0:0,y1:100,xl:'Labour →',yl:'Output Q',xt:10,yt:4,h:260});
+function draw(){const L=+$('#L').value,K=+$('#K').value;$('#Lv').textContent=L;$('#Kv').textContent=K;$('#K').disabled=r=='sr';$('#lock').textContent=r=='sr'?'🔒 fixed factor in the short run':'';
+p.clear();[2,4,6,8,10].forEach(k=>p.fn(x=>f(x,k),k==K?C.y:C.grid,{w:k==K?3:1.2}));p.text(9.8,f(9.8,K),'K = '+K,C.y,{anchor:'end',dy:-6,bold:1});
+p.vline(L);p.dot(L,f(L,K),C.y,6);
+if(r=='lr'){p.pts([[0,0],[10,f(10,10)]],C.c,{dash:'5 4',w:1.6});p.text(5,f(5,5),'scale line (L = K)',C.c,{dx:6,dy:14,size:10})}
+$('#info').innerHTML=`<div class="big">Q = f(L, K) = ${fmt(f(L,K),1)}</div><p>${r=='sr'?`<b>Short run:</b> capital is stuck at ${K}. The only way to change output is to change labour, so you move <b>along one curve</b>. This is where <b>returns to a factor</b> (Law of Variable Proportions) applies.`:`<b>Long run:</b> you can change capital too, so you can <b>jump between curves</b>. Increase L and K together (dashed scale line) and you get <b>returns to scale</b>. Here doubling both doubles output: constant returns.`}</p><p class="mut">Each grey curve = output from different labour at a given capital. Technology is held constant: better technology would lift all the curves.</p>`}
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-r]').forEach(x=>x.classList.remove('on'));b.classList.add('on');r=b.dataset.r;draw()});
+$('#L').oninput=draw;$('#K').oninput=draw;draw();
+</script>

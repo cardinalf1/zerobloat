@@ -21,7 +21,7 @@
 
 ## Get it
 
-Download `zeroBloat.html` (empty, import your own modules) or `zeroBloat_with_economics.html` (ISC Class XII Economics built in) from the [latest release](../../releases/latest), and open it in Chrome, Edge, Firefox or Safari. That's it.
+Download [`dist/zeroBloat.html`](dist/zeroBloat.html) (empty, import your own modules) or [`dist/zeroBloat_with_economics.html`](dist/zeroBloat_with_economics.html) (ISC Class XII Economics built in), and open it in Chrome, Edge, Firefox or Safari. That's it. On the file page, use the download button ("Download raw file").
 
 To add a module to the empty app, go to Library, then **+ Add module**, and pick a `.zbmod.json` file such as [`modules/isc-xii-economics.zbmod.json`](modules/isc-xii-economics.zbmod.json).
 
@@ -64,6 +64,7 @@ source/            app source: src/ (app.js, blocks.js, features.js, zim.js, wik
 econ/              ISC Economics module source and built module
 modules/           ready-to-import modules
 teacher-skill/     the zerobloat-module skill (SKILL.md + zip)
+dist/              prebuilt apps (empty and with Economics)
 MODULE_FORMAT.md   module JSON spec
 ```
 

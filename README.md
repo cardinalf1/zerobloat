@@ -15,7 +15,9 @@
 - **Glossary links**: hover a term for a quick definition, click it for its page.
 - **Side panel** with search, an offline dictionary (WordNet) and offline Wikipedia from any `.zim` file you load. Search and side apps lock during practice.
 - **Backups**: export everything (modules and progress) as one `.zerobloat` file and restore it on any device. Restores merge by id.
-- **Make a module** page with the format spec and an AI skill, so a teacher (or their AI) can write a new subject without touching app code.
+- **Make a module**: eight quick questions (board, class, subject, chapters, depth, voice, what you can attach, which AI) turn into one prompt with the whole module-making skill inside it. Paste it into Claude, ChatGPT or Gemini, then add the file it gives back, or paste its JSON straight into the app.
+- **Themes**: Chalkboard (default), Notebook, Bubblegum, Midnight, Grape soda, Mono and Night graph (the 1.0 look). Pick one from the ◐ button or Settings.
+- See `docs/HOSTING.md` for whether a GitHub Pages + Supabase version with accounts and a marketplace holds up.
 
 ![Subject page](screens/subject.png)
 

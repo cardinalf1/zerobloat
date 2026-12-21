@@ -31,16 +31,19 @@ for p in mods:
     print('bundled', os.path.basename(p), m.get('version'), len(m['chapters']), 'chapters')
 FACES = [('Inter','Inter-Regular',400),('Inter','Inter-Medium',500),('Inter','Inter-SemiBold',600),('Inter','Inter-Bold',700),
          ('Inter Display','InterDisplay-ExtraBold',800),('JetBrains Mono','JetBrainsMono-Regular',400),('JetBrains Mono','JetBrainsMono-SemiBold',600)]
-fonts = ''.join("@font-face{font-family:'%s';font-weight:%d;font-style:normal;font-display:swap;src:url(data:font/woff2;base64,%s) format('woff2')}" %
+fonts = "@font-face{font-family:'Bricolage';font-weight:300 800;font-stretch:75%% 100%%;font-style:normal;font-display:swap;src:url(data:font/woff2;base64,%s) format('woff2')}" % \
+    base64.b64encode(open(os.path.join(here, 'fonts', 'BricolageGrotesque-Variable.woff2'), 'rb').read()).decode()
+fonts += ''.join("@font-face{font-family:'%s';font-weight:%d;font-style:normal;font-display:swap;src:url(data:font/woff2;base64,%s) format('woff2')}" %
                 (fam, w, base64.b64encode(open(os.path.join(here, 'fonts', f + '.woff2'), 'rb').read()).decode()) for fam, f, w in FACES)
-js = src('app.js').replace('/*FEATURES*/', src('blocks.js') + '\n' + src('zim.js') + '\n' + src('wiki.js') + '\n' + src('features.js'))
-for chunk in (js, open(asset('fzstd.umd.js')).read()):
+js = src('app.js').replace('/*FEATURES*/', src('blocks.js') + '\n' + src('zim.js') + '\n' + src('wiki.js') + '\n' + src('features.js') + '\n' + src('home.js') + '\n' + src('maker.js'))
+for chunk in (js, src('theme.js'), open(asset('fzstd.umd.js')).read()):
     assert '</script' not in chunk.lower()
 b64 = lambda p: base64.b64encode(open(p, 'rb').read()).decode()
 parts = {
-    '/*FONTS*/': fonts, '/*CSS*/': src('app.css'),
+    '/*FONTS*/': fonts, '/*CSS*/': src('app.css'), '/*THEME*/': src('theme.js'),
     '/*SKILL*/': jsonsafe(open(asset('SKILL.md'), encoding='utf-8').read()),
     '/*FORMAT*/': jsonsafe(open(os.path.join(root, 'MODULE_FORMAT.md') if os.path.exists(os.path.join(root, 'MODULE_FORMAT.md')) else asset('MODULE_FORMAT.md'), encoding='utf-8').read()),
+    '/*VOICE*/': jsonsafe(open(asset('voice-genz.md'), encoding='utf-8').read()),
     '/*EXAMPLE*/': jsonsafe(open(asset('example-demand-supply.zbmod.json'), encoding='utf-8').read()),
     '/*DICT*/': '' if '--no-dict' in flags else b64(asset('wordnet.zbdict')),
     '/*LIBZIMJS*/': '""' if '--no-wiki' in flags else jsonsafe(open(asset('libzim-wasm.js'), encoding='utf-8').read()),

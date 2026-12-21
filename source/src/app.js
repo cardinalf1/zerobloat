@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.1.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -224,7 +224,9 @@ function interactive(b){
   const f = document.createElement('iframe');
   f.setAttribute('sandbox', 'allow-scripts');
   f.style.height = h + 'px';
-  const doc = /<html|<body|<!doctype/i.test(b.html||'') ? b.html : `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#0f1115;color:#e6e8ee;font:14px/1.5 system-ui,sans-serif}</style></head><body>${b.html||''}</body></html>`;
+  const full = /<html|<body|<!doctype/i.test(b.html||''), tc = (window.ZBT && window.ZBT.current().c) || {card:'#15171e', text:'#ecebe4'};
+  if (full) w.classList.add('dark');   // a full page brings its own colours, so it stays a dark screen in every theme
+  const doc = full ? b.html : `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:${tc.card};color:${tc.text};font:14px/1.5 system-ui,sans-serif}</style></head><body>${b.html||''}</body></html>`;
   f.srcdoc = doc;
   w.appendChild(f);
   w.addEventListener('click', e => {
@@ -252,7 +254,7 @@ function plotBlock(b){
   const vars = ['x', ...params.map(p => p.id)];
   const curves = (b.curves||[]).map(c => ({...c, f: compileExpr(c.expr, vars)}));
   const pts = (b.points||[]).map(p => ({...p, fx: compileExpr(p.x, vars.slice(1)), fy: compileExpr(p.y, vars.slice(1))}));
-  const colors = ['#8ab4ff','#5ee0a0','#ff7a85','#ffc46b','#b69cff','#6be4ff'];
+  const colors = ['var(--c1)','var(--c4)','var(--c2)','var(--c3)','var(--c5)','var(--acc2)'];
   const w = document.createElement('div'); w.className = 'plot'; w._id = uid();
   const sx = x => pad + (x-x0)/(x1-x0)*(W-pad-12), sy = y => H-pad - (y-y0)/(y1-y0)*(H-pad-12);
   function draw(){
@@ -260,22 +262,22 @@ function plotBlock(b){
     const cid = 'clp' + w._id;
     let s = `<svg viewBox="0 0 ${W} ${H}" font-family="system-ui" font-size="11"><defs><clipPath id="${cid}"><rect x="${pad}" y="6" width="${W-pad}" height="${H-pad+1}"/></clipPath></defs>`;
     for (let k=0;k<=5;k++){ const gx = x0+(x1-x0)*k/5, gy = y0+(y1-y0)*k/5;
-      s += `<line x1="${sx(gx)}" y1="${sy(y0)}" x2="${sx(gx)}" y2="${sy(y1)}" stroke="#232836"/><text x="${sx(gx)}" y="${H-pad+15}" fill="#5d6478" text-anchor="middle">${+gx.toFixed(2)}</text>`;
-      s += `<line x1="${sx(x0)}" y1="${sy(gy)}" x2="${sx(x1)}" y2="${sy(gy)}" stroke="#232836"/><text x="${pad-6}" y="${sy(gy)+4}" fill="#5d6478" text-anchor="end">${+gy.toFixed(2)}</text>`; }
-    s += `<line x1="${sx(x0)}" y1="${sy(y0)}" x2="${sx(x1)}" y2="${sy(y0)}" stroke="#5d6478"/><line x1="${sx(x0)}" y1="${sy(y0)}" x2="${sx(x0)}" y2="${sy(y1)}" stroke="#5d6478"/>`;
-    if (b.xLabel) s += `<text x="${W-12}" y="${H-6}" fill="#8b93a7" text-anchor="end">${esc(b.xLabel)}</text>`;
-    if (b.yLabel) s += `<text x="${pad}" y="10" fill="#8b93a7">${esc(b.yLabel)}</text>`;
+      s += `<line x1="${sx(gx)}" y1="${sy(y0)}" x2="${sx(gx)}" y2="${sy(y1)}" style="stroke:var(--line)"/><text x="${sx(gx)}" y="${H-pad+15}" style="fill:var(--dim)" text-anchor="middle">${+gx.toFixed(2)}</text>`;
+      s += `<line x1="${sx(x0)}" y1="${sy(gy)}" x2="${sx(x1)}" y2="${sy(gy)}" style="stroke:var(--line)"/><text x="${pad-6}" y="${sy(gy)+4}" style="fill:var(--dim)" text-anchor="end">${+gy.toFixed(2)}</text>`; }
+    s += `<line x1="${sx(x0)}" y1="${sy(y0)}" x2="${sx(x1)}" y2="${sy(y0)}" style="stroke:var(--muted)"/><line x1="${sx(x0)}" y1="${sy(y0)}" x2="${sx(x0)}" y2="${sy(y1)}" style="stroke:var(--muted)"/>`;
+    if (b.xLabel) s += `<text x="${W-12}" y="${H-6}" style="fill:var(--muted)" text-anchor="end">${esc(b.xLabel)}</text>`;
+    if (b.yLabel) s += `<text x="${pad}" y="10" style="fill:var(--muted)">${esc(b.yLabel)}</text>`;
     curves.forEach((c, ci) => {
       const col = c.color || colors[ci % colors.length]; let d = '', pen = false, lx = 0, ly = 0;
       for (let k=0;k<=300;k++){ const x = x0 + (x1-x0)*k/300; let y; try { y = c.f(x, ...pv); } catch(e){ y = NaN; }
         if (!isFinite(y) || y < y0-(y1-y0) || y > y1+(y1-y0)) { pen = false; continue; }
         const X = sx(x), Y = Math.max(-H, Math.min(2*H, sy(y))); d += (pen ? 'L' : 'M') + X.toFixed(1)+' '+Y.toFixed(1); pen = true; lx = X; ly = Y; }
-      s += `<path clip-path="url(#${cid})" d="${d}" fill="none" stroke="${col}" stroke-width="2.4" ${c.dash ? 'stroke-dasharray="6 5"' : ''}/>`;
+      s += `<path clip-path="url(#${cid})" d="${d}" fill="none" style="stroke:${col}" stroke-width="2.4" ${c.dash ? 'stroke-dasharray="6 5"' : ''}/>`;
       ly = Math.max(14, Math.min(H-pad-4, ly)); if (c.label && pen) s += `<text x="${Math.min(lx+4, W-60)}" y="${Math.max(12, Math.min(H-pad-4, ly))}" fill="${col}" font-weight="600">${esc(c.label)}</text>`;
     });
     pts.forEach(p => { let X, Y; try { X = p.fx(...pv); Y = p.fy(...pv); } catch(e){ return; } if (!isFinite(X)||!isFinite(Y)) return;
-      s += `<line x1="${sx(X)}" y1="${sy(Y)}" x2="${sx(X)}" y2="${sy(y0)}" stroke="#8b93a7" stroke-dasharray="3 3"/><line x1="${sx(X)}" y1="${sy(Y)}" x2="${sx(x0)}" y2="${sy(Y)}" stroke="#8b93a7" stroke-dasharray="3 3"/>`;
-      s += `<circle cx="${sx(X)}" cy="${sy(Y)}" r="5" fill="${p.color||'#fff'}"/><text x="${sx(X)+8}" y="${sy(Y)-8}" fill="#e6e8ee">${esc(p.label||'')} (${+X.toFixed(2)}, ${+Y.toFixed(2)})</text>`; });
+      s += `<line x1="${sx(X)}" y1="${sy(Y)}" x2="${sx(X)}" y2="${sy(y0)}" style="stroke:var(--muted)" stroke-dasharray="3 3"/><line x1="${sx(X)}" y1="${sy(Y)}" x2="${sx(x0)}" y2="${sy(Y)}" style="stroke:var(--muted)" stroke-dasharray="3 3"/>`;
+      s += `<circle cx="${sx(X)}" cy="${sy(Y)}" r="5" style="fill:${p.color||'var(--strong)'}"/><text x="${sx(X)+8}" y="${sy(Y)-8}" style="fill:var(--text)">${esc(p.label||'')} (${+X.toFixed(2)}, ${+Y.toFixed(2)})</text>`; });
     s += '</svg>';
     $('.svg', w).innerHTML = s;
   }
@@ -373,29 +375,7 @@ function fmtSyllabus(text){
 const LOGO = `<h1 class="biglogo" aria-label="zeroBloat">zero<span>Bloat</span></h1>`;
 function subjMastery(m){ const ms = m.chapters.map(c => chapterMastery(m, c).overall); return ms.length ? ms.reduce((a,b)=>a+b,0)/ms.length : 0; }
 function nextLesson(m){ for (const c of m.chapters) for (const s of c.submodules) if (!P.read[ck(m,c)+'/'+s.id]) return {c, s}; return null; }
-function viewHome(){
-  crumbs([['Library']]);
-  const subs = subjects().slice().sort((a,b) => String(a.class).localeCompare(String(b.class), undefined, {numeric: true}) || a.subject.localeCompare(b.subject));
-  let h = `<section class="home-hero">${LOGO}<p class="tag">Learn it. Skip the fluff. Drag the curves, mug up the exact words, grind until you stop second-guessing. Offline, on this device, no account.</p>
-    <nav class="quiet"><button data-act="import">＋ Add module</button><button data-act="restore">↥ Import backup</button><button data-act="export">↧ Export backup</button><a href="#/make">✎ Make a module</a><a href="#/settings">⚙ Settings</a></nav></section>`;
-  if (!subs.length) h += `<div class="empty-home"><b>Nothing here yet.</b><p>Add a <code>.zbmod.json</code> module, import a <code>.zerobloat</code> backup, or drop either one anywhere on this box.</p></div>`;
-  const byClass = {};
-  subs.forEach(m => { const k = [m.board, m.class ? 'Class ' + String(m.class).replace(/^class\s*/i,'') : ''].filter(Boolean).join(' · ') || 'Other'; (byClass[k] = byClass[k] || []).push(m); });
-  Object.entries(byClass).forEach(([k, list]) => {
-    h += `<div class="shelf"><div class="shelf-h">${esc(k)}</div><div class="subjects">` + list.map(m => {
-      const ov = subjMastery(m), nx = nextLesson(m), qn = m.chapters.reduce((s,c) => s + c.questions.length, 0);
-      return `<article class="subj"><a class="subj-main" href="#/m/${esc(m.id)}"><h3>${esc(m.subject)}</h3>
-        <div class="small muted">${m.chapters.length} chapter${m.chapters.length === 1 ? '' : 's'} · ${qn} questions${m._mods.length > 1 ? ` · ${m._mods.length} packs` : ''}</div>
-        <div class="bar"><i style="width:${pct(ov,1)}%"></i></div><div class="small dim">${pct(ov,1)}% there</div></a>
-        <ol class="subj-ch">${m.chapters.map((c, i) => { const cm = chapterMastery(m, c).overall; return `<li style="--cc:${chapColor(i)}"><a href="#/m/${esc(m.id)}/c/${esc(c.id)}"><span class="cdot"></span>${esc(c.title)}<span class="spacer"></span><span class="mono small dim">${pct(cm,1)}%</span></a></li>`; }).join('')}</ol>
-        ${nx ? `<a class="btn sm pri" href="#/m/${esc(m.id)}/c/${esc(nx.c.id)}/${esc(nx.s.id)}">Continue: ${esc(nx.s.title)} ▸</a>` : `<a class="btn sm" href="#/m/${esc(m.id)}/practice">Everything read. Go practise ▸</a>`}</article>`;
-    }).join('') + '</div></div>';
-  });
-  h += `<div class="drop" id="drop">Drop a module, backup, dictionary or .zim file here</div>
-    <p class="small dim foot">zeroBloat ${APP_VERSION} · ${DB.persistent() ? 'Saved in this browser. Export a backup now and then, because clearing browser data wipes it and that would be tragic.' : 'Storage is blocked here, so progress dies when you close this tab. Export before closing or it\'s gone, no takebacks.'}</p>`;
-  app().innerHTML = h;
-  bindDrop($('#drop'));
-}
+/* viewHome and viewSettings live in home.js */
 function viewModule(m){
   crumbs([['Library','#/'],[modTitle(m)]]);
   const ov = subjMastery(m), nx = nextLesson(m);
@@ -693,7 +673,7 @@ function viewStats(m, cid){
   const slowT = a => (a.slowMs || HES_SLOW[a.kind] || 60000);
   const cat = a => a.score >= 1 ? (a.hesitant ? 'shaky' : 'solid') : a.score > 0 ? 'partly' : (a.timeMs < slowT(a) * 0.3 ? 'rushed' : 'stuck');
   const C = {solid:0, shaky:0, partly:0, rushed:0, stuck:0}; lat.forEach(a => C[cat(a)]++);
-  const CAT = [['solid','Solid','You know it. Cold.','var(--ok)'],['shaky','Shaky','Right, but you wobbled. Lucky, not learned.','var(--warn)'],['partly','Half there','Got some marks, missed some points.','#c9a0ff'],['rushed','Rushed','Wrong and fast. You knew it and sped past it like a Delhi auto at a red light. Brake.','#ff9f6b'],['stuck','Actually lost','Wrong and slow. That is a real gap, not bad luck. Back to the lesson, bestie.','var(--bad)']];
+  const CAT = [['solid','Solid','You know it. Cold.','var(--ok)'],['shaky','Shaky','Right, but you wobbled. Lucky, not learned.','var(--warn)'],['partly','Half there','Got some marks, missed some points.','var(--c5)'],['rushed','Rushed','Wrong and fast. You knew it and sped past it like a Delhi auto at a red light. Brake.','var(--c2)'],['stuck','Actually lost','Wrong and slow. That is a real gap, not bad luck. Back to the lesson, bestie.','var(--bad)']];
   h += `<h2>Why you're losing marks</h2><div class="cats">${CAT.map(([k,n,d,c]) => `<div class="catc" style="--c:${c}"><div class="v">${C[k]}</div><b>${n}</b><span>${d}</span></div>`).join('')}</div>`;
   // ---- marks-weighted
   const qOf = a => { const c = chapOfA(m, a); return c && c.questions.find(x => x.id === a.qid); };
@@ -718,8 +698,8 @@ function viewStats(m, cid){
   // ---- sessions table
   const ssList = sessions.slice(-12).reverse().map(se => ({se, a: atts.filter(a => a.sid === se.id)})).filter(o => o.a.length);
   if (ssList.length) h += `<h2>Recent sessions</h2><table class="tbl"><tr><th>When</th><th>Questions</th><th>Accuracy</th><th>Hesitant</th><th>Avg time</th></tr>${ssList.map(({se, a}) => { const x = summarise(a); return `<tr><td>${new Date(se.ts).toLocaleString([], {dateStyle:'medium', timeStyle:'short'})}${se.label ? ` <span class="pill">${esc(se.label)}</span>` : ''}</td><td>${x.n}</td><td>${pct(x.score,x.n)}%</td><td>${pct(x.hes,x.n)}%</td><td>${fmtT(x.avg)}</td></tr>`; }).join('')}</table>`;
-  const leg = `<div class="legend"><span style="--c:var(--ok)">solid</span><span style="--c:var(--warn)">right but hesitant</span><span style="--c:#c9737b">partly</span><span style="--c:var(--bad)">wrong</span></div>`;
-  const hb = (label, list) => { const x = summarise(list); return `<div class="hbar"><span>${label}</span><div class="t"><i style="width:${pct(x.solid,x.n)}%;background:var(--ok)"></i><i style="width:${pct(x.shaky,x.n)}%;background:var(--warn)"></i><i style="width:${pct(x.partial,x.n)}%;background:#c9737b"></i><i style="width:${pct(x.wrong-x.partial,x.n)}%;background:var(--bad)"></i></div><span class="small muted">${pct(x.score,x.n)}% · ${x.n} att.</span></div>`; };
+  const leg = `<div class="legend"><span style="--c:var(--ok)">solid</span><span style="--c:var(--warn)">right but hesitant</span><span style="--c:color-mix(in srgb,var(--bad) 55%,var(--warn))">partly</span><span style="--c:var(--bad)">wrong</span></div>`;
+  const hb = (label, list) => { const x = summarise(list); return `<div class="hbar"><span>${label}</span><div class="t"><i style="width:${pct(x.solid,x.n)}%;background:var(--ok)"></i><i style="width:${pct(x.shaky,x.n)}%;background:var(--warn)"></i><i style="width:${pct(x.partial,x.n)}%;background:color-mix(in srgb,var(--bad) 55%,var(--warn))"></i><i style="width:${pct(x.wrong-x.partial,x.n)}%;background:var(--bad)"></i></div><span class="small muted">${pct(x.score,x.n)}% · ${x.n} att.</span></div>`; };
   if (!cid) h += '<h2>Chapter by chapter</h2><div class="card">' + leg + m.chapters.map(c => hb(esc(c.title), lat.filter(a => chapOfA(m, a) === c))).join('') + '</div>';
   h += '<h2>By question type</h2><div class="card">' + leg + ['mcq','numerical','short','long'].filter(k => atts.some(a => a.kind === k)).map(k => hb(k, atts.filter(a => a.kind === k))).join('') + '</div>';
   const byConf = ['sure','unsure','guess'].filter(k => atts.some(a => a.conf === k));
@@ -730,7 +710,7 @@ function viewStats(m, cid){
   if (ss.length > 1) {
     const W = 640, H = 160, px = i => 30 + i*(W-50)/(ss.length-1), py = v => H-24 - v*(H-40);
     const accP = ss.map((o,i) => `${px(i)},${py(summarise(o.a).acc)}`).join(' '), hesP = ss.map((o,i) => `${px(i)},${py(summarise(o.a).hes/o.a.length)}`).join(' ');
-    h += `<h2>Glow-up over time</h2><div class="card"><div class="legend"><span style="--c:var(--acc)">accuracy</span><span style="--c:var(--warn)">hesitation</span></div><svg viewBox="0 0 ${W} ${H}" style="width:100%">${[0,.5,1].map(v => `<line x1="30" x2="${W-20}" y1="${py(v)}" y2="${py(v)}" stroke="#232836"/><text x="24" y="${py(v)+4}" fill="#5d6478" font-size="10" text-anchor="end">${v*100}%</text>`).join('')}<polyline points="${accP}" fill="none" stroke="#8ab4ff" stroke-width="2.4"/><polyline points="${hesP}" fill="none" stroke="#ffc46b" stroke-width="2" stroke-dasharray="5 4"/>${ss.map((o,i)=>`<circle cx="${px(i)}" cy="${py(summarise(o.a).acc)}" r="3.5" fill="#8ab4ff"/>`).join('')}</svg></div>`;
+    h += `<h2>Glow-up over time</h2><div class="card"><div class="legend"><span style="--c:var(--acc)">accuracy</span><span style="--c:var(--warn)">hesitation</span></div><svg viewBox="0 0 ${W} ${H}" style="width:100%">${[0,.5,1].map(v => `<line x1="30" x2="${W-20}" y1="${py(v)}" y2="${py(v)}" style="stroke:var(--line)"/><text x="24" y="${py(v)+4}" style="fill:var(--dim)" font-size="10" text-anchor="end">${v*100}%</text>`).join('')}<polyline points="${accP}" fill="none" style="stroke:var(--acc)" stroke-width="2.4"/><polyline points="${hesP}" fill="none" style="stroke:var(--warn)" stroke-width="2" stroke-dasharray="5 4"/>${ss.map((o,i)=>`<circle cx="${px(i)}" cy="${py(summarise(o.a).acc)}" r="3.5" style="fill:var(--acc)"/>`).join('')}</svg></div>`;
   }
   // tags
   const tagMap = {}; lat.forEach(a => { const c = chapOfA(m, a), q = c && c.questions.find(x => x.id === a.qid); (q && (q.concept_tags || q.tags) || []).forEach(t => (tagMap[t] = tagMap[t] || []).push(a)); });
@@ -801,23 +781,11 @@ function bindDrop(el){ if (!el) return;
   el.addEventListener('dragleave', () => el.classList.remove('over'));
   el.addEventListener('drop', async e => { e.preventDefault(); el.classList.remove('over'); for (const f of e.dataTransfer.files) await importFile(f); });
   el.addEventListener('click', pickFile); el.style.cursor = 'pointer'; }
-function viewSettings(){
-  crumbs([['Library','#/'],['Settings & data']]);
-  app().innerHTML = `<h1>Settings & your stuff (handle with care)</h1>
-    <h2>Backup</h2><div class="row"><button class="btn pri" data-act="export">Export .zerobloat</button><button class="btn" data-act="restore">Restore / merge a .zerobloat</button></div>
-    <p class="small muted">A .zerobloat file holds every module plus all your analytics, mug ratings and reading progress. Restoring merges: nothing you already have is lost.${P.lastExport ? ' Last export: ' + new Date(P.lastExport).toLocaleString() + '.' : ''}</p>
-    <h2>Modules</h2>${modules.map(m => `<div class="row card block"><b>${esc(modTitle(m))}</b><span class="small muted">${esc(m.id)} · v${esc(m.version||'?')}${m._bundled?' · built in':''}</span><span class="spacer"></span><button class="btn sm" data-dl="${esc(m.id)}">Download module</button><button class="btn sm bad" data-rm="${esc(m.id)}">Remove</button></div>`).join('') || '<div class="muted">None.</div>'}
-    <h2>Danger zone</h2><button class="btn bad" data-act="wipe">Nuke all progress</button>`;
-  app().onclick = async e => {
-    const dl = e.target.closest('[data-dl]'); if (dl) { const m = realMod(dl.dataset.dl), c = {...m}; delete c._bundled; download(m.id + '.zbmod.json', JSON.stringify(c, null, 1)); }
-    const rm = e.target.closest('[data-rm]'); if (rm && confirm('Kick this module out? Your stats for it stay safe in the backup, so no grief.')) { const i = modules.findIndex(m => m.id === rm.dataset.rm); const m = modules[i]; modules.splice(i,1); await saveModules(); modulesChanged(); if (m._bundled) { const hidden = (await DB.get('hiddenBundled')) || []; hidden.push(m.id); await DB.set('hiddenBundled', hidden); } route(); }
-    if (e.target.closest('[data-act=wipe]') && confirm('Delete ALL progress and analytics? Bold move with zero backup. Export first, then nuke.')) { P = blankProgress(); saveProgress(); toast('Gone. Fresh start.'); route(); }
-  };
-}
-
 /* ---------- router ---------- */
+let lastHash = null;
 function route(){
-  document.onkeydown = globalKeys; app().onclick = null; if (LOCK) lock(false);
+  if (location.hash !== lastHash) { lastHash = location.hash; setTimeout(() => window.scrollTo(0, 0), 0); }   // a new page starts at the top
+  document.onkeydown = globalKeys; app().onclick = app().oninput = app().onchange = app().onkeydown = null; if (LOCK) lock(false);
   const parts = location.hash.replace(/^#\/?/,'').split('/').filter(Boolean).map(decodeURIComponent);
   try {
     if (!parts.length) return viewHome();
@@ -860,6 +828,7 @@ async function boot(){
   bundled.forEach(m => { if (hidden.includes(m.id)) return; try { const r = addModule(m, true); if (r === 'added' || r === 'updated') changed = true; } catch(e) { console.error(e); } });
   if (changed) await saveModules();
   prefs = Object.assign(prefs, (await DB.get('prefs')) || {});
+  if (window.ZBT && prefs.theme) window.ZBT.apply(prefs.theme, {cursor: prefs.cursor !== false});
   buildGlossary();
   $('#search').addEventListener('focus', e => { e.target.blur(); if (LOCK) return toast('Search is off mid-session. You got this.'); openSearch(); });
   if (canPick) zimFromHandle(false).then(f => f && connectZim(f)).catch(() => {});

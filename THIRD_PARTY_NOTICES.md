@@ -8,6 +8,7 @@ zeroBloat's own code is released under the GNU GPL v3 (see `LICENSE`). The built
 | fzstd by Arjun Barrett | `source/assets/fzstd.umd.js` | MIT, `licenses/MIT-fzstd.txt` |
 | Princeton WordNet 3.0 (converted to `wordnet.zbdict`) | `source/assets/wordnet.zbdict` | WordNet 3.0 licence, `licenses/WordNet-3.0.txt` |
 | Inter and Inter Display by Rasmus Andersson | `source/fonts/Inter*.woff2` | SIL Open Font License 1.1, `licenses/OFL-Inter.txt` |
+| Bricolage Grotesque (variable, by Mathieu Triay) | `source/fonts/BricolageGrotesque-Variable.woff2` | SIL Open Font License 1.1, `licenses/OFL-Bricolage.txt` |
 | JetBrains Mono | `source/fonts/JetBrainsMono*.woff2` | SIL Open Font License 1.1, `licenses/OFL-JetBrainsMono.txt` |
 
 Because the full build links libzim (GPL-3.0), the built `zeroBloat.html` is distributed under GPL-3.0. A build made with `--no-wiki` leaves libzim out.

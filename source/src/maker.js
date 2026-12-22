@@ -11,6 +11,7 @@ const GOALS = {pass: ['Pass comfortably', 'Every syllabus point, the common ques
 const VOICES = {clean: ['Funny, classroom-clean', 'Jokes that carry the idea. Good for sharing with a class.'],
                 genz: ['Make it funny', 'Gen Z texting energy that roasts the mistake, not you. Definitions stay in exam wording.'],
                 plain: ['Plain and serious', 'Clear and friendly, no jokes.']};
+if (!String(embedded('zb-voice') || '').trim()) delete VOICES.genz;   // the clean build ships without that voice
 const MATS = [['syllabus', 'The official syllabus'], ['papers', 'Past papers or specimen papers'], ['schemes', 'Marking schemes or examiner reports'], ['notes', 'My notes or the textbook chapters']];
 const AIS = {claude: ['Claude', 'Best at this. It writes the file for you.'], chatgpt: ['ChatGPT', 'Works when it can run Python and make files.'], gemini: ['Gemini', 'Works, but may send the module in parts.'], other: ['Something else', 'Any chat AI that can read files.']};
 const andList = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
@@ -80,6 +81,8 @@ function mkPrompt(a){
   if (a.voice === 'clean') L.push('Use the voice in rule 2 of the instructions: funny and classroom-clean.');
   if (a.voice === 'plain') L.push('Replace rule 2 of the instructions with this: plain, friendly and clear, with short sentences and no jokes. Everything else about definitions, mug answers and model answers stays as written. Ignore the "voice pass" in the workflow.');
   if (a.voice === 'genz') L.push('Replace rule 2 of the instructions with the rule below. Because of it, skip the language check at the end of the section 5 validator. Every other check stays.', '', String(embedded('zb-voice') || '').trim());
+  L.push('', '## Desmos (optional)');
+  L.push('zeroBloat has Desmos built in. If a live graph would make something click (sliders on a family of curves, inequalities, regressions, transformations, or a question that is fastest to solve by graphing), you may use the `desmos` block or a question\'s `desmos` field described in the instructions. It is optional: only use it where it helps.');
   L.push('', '## How to hand it back');
   if (a.ai === 'claude') L.push('Build the module with a Python script as the instructions describe, run the section 5 validator, fix everything it reports, and give me the finished `' + id + '.zbmod.json` as a file I can download. Do not paste the JSON into the chat.');
   else if (a.ai === 'chatgpt') L.push('Use Python to build the module, run the section 5 validator, fix everything it reports, and give me a download link to `' + id + '.zbmod.json`. Do not paste the JSON into the chat.');

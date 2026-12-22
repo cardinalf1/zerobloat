@@ -180,6 +180,17 @@ zeroBloat has Desmos built in: a full graphing calculator and a scientific calcu
 - Any `plot` block also gets an "Open in Desmos" button automatically, and any `plot` or question can carry `"desmos": { "expressions": [...], "bounds": {...} }` to choose exactly what that button (or, for a question, the graph under the solution) shows.
 - Desmos needs each student to add their own free key once (Settings > Desmos). Until then the block shows its expressions as a list and a set-up button, so the lesson must still make sense without it: never put the only explanation inside the graph.
 
+### Rich questions, levels and groups
+
+All optional. Use them for maths-heavy or passage-based exams (the SAT module does).
+
+- **Maths:** `$...$` (inline) and `$$...$$` (display) are typeset by KaTeX everywhere markdown is allowed. Write a literal dollar sign as `\\$`.
+- `"level": "easy" | "medium" | "hard"` on a question. Practice then shows a Difficulty filter and a "Climb: easy to hard" order. `"band": 1..7` (optional) breaks ties inside a level.
+- `"accepted": ["7/2", "3.5"]` on a `numerical` question replaces `answer` for grid-ins. Students can type a fraction or a decimal; any equal value counts, and so does a non-terminating decimal cut at four or more places.
+- `"fmt": "html"` on a question means `passage`, `stem`, `options` and `solution` are HTML instead of markdown. Tables, `<u>`, inline `<svg>` and `data:` images work; scripts, links and outside resources are stripped. Maths inside is `\\(...\\)`. Put a `class="fig"` on an SVG drawn in dark ink so it gets a white card.
+- `"passage"` on a question shows a reading passage to the left of the question (above it on a phone).
+- `"group": "Math · Algebra"` on a chapter puts it under that heading on the subject page and in Practice. Chapters with the same `group` sit together.
+
 ### Glossary (term links)
 Add a top-level `glossary` array so the app links terms in every lesson: hover shows `def`, click opens a page with `md`.
 ```json
@@ -278,7 +289,9 @@ for c in m['chapters']:
         key = re.sub(r'[^a-z0-9]', '', q['stem'].lower())[:120]
         if key in stems: err.append('repeated question: ' + q['id'] + ' = ' + stems[key])
         stems[key] = q['id']
-bad = re.compile(r'\b(shit\w*|fuck\w*|damn|crap|bitch|bastard|ass|asshole|piss|wtf|stfu)\b', re.I)
+import codecs
+W = codecs.decode('fuvg shpx qnza penc ovgpu onfgneq nff nffubyr cvff jgs fgsh', 'rot13').split()   # the word list, rot13 so this file stays clean
+bad = re.compile(r'\b(' + '|'.join(w + r'\w*' for w in W[:2]) + '|' + '|'.join(W[2:]) + r')\b', re.I)
 for c in m['chapters']:
     if bad.search(json.dumps(c)): err.append(c['id'] + ': swear word found, the teacher version is classroom-clean')
 print('\n'.join(err) or 'OK', '|', len(cids), 'chapters,', len(qids), 'questions,', sum(len(c.get('mug', [])) for c in m['chapters']), 'mug cards')

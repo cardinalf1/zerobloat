@@ -34,7 +34,7 @@ const qopt = (q, s) => q.fmt === 'html' ? richHtml(s) : mdi(s);
 // plain one-line text of a question, for lists and search
 function qPlain(q){
   if (q._plain == null) Object.defineProperty(q, '_plain', {enumerable: false, value: q.fmt === 'html'
-    ? unesc(String(q.stem || '').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ')).replace(/\\\((.+?)\\\)/g, (_, x) => x.replace(/\\(left|right|text|mathrm|,|;)/g, '').replace(/\\d?frac\{([^{}]*)\}\{([^{}]*)\}/g, '$1/$2').replace(/[\\{}]/g, ' ')).replace(/\s+/g, ' ').trim()
+    ? unesc(String(q.stem || '').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ')).replace(/\\\((.+?)\\\)/g, (_, x) => x.replace(/\^\s*\{?\s*\\circ\s*\}?/g, '°').replace(/\\(left|right|text|mathrm|,|;)/g, '').replace(/\\d?frac\{([^{}]*)\}\{([^{}]*)\}/g, '$1/$2').replace(/[\\{}]/g, ' ')).replace(/\s+/g, ' ').trim()
     : String(q.stem || '').replace(/[*_`#$|]/g, '')});
   return q._plain;
 }

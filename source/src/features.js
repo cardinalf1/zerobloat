@@ -329,7 +329,7 @@ async function showArticle(box, path){
   await Promise.all(imgs.map(async im => { const p = resolve(im.getAttribute('src') || ''); im.removeAttribute('srcset'); im.removeAttribute('loading'); if (!p) { im.remove(); return; } try { const g = await Wiki.get(p); if (g && g.data.length < 3000000) im.src = `data:${g.mime || 'image/webp'};base64,${b64(g.data)}`; else im.remove(); } catch(e) { im.remove(); } }));
   doc.querySelectorAll('a[href]').forEach(a => { const h = a.getAttribute('href'); if (h.startsWith('#')) return; const p = resolve(h); if (p) a.setAttribute('data-zb', p); else if (/^(https?:)?\/\//.test(h)) a.setAttribute('data-ext', '1'); });
   const body = doc.body ? doc.body.innerHTML : html;
-  const theme = prefs.wikiTheme || 'dark';
+  const theme = prefs.wikiTheme || (document.documentElement.classList.contains('light') ? 'light' : 'dark');
   const f = document.createElement('iframe'); f.className = 'wframe'; f.setAttribute('sandbox', 'allow-scripts');
   f.srcdoc = `<!doctype html><html class="zb-${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${css.join('\n')}</style><style>${inlineStyles.join('\n')}</style><style>${WIKI_CSS}</style></head><body>${body}<scr${''}ipt>document.addEventListener('click',function(e){var a=e.target.closest('a');if(!a)return;var h=a.getAttribute('href')||'';if(h.charAt(0)==='#'){e.preventDefault();var t=document.getElementById(decodeURIComponent(h.slice(1)));if(t){var d=t.closest('details');if(d)d.open=true;t.scrollIntoView({behavior:'smooth'});}return;}e.preventDefault();if(a.dataset.zb)parent.postMessage({zbwiki:a.dataset.zb},'*');});</scr${''}ipt></body></html>`;
   const bar = document.createElement('div'); bar.className = 'row small'; bar.style.margin = '0 0 6px';
@@ -340,24 +340,5 @@ async function showArticle(box, path){
   window.addEventListener('message', onMsg);
 }
 
-/* ---------- make-a-module page ---------- */
+/* make-a-module page: maker.js */
 function embedded(id){ const el = document.getElementById(id); try { return el ? JSON.parse(el.textContent) : ''; } catch(e) { return ''; } }
-function viewMake(){
-  crumbs([['Library','#/'],['Make a module']]);
-  const prompt = `I want to make a zeroBloat study module. Use the zerobloat-module skill (SKILL.md attached).\n\nBoard: ISC\nClass: XII\nSubject: <subject>\nChapters to cover: <list them>\n\nAttached: the official syllabus PDF, past papers / specimen papers, and my notes.\nRules: stick to the syllabus only, cover every point, every graph is an interactive I can drag, every question has a how-to-solve method, no repeated questions, label PYQs with the exact paper and question number.\nGive me back one file: <id>.zbmod.json.`;
-  app().innerHTML = `<div class="content" style="max-width:780px"><h1>Make your own module</h1>
-    <p class="lead">Any AI that can read files (Claude works best) can build a zeroBloat module. You bring the syllabus and papers, it brings the grind. Here's the whole recipe.</p>
-    <div class="recipe">
-      <div class="rstep"><b>Grab the kit</b><p>Three files. The skill teaches the AI the format and the rules, the example shows what good looks like.</p>
-        <div class="row"><button class="btn pri" data-dl="skill">Download SKILL.md</button><button class="btn" data-dl="example">Example module</button><button class="btn" data-dl="format">MODULE_FORMAT.md</button></div></div>
-      <div class="rstep"><b>Feed it context. Lots of it.</b><p>Context maxxing: the more real material it sees, the less it makes stuff up. Attach the <b>official syllabus</b>, <b>past papers with marking schemes</b>, specimen papers, your textbook chapter and any notes. In Claude, add SKILL.md as a skill (Settings › Capabilities › Skills) or just attach it.</p></div>
-      <div class="rstep"><b>Paste this prompt</b><textarea id="mkprompt" rows="9">${esc(prompt)}</textarea><button class="btn sm" data-copy>Copy prompt</button></div>
-      <div class="rstep"><b>Check its homework</b><p>Import the file here (＋ Import module), click through every lesson, drag every interactive, try a practice set. Something off? Tell the AI exactly which lesson or question and ask for a fixed file with a bumped <code>version</code>.</p></div>
-      <div class="rstep"><b>Share it</b><p>A module is one file. Send it to your friends. Your progress isn't inside it, so share freely.</p></div>
-    </div></div>`;
-  app().onclick = e => {
-    const d = e.target.closest('[data-dl]');
-    if (d) { const k = d.dataset.dl; if (k === 'skill') download('SKILL.md', embedded('zb-skill')); if (k === 'format') download('MODULE_FORMAT.md', embedded('zb-format')); if (k === 'example') download('example-demand-supply.zbmod.json', embedded('zb-example')); }
-    if (e.target.closest('[data-copy]')) { const t = $('#mkprompt'); t.select(); navigator.clipboard ? navigator.clipboard.writeText(t.value).then(() => toast('Copied. Go paste it.')) : (document.execCommand('copy'), toast('Copied.')); }
-  };
-}

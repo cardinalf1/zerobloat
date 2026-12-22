@@ -1,5 +1,5 @@
 /* ================= v1.0.2 features: side panel, glossary links, smart search, dictionary, Wikipedia, lock mode ================= */
-let prefs = {panel: 'side', history: []};
+let prefs = {panel: 'pop', history: []};
 function savePrefs(){ DB.set('prefs', prefs); }
 let LOCK = false;                       // true during practice sessions and flashcard drills
 function lock(on){ LOCK = on; document.body.classList.toggle('locked', on); if (on) closePanel(); const s = $('#search'); if (s) s.placeholder = on ? 'Search is off. Eyes on the question.' : 'Search anything  ( / )'; }
@@ -69,31 +69,91 @@ document.addEventListener('dblclick', e => {
 
 /* ---------- side panel / popup ---------- */
 let panelTab = 'search', panelArg = null;
+/* The panel floats as a popup by default. Drag its top bar anywhere; drop it on the left or right edge to pin it there.
+   Pinned, drag its inner edge to make it as wide as you like. Floating, drag the corner to resize. All of it is remembered. */
+function panelGeo(){
+  if (prefs.panelV !== 2) { prefs.panel = 'pop'; prefs.panelV = 2; }
+  const W = innerWidth, H = innerHeight;
+  prefs.pw = Math.max(280, Math.min(prefs.pw || 460, W - 240));
+  const d = {w: Math.min(720, W - 40), h: Math.min(Math.round(H * .74), H - 90)};
+  const g = Object.assign({}, d, {x: Math.round((W - d.w) / 2), y: 70}, prefs.pop || {});
+  g.w = Math.max(320, Math.min(g.w, W - 16)); g.h = Math.max(240, Math.min(g.h, H - 70));
+  g.x = Math.max(8 - g.w + 120, Math.min(g.x, W - 120)); g.y = Math.max(56, Math.min(g.y, H - 50));
+  prefs.pop = g; return g;
+}
+function placePanel(){
+  const p = $('#panel'); if (!p || p.hidden) return;
+  const mode = prefs.panel, g = panelGeo();
+  p.classList.toggle('pop', mode === 'pop'); p.classList.toggle('dock-left', mode === 'left'); p.classList.toggle('dock-right', mode === 'right');
+  if (mode === 'pop') Object.assign(p.style, {left: g.x + 'px', top: g.y + 'px', width: g.w + 'px', height: g.h + 'px', right: '', bottom: ''});
+  else Object.assign(p.style, {left: mode === 'left' ? '0px' : '', right: mode === 'right' ? '0px' : '', top: '', bottom: '0px', width: prefs.pw + 'px', height: ''});
+  document.body.classList.toggle('panel-left', mode === 'left'); document.body.classList.toggle('panel-right', mode === 'right');
+  document.body.style.setProperty('--pw', prefs.pw + 'px');
+  $$('[data-pm]', p).forEach(b => b.classList.toggle('on', b.dataset.pm === mode));
+  p.style.setProperty('--ph', p.getBoundingClientRect().height + 'px');
+  if (window.Dz) Dz.resize();
+}
 function openPanel(tab, arg){
   if (LOCK) { toast('Nope. Search and side apps are off until you finish. No peeking.'); return; }
   panelTab = tab || panelTab; panelArg = arg;
-  const p = $('#panel'); p.hidden = false; p.classList.toggle('pop', prefs.panel === 'pop');
-  document.body.classList.toggle('panel-open', prefs.panel === 'side');
-  renderPanel();
+  const p = $('#panel'); p.hidden = false;
+  renderPanel(); placePanel();
 }
-function closePanel(){ const p = $('#panel'); if (!p) return; p.hidden = true; document.body.classList.remove('panel-open'); }
+function closePanel(){ const p = $('#panel'); if (!p) return; if (window.Dz) Dz.park(); p.hidden = true; document.body.classList.remove('panel-left', 'panel-right'); }
 function renderPanel(){
-  const p = $('#panel'); p.classList.toggle('wide', panelTab === 'wiki'); document.body.classList.toggle('panel-wide', panelTab === 'wiki');
-  const tabs = [['search','Search'],['dict','Dictionary'],['wiki','Wikipedia']];
-  p.innerHTML = `<div class="ph"><div class="ptabs">${tabs.map(([k,n]) => `<button class="${panelTab===k?'on':''}" data-pt="${k}">${n}</button>`).join('')}${panelTab==='term'?'<button class="on">Term</button>':''}</div>
-    <button class="btn sm ghost" data-pm title="Switch between side panel and popup">${prefs.panel === 'side' ? '⧉ Popup' : '▥ Sidebar'}</button><button class="btn sm ghost" data-pc title="Close (Esc)">✕</button></div><div class="pb"></div>`;
-  const pb = $('.pb', p);
+  const p = $('#panel');
+  if (window.Dz) Dz.park();
+  const tabs = [['search','Search'],['dict','Dictionary'],['wiki','Wikipedia'],['graph','Graph'],['calc','Calculator']];
+  p.innerHTML = `<div class="ph" title="Drag to move. Drop on the left or right edge to pin."><div class="ptabs">${tabs.map(([k,n]) => `<button class="${panelTab===k?'on':''}" data-pt="${k}">${n}</button>`).join('')}${panelTab==='term'?'<button class="on">Term</button>':''}</div>
+    <span class="pmodes" role="group" aria-label="Where the panel sits"><button data-pm="left" title="Pin to the left">◧</button><button data-pm="pop" title="Float as a popup">❐</button><button data-pm="right" title="Pin to the right">◨</button></span><button class="btn sm ghost" data-pc title="Close (Esc)">✕</button></div><div class="pb"></div>
+    <div class="pgrip" title="Drag to resize"></div><div class="pcorner" title="Drag to resize"></div>`;
+  const pb = $('.pb', p); p.dataset.tab = panelTab;
   if (panelTab === 'term') termPage(pb, panelArg);
   if (panelTab === 'search') searchPage(pb, panelArg);
   if (panelTab === 'dict') dictPage(pb, panelArg);
   if (panelTab === 'wiki') wikiPage(pb, panelArg);
+  if (panelTab === 'graph' || panelTab === 'calc') desmosPage(pb, panelTab, panelArg);
+  placePanel();
 }
+/* drag to move / dock, drag edges to resize */
+(function(){
+  let drag = null;
+  const hint = () => { let h = $('#dockhint'); if (!h) { h = document.createElement('div'); h.id = 'dockhint'; document.body.appendChild(h); } return h; };
+  document.addEventListener('pointerdown', e => {
+    const p = $('#panel'); if (!p || p.hidden || e.button !== 0) return;
+    const grip = e.target.closest('#panel .pgrip'), corner = e.target.closest('#panel .pcorner'), bar = e.target.closest('#panel .ph');
+    if (!grip && !corner && !(bar && !e.target.closest('button,input,a'))) return;
+    e.preventDefault(); const r = p.getBoundingClientRect();
+    drag = {kind: grip ? 'grip' : corner ? 'corner' : 'move', sx: e.clientX, sy: e.clientY, r, ox: e.clientX - r.left, oy: e.clientY - r.top, moved: false};
+    document.body.classList.add('pdragging');
+  });
+  document.addEventListener('pointermove', e => {
+    if (!drag) return; const p = $('#panel'), W = innerWidth;
+    if (drag.kind === 'grip') { prefs.pw = prefs.panel === 'left' ? e.clientX : W - e.clientX; placePanel(); return; }
+    if (drag.kind === 'corner') { prefs.pop = Object.assign(prefs.pop, {w: drag.r.width + e.clientX - drag.sx, h: drag.r.height + e.clientY - drag.sy}); placePanel(); return; }
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
+    drag.moved = true;
+    if (prefs.panel !== 'pop') {          // pull a pinned panel off its edge: it turns into a popup under the pointer
+      const g = panelGeo(); prefs.panel = 'pop'; drag.ox = Math.min(drag.ox, g.w - 60); drag.oy = 18;
+    }
+    prefs.pop = Object.assign(panelGeo(), {x: e.clientX - drag.ox, y: e.clientY - drag.oy}); placePanel();
+    const side = e.clientX < 48 ? 'left' : e.clientX > W - 48 ? 'right' : null, h = hint();
+    h.className = side ? 'on ' + side : ''; h.style.width = Math.min(prefs.pw, W - 240) + 'px'; drag.side = side;
+  });
+  const end = () => {
+    if (!drag) return; document.body.classList.remove('pdragging');
+    if (drag.side) prefs.panel = drag.side;
+    hint().className = ''; drag = null; placePanel(); savePrefs();
+  };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  addEventListener('resize', () => placePanel());
+})();
 document.addEventListener('click', e => {
   // the panel re-renders on click (dictionary chips, search results), which detaches e.target, so check the original path
   const inPanel = e.composedPath().some(n => n.id === 'panel');
-  const p = inPanel ? $('#panel') : null; if (!p) { if (!e.target.isConnected) return; if ($('#panel') && !$('#panel').hidden && prefs.panel === 'pop' && !e.target.closest('a.gl,.modal,#search,[data-open-panel]')) closePanel(); return; }
+  if (!inPanel) return;
   const t = e.target.closest('[data-pt]'); if (t) { panelTab = t.dataset.pt; panelArg = null; renderPanel(); return; }
-  if (e.target.closest('[data-pm]')) { prefs.panel = prefs.panel === 'side' ? 'pop' : 'side'; savePrefs(); openPanel(panelTab, panelArg); return; }
+  const m = e.target.closest('[data-pm]'); if (m) { prefs.panel = m.dataset.pm; savePrefs(); placePanel(); return; }
   if (e.target.closest('[data-pc]')) { closePanel(); return; }
   const a = e.target.isConnected && e.target.closest('a[href^="#/"]'); if (a && prefs.panel === 'pop') closePanel();
 });

@@ -6,13 +6,19 @@ usage:
   python3 build.py --bundle             -> zerobloat/zeroBloat_with_modules.html, every *.zbmod.json one folder below zerobloat/ built in
   python3 build.py OUT.html [MOD ...]   -> custom output; modules only if listed (or --bundle)
   --no-dict   leave out the WordNet dictionary (assets/wordnet.zbdict, ~5.6 MB)
+  --desmos PATH  embed a Desmos calculator.js you have (PRIVATE builds only: never share or commit a file built this way;
+                 by default no Desmos copy or key is in the file and each person adds their own key in Settings)
   --no-wiki   leave out the libzim WASM engine (assets/libzim-wasm.*, ~3 MB); the pure-JS ZIM reader stays
 Bundled modules load on first open; users can still import more.
 """
 import json, sys, glob, os, base64
 here = os.path.dirname(os.path.abspath(__file__))
-flags = {a for a in sys.argv[1:] if a.startswith('--')}
-args = [a for a in sys.argv[1:] if not a.startswith('--')]
+argv = sys.argv[1:]
+desmos_path = None
+if '--desmos' in argv:
+    i = argv.index('--desmos'); desmos_path = argv[i + 1]; del argv[i:i + 2]
+flags = {a for a in argv if a.startswith('--')}
+args = [a for a in argv if not a.startswith('--')]
 bundle = '--bundle' in flags
 root = os.path.dirname(here)
 out = args[0] if args else os.path.join(root, 'zeroBloat_with_modules.html' if bundle else 'zeroBloat.html')
@@ -35,7 +41,7 @@ fonts = "@font-face{font-family:'Bricolage';font-weight:300 800;font-stretch:75%
     base64.b64encode(open(os.path.join(here, 'fonts', 'BricolageGrotesque-Variable.woff2'), 'rb').read()).decode()
 fonts += ''.join("@font-face{font-family:'%s';font-weight:%d;font-style:normal;font-display:swap;src:url(data:font/woff2;base64,%s) format('woff2')}" %
                 (fam, w, base64.b64encode(open(os.path.join(here, 'fonts', f + '.woff2'), 'rb').read()).decode()) for fam, f, w in FACES)
-js = src('app.js').replace('/*FEATURES*/', src('blocks.js') + '\n' + src('zim.js') + '\n' + src('wiki.js') + '\n' + src('features.js') + '\n' + src('home.js') + '\n' + src('maker.js'))
+js = src('app.js').replace('/*FEATURES*/', src('blocks.js') + '\n' + src('zim.js') + '\n' + src('wiki.js') + '\n' + src('features.js') + '\n' + src('desmos.js') + '\n' + src('home.js') + '\n' + src('maker.js'))
 for chunk in (js, src('theme.js'), open(asset('fzstd.umd.js')).read()):
     assert '</script' not in chunk.lower()
 b64 = lambda p: base64.b64encode(open(p, 'rb').read()).decode()
@@ -48,6 +54,7 @@ parts = {
     '/*DICT*/': '' if '--no-dict' in flags else b64(asset('wordnet.zbdict')),
     '/*LIBZIMJS*/': '""' if '--no-wiki' in flags else jsonsafe(open(asset('libzim-wasm.js'), encoding='utf-8').read()),
     '/*LIBZIMWASM*/': '' if '--no-wiki' in flags else b64(asset('libzim-wasm.wasm')),
+    '/*DESMOS*/': '' if not desmos_path else __import__('base64').b64encode(__import__('gzip').compress(open(desmos_path, 'rb').read())).decode(),
     '/*FZSTD*/': open(asset('fzstd.umd.js')).read(),
     '/*JS*/': js,
     '/*BUNDLED*/': jsonsafe(bundled),
@@ -57,4 +64,5 @@ html = src('index.html')
 import re
 html = re.sub('|'.join(re.escape(k) for k in parts), lambda mo: parts[mo.group(0)], html)
 open(out, 'w', encoding='utf-8').write(html)
+if desmos_path: print('WARNING: this file has Desmos built in. Keep it private.')
 print('wrote', out, round(len(html.encode()) / 1024), 'KB')

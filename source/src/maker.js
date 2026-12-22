@@ -8,8 +8,8 @@ const SUBJECTS = ['Physics', 'Chemistry', 'Mathematics', 'Biology', 'Economics',
 const GOALS = {pass: ['Pass comfortably', 'Every syllabus point, the common question types, about 20 questions per chapter.', 20],
                score: ['Score high', 'Every syllabus point in depth, every question type, about 40 questions per chapter.', 40],
                top: ['Go for full marks', 'Everything, plus the tricky and rare question types, about 60 questions per chapter.', 60]};
-const VOICES = {clean: ['Funny, classroom-clean', 'Jokes that carry the idea, no swearing at all. Good for sharing with a class.'],
-                genz: ['Gen Z funny, mild swearing', 'Roasts the mistake, "shit" is the limit. Definitions stay in exam wording.'],
+const VOICES = {clean: ['Funny, classroom-clean', 'Jokes that carry the idea. Good for sharing with a class.'],
+                genz: ['Make it funny', 'Gen Z texting energy that roasts the mistake, not you. Definitions stay in exam wording.'],
                 plain: ['Plain and serious', 'Clear and friendly, no jokes.']};
 const MATS = [['syllabus', 'The official syllabus'], ['papers', 'Past papers or specimen papers'], ['schemes', 'Marking schemes or examiner reports'], ['notes', 'My notes or the textbook chapters']];
 const AIS = {claude: ['Claude', 'Best at this. It writes the file for you.'], chatgpt: ['ChatGPT', 'Works when it can run Python and make files.'], gemini: ['Gemini', 'Works, but may send the module in parts.'], other: ['Something else', 'Any chat AI that can read files.']};
@@ -77,9 +77,9 @@ function mkPrompt(a){
   L.push(mats.length ? `I have attached ${andList(mats)}. Read all of it before you plan. Questions from the papers I attached are PYQs: label them with the exact paper and question number. Everything else you write is "Original".`
     : `I have not attached anything. Work from your own knowledge of the current official ${a.board.trim()} ${a.cls.trim()} ${a.subject.trim()} syllabus. Tell me at the start which syllabus year you are using and anything you are unsure about. Since I gave you no papers, every question's \`source\` starts with "Original", and do not claim any question is from a past paper.`);
   L.push('', '## Voice');
-  if (a.voice === 'clean') L.push('Use the voice in rule 2 of the instructions: funny, classroom-clean, no swearing.');
+  if (a.voice === 'clean') L.push('Use the voice in rule 2 of the instructions: funny and classroom-clean.');
   if (a.voice === 'plain') L.push('Replace rule 2 of the instructions with this: plain, friendly and clear, with short sentences and no jokes. Everything else about definitions, mug answers and model answers stays as written. Ignore the "voice pass" in the workflow.');
-  if (a.voice === 'genz') L.push('Replace rule 2 of the instructions with the rule below. Because of it, skip the swear-word check at the end of the section 5 validator (mild swearing is allowed in this module, "shit" is the ceiling). Every other check stays.', '', String(embedded('zb-voice') || '').trim());
+  if (a.voice === 'genz') L.push('Replace rule 2 of the instructions with the rule below. Because of it, skip the language check at the end of the section 5 validator. Every other check stays.', '', String(embedded('zb-voice') || '').trim());
   L.push('', '## How to hand it back');
   if (a.ai === 'claude') L.push('Build the module with a Python script as the instructions describe, run the section 5 validator, fix everything it reports, and give me the finished `' + id + '.zbmod.json` as a file I can download. Do not paste the JSON into the chat.');
   else if (a.ai === 'chatgpt') L.push('Use Python to build the module, run the section 5 validator, fix everything it reports, and give me a download link to `' + id + '.zbmod.json`. Do not paste the JSON into the chat.');

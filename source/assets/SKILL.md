@@ -129,6 +129,7 @@ The app groups every module with the same `board` + `class` + `subject` into one
 | `steps` | `title`, `steps`: [md, ...] | Revealed one at a time: derivations, how to draw a diagram, how to solve. |
 | `interactive` | `title`, `height` (px), `html` | **Main tool for diagrams.** A complete HTML document with inline CSS and JS. |
 | `plot` | see below | Built-in function plotter with sliders, no code needed. |
+| `desmos` | `title`, `expressions` [Desmos LaTeX or objects], `bounds`, `height`, `caption` | **Optional.** A live Desmos graph inside the lesson, with sliders, plus a button that opens it in the big Desmos graph in the side panel. See below. |
 | `mcq` | `stem`, `options`, `answer` (0-based index), `feedback` [one line per option], `solution` | Quick check inside a lesson (not scored). `feedback[i]` shows inline for the picked option; `solution` says why the right one holds. |
 | `image` | `svg` (inline SVG) or `src` (data: URI), `caption` | Static figure only when nothing can move. |
 | `screen` | `title` | Starts a new screen. The app shows a lesson one screen at a time. `title` is a question or takeaway. |
@@ -158,6 +159,26 @@ The app groups every module with the same `board` + `class` + `subject` into one
   "caption": "markdown" }
 ```
 Expressions may use `x`, the param ids, numbers, `+ - * / ^ ( )`, comparisons, `? :`, and `sin cos tan sqrt abs log exp min max pow floor ceil round sign PI E`. `points` use params only, not `x`.
+
+**`desmos` (optional, app 1.2+)**
+zeroBloat has Desmos built in: a full graphing calculator and a scientific calculator in the side panel, and live Desmos graphs inside lessons. Use it when it makes something click that a `plot` or `interactive` can't do as well: families of curves with sliders, inequalities and shaded regions, tables of points with a line of best fit, regressions, parametric or polar curves, transformations, `f(x)` vs `f'(x)` side by side, or a question where the fastest method is "type it into Desmos". It's a tool, not a requirement: plenty of lessons need none.
+```json
+{ "type": "desmos", "title": "Where do supply and demand meet?", "height": 380,
+  "expressions": [
+    { "latex": "a=10", "sliderBounds": { "min": "5", "max": "20", "step": "1" } },
+    { "latex": "y=a-x", "color": "#7aa7ff" },
+    { "latex": "y=2+x", "color": "#ff8f6b" },
+    { "latex": "\\left(\\frac{a-2}{2},\\frac{a+2}{2}\\right)", "label": "E", "showLabel": true }
+  ],
+  "bounds": { "left": 0, "right": 20, "bottom": 0, "top": 20 },
+  "caption": "Drag `a` and watch E slide along supply." }
+```
+- `expressions` are Desmos LaTeX (escape backslashes in JSON: `\\frac`, `\\left(`). A plain string works too: `"y=x^2"`. Objects take any Desmos expression field: `latex`, `color`, `sliderBounds`, `hidden`, `label`, `showLabel`, `lineStyle` (`"DASHED"`), `points`, `lines`. A table is `{ "type": "table", "columns": [ { "latex": "x_1", "values": ["1","2","3"] }, { "latex": "y_1", "values": ["2","4","5"] } ] }`.
+- `bounds` sets the visible window. `height` is 240 to 640 px (default 380). `"list": false` hides the expression list, `"lock": true` stops panning.
+- Single-letter slider names (`a`, `k`) or subscripts (`P_1`). Desmos treats `ab` as `a*b`.
+- Same learning rules as `plot`: a `predict` before it (or an `mcq` after), one idea per graph, labels on the graph.
+- Any `plot` block also gets an "Open in Desmos" button automatically, and any `plot` or question can carry `"desmos": { "expressions": [...], "bounds": {...} }` to choose exactly what that button (or, for a question, the graph under the solution) shows.
+- Desmos needs each student to add their own free key once (Settings > Desmos). Until then the block shows its expressions as a list and a set-up button, so the lesson must still make sense without it: never put the only explanation inside the graph.
 
 ### Glossary (term links)
 Add a top-level `glossary` array so the app links terms in every lesson: hover shows `def`, click opens a page with `md`.
@@ -193,6 +214,7 @@ Include every term the syllabus names. ALL-CAPS aliases (MC, TFC) only match in 
 1. Read the syllabus and all question sources. List every syllabus point, then map each PYQ to a point.
 2. Plan chapters and lessons that follow the syllabus order, with ids. Show the teacher the plan in a few lines if they're around; otherwise go ahead.
 3. Write the lessons the section 2 way: concrete situation, then diagram or table, then formal definition; a `screen` block per idea; a `predict` block before each interactive or plot; worked `steps`, then `faded`, then solo practice; `cloze` for every must-learn definition; `basis` for distinctions; `anatomy` for long answers; `chain` for give-reasons; `def`, `trap` and `rule` callouts only. Every syllabus point gets covered.
+   **Optional Desmos (app 1.2+):** you can use a `desmos` block for a live Desmos graph in a lesson, or add `"desmos": {"expressions": [...], "bounds": {...}}` to a question so its solution shows the graph. Use it where it helps (inequalities, regressions, families of curves, transformations, "solve it in Desmos" methods). Don't force it.
 4. Do a voice pass: every non-definition line funny and memorable, every definition and model answer clean exam wording.
 5. Write `mug` cards for everything that must be memorised.
 6. Add PYQs (deduplicated, with sources and model answers), then original questions to fill any gaps (including the cloze, faded-step and interleaved method-picker questions from section 2), each with a how-to-solve method and full solution.
@@ -223,7 +245,7 @@ for c in m['chapters']:
         if s['id'] in sids: err.append(c['id'] + ': duplicate lesson id ' + s['id'])
         sids.add(s['id'])
         for b in s.get('blocks', []):
-            if b.get('type') not in ('md', 'callout', 'table', 'steps', 'interactive', 'plot', 'mcq', 'image', 'screen', 'predict', 'cloze', 'faded', 'sort', 'chain', 'anatomy', 'basis'):
+            if b.get('type') not in ('md', 'callout', 'table', 'steps', 'interactive', 'plot', 'mcq', 'image', 'screen', 'predict', 'cloze', 'faded', 'sort', 'chain', 'anatomy', 'basis', 'desmos'):
                 err.append(s['id'] + ': unknown block ' + str(b.get('type')))
         blocks = s.get('blocks', [])
         if not any(b.get('type') in ('mcq', 'predict', 'cloze', 'sort', 'faded', 'chain') for b in blocks):
@@ -233,14 +255,14 @@ for c in m['chapters']:
         for i, b in enumerate(blocks):
             if b.get('type') == 'md' and len(re.sub(r'[#*_`|>-]', ' ', b.get('md', '')).split()) > 150:
                 print('note: md block over 150 words, split it:', s['id'], 'block', i)
-            if b.get('type') in ('interactive', 'plot'):
+            if b.get('type') in ('interactive', 'plot', 'desmos'):
                 near = [blocks[j].get('type') if 0 <= j < len(blocks) else None for j in (i - 1, i + 1)]
                 if 'predict' not in near[:1] and 'mcq' not in near: err.append(s['id'] + ': interactive/plot block ' + str(i) + ' needs a predict block before it or an mcq after it')
             if b.get('type') in ('mcq', 'predict') and len(b.get('feedback') or []) != len(b.get('options') or []):
                 err.append(s['id'] + ': block ' + str(i) + ' needs one feedback line per option')
             if b.get('type') == 'cloze' and '[[' not in b.get('text', ''):
                 err.append(s['id'] + ': cloze block ' + str(i) + ' has no [[keywords]]')
-        if not any(b.get('type') in ('interactive', 'plot', 'steps') for b in s.get('blocks', [])):
+        if not any(b.get('type') in ('interactive', 'plot', 'steps', 'desmos') for b in s.get('blocks', [])):
             print('note: lesson with nothing to play with:', c['id'], s['id'])
     for q in c.get('questions', []):
         if q['id'] in qids: err.append('duplicate question id ' + q['id'])

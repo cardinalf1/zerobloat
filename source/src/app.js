@@ -209,7 +209,8 @@ function renderBlock(b, ctx){
       case 'anatomy': d.appendChild(anatomyBlock(b, ctx)); break;
       case 'basis': d.appendChild(basisBlock(b, ctx)); break;
       case 'steps': d.appendChild(stepsBlock(b)); break;
-      case 'plot': d.appendChild(gated(b, plotBlock(b), ctx)); break;
+      case 'plot': { d.appendChild(gated(b, plotBlock(b), ctx)); const dz = b.desmos || plotToDesmos(b); if (dz && dz.expressions.length) { const r = document.createElement('div'); r.className = 'dzrow'; r.appendChild(desmosButton(dz, '📈 Open in Desmos')); d.appendChild(r); } break; }
+      case 'desmos': d.appendChild(desmosBlock(b)); break;
       case 'image': case 'svg': d.innerHTML = (b.svg ? b.svg.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/\son\w+=/gi,' data-x=') : `<img src="${esc(b.src)}" alt="${esc(b.alt||'')}" style="max-width:100%;border-radius:10px">`) + (b.caption ? `<div class="small muted">${inline(b.caption)}</div>` : ''); break;
       case 'mcq': case 'check': d.appendChild(inlineCheck(b, ctx)); break;
       default: d.innerHTML = `<div class="callout trap"><div class="lbl">Block type “${esc(b.type)}” is not a thing. Whoever wrote this module made it up.</div></div>`;
@@ -372,7 +373,7 @@ function fmtSyllabus(text){
 }
 
 /* ---------- views ---------- */
-const LOGO = `<h1 class="biglogo" aria-label="zeroBloat">zero<span>Bloat</span></h1>`;
+const LOGO = `<h1 class="zlogo big" aria-label="zeroBloat"><span class="z1">zero</span><span class="z2">Bloat</span><span class="zc" aria-hidden="true"></span></h1>`;
 function subjMastery(m){ const ms = m.chapters.map(c => chapterMastery(m, c).overall); return ms.length ? ms.reduce((a,b)=>a+b,0)/ms.length : 0; }
 function nextLesson(m){ for (const c of m.chapters) for (const s of c.submodules) if (!P.read[ck(m,c)+'/'+s.id]) return {c, s}; return null; }
 /* viewHome and viewSettings live in home.js */
@@ -594,6 +595,7 @@ function runSession(m, items, label){
       $('#sub').innerHTML = '';
       $('#fb').innerHTML = `<div class="sol"><div class="lbl">Model answer</div><div class="md">${md(q.solution || q.answer || '_No model answer._')}</div></div>
         <div class="row" style="margin-top:12px"><span class="muted small">Grade yourself. Honestly. Nobody is watching:</span><button class="btn bad" data-g="0">Missed <span class="kbd">1</span></button><button class="btn warn" data-g="0.5">Partly <span class="kbd">2</span></button><button class="btn ok" data-g="1">Got it <span class="kbd">3</span></button></div>`;
+      if (q.desmos) $('#fb .sol').after(desmosBlock(Object.assign({title: 'See it on the graph'}, q.desmos)));
       st.grade = g => { const a = {...base, score: g, resp: ($('#ans')||{}).value || '', hesitant: hes()}; record(a); st.grade = null; i++; show(); };
       return;
     }
@@ -606,7 +608,7 @@ function runSession(m, items, label){
     $('#fb').innerHTML = `<div class="verdict ${v[0]}">${v[1]} <span class="small muted" style="font-weight:400">· ${fmtT(a.timeMs)}${a.changes?` · changed ${a.changes}×`:''}</span></div>` +
       (q.kind === 'mcq' && q.feedback && q.feedback[a.resp] ? `<div class="md small" style="margin-top:8px">${md(q.feedback[a.resp])}</div>` : '') +
       (q.solution ? `<div class="sol"><div class="lbl">Solution</div><div class="md">${md(q.solution)}</div></div>` : '') +
-      `<div class="row" style="margin-top:14px"><button class="btn pri" data-x="next">${i+1 < items.length ? 'Next ▸' : 'See results'} <span class="kbd">↵</span></button></div>`;
+      `<div class="row" style="margin-top:14px"><button class="btn pri" data-x="next">${i+1 < items.length ? 'Next ▸' : 'See results'} <span class="kbd">↵</span></button></div>`;    if (q.desmos) { const r = $('#fb .row:last-child'); r.parentNode.insertBefore(desmosBlock(Object.assign({title: 'See it on the graph'}, q.desmos)), r); }
   }
   app().onclick = e => {
     const o = e.target.closest('.opt'); if (o && !o.disabled) return pick(+o.dataset.o);
@@ -772,9 +774,10 @@ async function importText(text, name){
 async function importFile(f){
   if (/\.zbdict$/i.test(f.name)) { const b = new Uint8Array(await f.arrayBuffer()); await DB.set('dictpack', b); DICT = null; dictLoading = null; const d = await loadDict(); toast(d ? `Dictionary installed: ${Object.keys(d.words).length.toLocaleString()} words. Double-click any word to look it up.` : 'That dictionary file is busted.'); return; }
   if (/\.zim$/i.test(f.name)) return connectZim(f);
+  if (/\.js$/i.test(f.name)) { try { await Dz.fromFile(f); toast('Desmos saved. Graphs and the calculator work offline now.'); } catch(e) { toast(e.message); } return; }
   return importText(await f.text(), f.name);
 }
-function pickFile(){ const i = document.createElement('input'); i.type = 'file'; i.accept = '.zerobloat,.zbmod,.json,.zbdict,.zim,application/json'; i.multiple = true;
+function pickFile(){ const i = document.createElement('input'); i.type = 'file'; i.accept = '.zerobloat,.zbmod,.json,.zbdict,.zim,.js,application/json'; i.multiple = true;
   i.onchange = async () => { for (const f of i.files) await importFile(f); }; i.click(); }
 function bindDrop(el){ if (!el) return;
   el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over'); });
@@ -785,6 +788,7 @@ function bindDrop(el){ if (!el) return;
 let lastHash = null;
 function route(){
   if (location.hash !== lastHash) { lastHash = location.hash; setTimeout(() => window.scrollTo(0, 0), 0); }   // a new page starts at the top
+  if (window.Dz) setTimeout(() => Dz.cleanup(), 0);
   document.onkeydown = globalKeys; app().onclick = app().oninput = app().onchange = app().onkeydown = null; if (LOCK) lock(false);
   const parts = location.hash.replace(/^#\/?/,'').split('/').filter(Boolean).map(decodeURIComponent);
   try {

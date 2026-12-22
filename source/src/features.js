@@ -257,7 +257,7 @@ function searchPage(pb, initial){
     const h = e.target.closest('[data-h]'); if (h) { inp.value = h.dataset.h; run(); inp.focus(); return; }
     if (e.target.closest('[data-clear]')) { prefs.history = []; savePrefs(); run(); }
   };
-  setTimeout(() => inp.focus(), 30); run();
+  inp.focus(); setTimeout(() => document.activeElement !== inp && inp.focus(), 30); run();
 }
 function openSearch(initial){ openPanel('search', initial); }
 

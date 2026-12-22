@@ -12,7 +12,7 @@ usage:
   --no-wiki   leave out the libzim WASM engine (assets/libzim-wasm.*, ~3 MB); the pure-JS ZIM reader stays
 Bundled modules load on first open; users can still import more.
 """
-import json, sys, glob, os, base64
+import json, sys, glob, os, base64, re
 here = os.path.dirname(os.path.abspath(__file__))
 argv = sys.argv[1:]
 desmos_path = None
@@ -50,10 +50,13 @@ js = src('app.js').replace('/*FEATURES*/', src('rich.js') + '\n' + src('blocks.j
 for chunk in (js, src('theme.js'), open(asset('fzstd.umd.js')).read()):
     assert '</script' not in chunk.lower()
 b64 = lambda p: base64.b64encode(open(p, 'rb').read()).decode()
+fmt_text = open(os.path.join(root, 'MODULE_FORMAT.md') if os.path.exists(os.path.join(root, 'MODULE_FORMAT.md')) else asset('MODULE_FORMAT.md'), encoding='utf-8').read()
+if '--clean' in flags:   # classroom-clean voice line, so the file passes school and mail filters
+    fmt_text = re.sub(r'Soft profanity is fine when it lands;[^.]*\.', 'Keep it classroom-clean: no swear words, no slurs, nothing aimed at real groups.', fmt_text)
 parts = {
     '/*FONTS*/': fonts + katex_css, '/*KATEX*/': open(os.path.join(kdir, 'katex.min.js'), encoding='utf-8').read(), '/*CSS*/': src('app.css'), '/*THEME*/': src('theme.js'),
     '/*SKILL*/': jsonsafe(open(asset('SKILL.md'), encoding='utf-8').read()),
-    '/*FORMAT*/': jsonsafe(open(os.path.join(root, 'MODULE_FORMAT.md') if os.path.exists(os.path.join(root, 'MODULE_FORMAT.md')) else asset('MODULE_FORMAT.md'), encoding='utf-8').read()),
+    '/*FORMAT*/': jsonsafe(fmt_text),
     '/*VOICE*/': '""' if '--clean' in flags else jsonsafe(open(asset('voice-genz.md'), encoding='utf-8').read()),
     '/*EXAMPLE*/': jsonsafe(open(asset('example-demand-supply.zbmod.json'), encoding='utf-8').read()),
     '/*DICT*/': '' if '--no-dict' in flags else b64(asset('wordnet.zbdict')),

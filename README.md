@@ -13,10 +13,11 @@
 - **Practice** (MCQ, numerical, short and long answer) with hesitation tracking. Answers that took too long count as shaky, even when right.
 - **Analytics**: why you lose marks, an exam-weighted score, what's due for review, and a grind calendar.
 - **Glossary links**: hover a term for a quick definition, click it for its page.
-- **Side panel** with search, an offline dictionary (WordNet) and offline Wikipedia from any `.zim` file you load. Search and side apps lock during practice.
+- **Side panel** (press `/`) with search, an offline dictionary (WordNet), offline Wikipedia from any `.zim` file you load, a Desmos graph and a Desmos calculator. It opens as a floating popup: drag its top bar anywhere, drop it on the left or right edge to pin it, and drag its edge or corner to resize. Search and side apps lock during practice.
+- **Desmos**: live Desmos graphs inside lessons (the `desmos` block), an "Open in Desmos" button on every plot, and graphs under solutions. No Desmos key or copy ships in this repository or in `dist/`: each person adds their own free key once (Settings › Desmos, key from desmos.com/my-api) and the app saves an offline copy in their browser. The key is not kept.
 - **Backups**: export everything (modules and progress) as one `.zerobloat` file and restore it on any device. Restores merge by id.
 - **Make a module**: eight quick questions (board, class, subject, chapters, depth, voice, what you can attach, which AI) turn into one prompt with the whole module-making skill inside it. Paste it into Claude, ChatGPT or Gemini, then add the file it gives back, or paste its JSON straight into the app.
-- **Themes**: Chalkboard (default), Notebook, Bubblegum, Midnight, Grape soda, Mono and Night graph (the 1.0 look). Pick one from the ◐ button or Settings.
+- **Themes** that change the logo, buttons, cards, headings and type, not just the colours: Chalkboard (default), Notebook, Bubblegum, Grape soda, Midnight, Synthwave, Brutal mono and Night graph, plus the Linux favourites (Catppuccin Mocha, Macchiato, Frappé and Latte, Gruvbox, Nord, Dracula, Tokyo Night, Rosé Pine, Everforest, One Dark, Solarized) in a terminal layout. Every theme has a dark and a light version (the ☾/☀ button). Build your own in Settings, and copy or paste it as code. Shooting stars cross the background now and then (off in Settings).
 - See `docs/HOSTING.md` for whether a GitHub Pages + Supabase version with accounts and a marketplace holds up.
 
 ![Subject page](screens/subject.png)
@@ -45,7 +46,7 @@ python3 source/build.py --bundle        # zeroBloat_with_modules.html, every mod
 python3 source/build.py OUT.html modules/isc-xii-economics.zbmod.json   # custom build
 ```
 
-Flags: `--no-dict` leaves out the WordNet dictionary (about 5.6 MB) and `--no-wiki` leaves out the libzim WebAssembly engine (about 3 MB; the pure-JS ZIM reader stays). The full app is about 11 MB.
+Flags: `--clean` leaves out the "Make it funny" voice file (for copies sent by email or shared with a class). `--desmos PATH` builds in a Desmos `calculator.js` you have; only for your own private copy, never commit or share a file built that way. `--no-dict` leaves out the WordNet dictionary (about 5.6 MB) and `--no-wiki` leaves out the libzim WebAssembly engine (about 3 MB; the pure-JS ZIM reader stays). The full app is about 11 MB.
 
 Rebuild the Economics module after editing its lessons:
 
@@ -60,7 +61,7 @@ Past-paper questions (PYQs) are not in this repository. If you have a question b
 ### Layout
 
 ```
-source/            app source: src/ (app.js, blocks.js, features.js, zim.js, wiki.js, app.css, index.html),
+source/            app source: src/ (app.js, rich.js, blocks.js, features.js, desmos.js, home.js, maker.js, theme.js, zim.js, wiki.js, app.css, index.html),
                    assets/ (dictionary, libzim, example module, bundled skill), fonts/, build.py,
                    examples/ (browser tests), tools/, skill-tools/ (generates the module skill)
 econ/              ISC Economics module source and built module

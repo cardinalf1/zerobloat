@@ -177,12 +177,12 @@ function buildIndex(){
   SINDEX = [];
   const push = (type, title, path, href, text, boost=0) => SINDEX.push({type, title, path, href, text, tl: title.toLowerCase(), xl: (title + ' ' + text).toLowerCase(), boost});
   subjects().forEach(m => {
-    push('Module', modTitle(m), [m.board, 'Class ' + m.class].join(' '), `#/m/${m.id}`, m.subject || '', 2);
+    push('Module', modTitle(m), [m.board, clsName(m.class)].filter(Boolean).join(' '), `#/m/${m.id}`, m.subject || '', 2);
     m.chapters.forEach(c => {
       push('Chapter', c.title, modTitle(m), `#/m/${m.id}/c/${c.id}`, stripMd(c.syllabus), 3);
       c.submodules.forEach(s => push('Lesson', s.title, modTitle(m) + ' › ' + c.title, `#/m/${m.id}/c/${c.id}/${s.id}`, stripMd(s.blocks.map(blockText).join(' ')), 2));
       c.mug.forEach(x => push('Mug card', stripMd(x.q), c.title, `#/m/${m.id}/mug/${c.id}`, stripMd(x.a), 1));
-      c.questions.forEach(q => push('Question', stripMd(q.stem).slice(0, 90), c.title + (q.source ? ' · ' + q.source : ''), `#/m/${m.id}/practice/${c.id}`, stripMd(q.solution), 0));
+      c.questions.forEach(q => push('Question', (q.fmt ? qPlain(q) : stripMd(q.stem)).slice(0, 90), c.title + (q.source ? ' · ' + q.source : ''), `#/m/${m.id}/practice/${c.id}`, q.fmt ? '' : stripMd(q.solution), 0));
     });
   });
   GLOSS.forEach((g, i) => push('Term', g.term, 'Definition', 'term:' + i, g.def, 4));

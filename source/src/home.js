@@ -55,7 +55,7 @@ function viewHome(){
       <button class="start" data-act="import"><b>I have a module file</b><span>A <code>.zbmod.json</code> from a friend or a teacher.</span></button>
       <button class="start" data-act="restore"><b>Restore a backup</b><span>A <code>.zerobloat</code> file with your modules and progress.</span></button></div></section>`;
   const byClass = {};
-  subs.forEach(m => { const k = [m.board, m.class ? 'Class ' + String(m.class).replace(/^class\s*/i,'') : ''].filter(Boolean).join(' · ') || 'Other'; (byClass[k] = byClass[k] || []).push(m); });
+  subs.forEach(m => { const k = [m.board, clsName(m.class)].filter(Boolean).join(' · ') || 'Other'; (byClass[k] = byClass[k] || []).push(m); });
   Object.entries(byClass).forEach(([k, list]) => {
     h += `<div class="shelf"><h2 class="shelf-h">${esc(k)}</h2><div class="subjects">` + list.map(m => {
       const ov = subjMastery(m), nx = nextLesson(m), qn = m.chapters.reduce((s,c) => s + c.questions.length, 0);

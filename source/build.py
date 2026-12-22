@@ -42,12 +42,16 @@ fonts = "@font-face{font-family:'Bricolage';font-weight:300 800;font-stretch:75%
     base64.b64encode(open(os.path.join(here, 'fonts', 'BricolageGrotesque-Variable.woff2'), 'rb').read()).decode()
 fonts += ''.join("@font-face{font-family:'%s';font-weight:%d;font-style:normal;font-display:swap;src:url(data:font/woff2;base64,%s) format('woff2')}" %
                 (fam, w, base64.b64encode(open(os.path.join(here, 'fonts', f + '.woff2'), 'rb').read()).decode()) for fam, f, w in FACES)
-js = src('app.js').replace('/*FEATURES*/', src('blocks.js') + '\n' + src('zim.js') + '\n' + src('wiki.js') + '\n' + src('features.js') + '\n' + src('desmos.js') + '\n' + src('home.js') + '\n' + src('maker.js'))
+kdir = os.path.join(here, 'assets', 'katex')
+import re
+katex_css = re.sub(r'src:url\(fonts/([\w-]+)\.woff2\) format\("woff2"\)[^;}]*', lambda mo: 'src:url(data:font/woff2;base64,%s) format("woff2")' % base64.b64encode(open(os.path.join(kdir, mo.group(1) + '.woff2'), 'rb').read()).decode(), open(os.path.join(kdir, 'katex.min.css'), encoding='utf-8').read())
+assert 'url(fonts' not in katex_css
+js = src('app.js').replace('/*FEATURES*/', src('rich.js') + '\n' + src('blocks.js') + '\n' + src('zim.js') + '\n' + src('wiki.js') + '\n' + src('features.js') + '\n' + src('desmos.js') + '\n' + src('home.js') + '\n' + src('maker.js'))
 for chunk in (js, src('theme.js'), open(asset('fzstd.umd.js')).read()):
     assert '</script' not in chunk.lower()
 b64 = lambda p: base64.b64encode(open(p, 'rb').read()).decode()
 parts = {
-    '/*FONTS*/': fonts, '/*CSS*/': src('app.css'), '/*THEME*/': src('theme.js'),
+    '/*FONTS*/': fonts + katex_css, '/*KATEX*/': open(os.path.join(kdir, 'katex.min.js'), encoding='utf-8').read(), '/*CSS*/': src('app.css'), '/*THEME*/': src('theme.js'),
     '/*SKILL*/': jsonsafe(open(asset('SKILL.md'), encoding='utf-8').read()),
     '/*FORMAT*/': jsonsafe(open(os.path.join(root, 'MODULE_FORMAT.md') if os.path.exists(os.path.join(root, 'MODULE_FORMAT.md')) else asset('MODULE_FORMAT.md'), encoding='utf-8').read()),
     '/*VOICE*/': '""' if '--clean' in flags else jsonsafe(open(asset('voice-genz.md'), encoding='utf-8').read()),

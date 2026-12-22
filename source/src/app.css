@@ -853,3 +853,15 @@ html.light #sky .star::after{background:var(--acc);box-shadow:0 0 8px 2px var(--
 .dz-off ul{margin:8px 0 14px;padding-left:18px;color:var(--text)}
 .dzrow{display:flex;justify-content:flex-end;margin:-6px 0 12px}
 .dzbtn{white-space:nowrap}
+/* rich questions */
+.katex{font-size:1.1em}.katex-display{margin:.7em 0;overflow-x:auto;overflow-y:hidden}
+.qwrap.split{max-width:1180px}.qwrap.split .qcols{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:start}
+.qwrap.split .qpass{border-right:1px solid var(--line);padding-right:30px;font-size:17px;line-height:1.65}
+@media(max-width:860px){.qwrap.split .qcols{display:block}.qwrap.split .qpass{border:0;padding:0 0 14px}}
+.rich p{margin:0 0 .7em}.rich p:last-child{margin-bottom:0}.rich table{border-collapse:collapse;margin:10px auto}.rich td,.rich th{border:1px solid var(--line2);padding:5px 10px}.rich caption{margin-bottom:6px}
+.rich figure{margin:12px 0;text-align:center}.rich blockquote{margin:.6em 0 .6em 1em;padding:0;border:0;color:inherit}
+.rich svg.fig{background:#fff;color:#000;border-radius:8px;padding:8px;max-width:100%;height:auto;box-sizing:border-box}
+.rich img.mi{vertical-align:middle;background:#fff;border-radius:3px;padding:1px 2px}.rich img.fg{background:#fff;border-radius:8px;padding:8px;max-width:100%;box-sizing:border-box}
+.optw{position:relative}.optw .opt{padding-right:46px}.optw .xo{position:absolute;right:8px;top:9px;width:30px;height:30px;border:0;background:none;color:var(--dim);border-radius:6px;font:600 13px var(--font);text-decoration:line-through}.optw .xo:hover{color:var(--text)}
+.optw.gone .opt{opacity:.4;text-decoration:line-through}
+.chgroup{margin:26px 0 12px;font-size:17px}.chgroup:first-of-type{margin-top:6px}.chips .cg{flex-basis:100%;font-size:12.5px;color:var(--muted);margin-top:6px}

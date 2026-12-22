@@ -113,14 +113,16 @@ function inline(s){
   s = esc(s);
   const codes = [];
   s = s.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return '\u0000'+(codes.length-1)+'\u0000'; });
-  s = s.replace(/\$([^$\n]+)\$/g, (_, x) => '<span class="math">' + texLite(x) + '</span>')
+  const tex = [];
+  s = s.replace(/\\\$/g, '\u0002').replace(/\$\$([^$]+)\$\$/g, (_, x) => { tex.push(texHtml(x.replace(/\u0002/g, '\\$'), true)); return '\u0001'+(tex.length-1)+'\u0001'; })
+       .replace(/\$([^$\n]+)\$/g, (_, x) => { tex.push(texHtml(x.replace(/\u0002/g, '\\$'))); return '\u0001'+(tex.length-1)+'\u0001'; })
        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
        .replace(/__([^_]+)__/g, '<strong>$1</strong>')
        .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, '$1<em>$2</em>')
        .replace(/(^|[^_\w])_([^_\n]+)_(?!\w)/g, '$1<em>$2</em>')
        .replace(/\[([^\]]+)\]\((https?:[^)\s]+|#[^)\s]*)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
        .replace(/  \n|\\\n/g, '<br>');
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => '<code>'+codes[+i]+'</code>');
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => '<code>'+codes[+i].replace(/\u0002/g, '\\$')+'</code>').replace(/\u0001(\d+)\u0001/g, (_, i) => tex[+i]).replace(/\u0002/g, '$');
 }
 const TEX = {Delta:'Δ',delta:'δ',times:'×',cdot:'·',div:'÷',le:'≤',leq:'≤',ge:'≥',geq:'≥',ne:'≠',neq:'≠',approx:'≈',infty:'∞',rightarrow:'→',to:'→',Rightarrow:'⇒',uparrow:'↑',downarrow:'↓',pm:'±',alpha:'α',beta:'β',pi:'π',sum:'Σ',propto:'∝',quad:' ',',':' '};
 function texLite(x){
@@ -341,8 +343,7 @@ function moduleTabs(m, on){
 }
 function modTitle(m){ return m.title || m.subject || m.id; }
 function modHeader(m){
-  const cls = String(m.class||'').replace(/^class\s*/i,'');
-  return `<div class="kick">${esc(m.board||'')}${cls ? ` · Class ${esc(cls)}` : ''}</div><h1>${esc(modTitle(m))}</h1>`;
+  return `<div class="kick">${esc(m.board||'')}${m.class ? ` · ${esc(clsName(m.class))}` : ''}</div><h1>${esc(modTitle(m))}</h1>`;
 }
 /* syllabus text → structured, readable HTML: units, topics, items, and scope notes like "(meaning only)" as tags */
 function splitTop(str, seps){ const out = []; let d = 0, cur = ''; for (const ch of str) { if ('([{'.includes(ch)) d++; if (')]}'.includes(ch)) d = Math.max(0, d - 1); if (!d && seps.includes(ch)) { out.push(cur); cur = ''; continue; } cur += ch; } out.push(cur); return out.map(x => x.trim()).filter(Boolean); }
@@ -381,14 +382,14 @@ function viewModule(m){
   crumbs([['Library','#/'],[modTitle(m)]]);
   const ov = subjMastery(m), nx = nextLesson(m);
   let h = modHeader(m) + `<div class="subj-sum"><div class="bar"><i style="width:${pct(ov,1)}%"></i></div><span class="small muted">${pct(ov,1)}% there · ${m.chapters.length} chapters</span><span class="spacer"></span>${nx ? `<a class="btn sm pri" href="#/m/${m.id}/c/${nx.c.id}/${nx.s.id}">Continue: ${esc(nx.s.title)} ▸</a>` : ''}</div>` + moduleTabs(m, '');
-  h += `<div class="grid">` + m.chapters.map((c, i) => {
+  h += chapGroups(m).map(g => (g.name ? `<h2 class="chgroup">${esc(g.name)}</h2>` : '') + `<div class="grid">` + g.list.map(([c, i]) => {
     const ms = chapterMastery(m, c), pr = c.priority || (m.priorities||[]).find(p => p.chapter === c.id)?.level;
     return `<a class="card" style="--cc:${chapColor(i)}" href="#/m/${m.id}/c/${c.id}"><div class="row" style="align-items:flex-start"><span class="cnum">${String(i+1).padStart(2,'0')}</span><span class="spacer"></span>${pr?`<span class="pill ${esc(pr)}">${esc(pr)}</span>`:''}${c.marks?`<span class="pill">${c.marks} marks</span>`:''}</div>
       <h3 style="margin-top:14px;font-size:18px">${esc(c.title)}</h3>
       <div class="small muted">${c.submodules.length} lessons · ${c.mug.length} mug cards · ${c.questions.length} Qs</div>
       <div class="bar" style="margin-top:12px"><i style="width:${pct(ms.overall,1)}%"></i></div>
       <div class="small dim" style="margin-top:6px">Read ${pct(ms.read,1)}%${ms.mug!=null?` · Mug ${pct(ms.mug,1)}%`:''} · Qs ${ms.seen}/${ms.total}</div></a>`;
-  }).join('') + '</div>';
+  }).join('') + '</div>').join('');
   if (m._notes && m._notes.length) h += m._notes.map(n => `<details class="about"><summary>Study notes · ${esc(n.title)}</summary><div class="md">${md(n.md)}</div></details>`).join('');
   app().innerHTML = h;
 }
@@ -495,7 +496,7 @@ function runFlash(m, cards, cid){
 }
 
 /* ---------- practice ---------- */
-let practiceCfg = {chapters:null, kinds:['mcq','numerical','short','long'], src:'all', mode:'all', count:10};
+let practiceCfg = {chapters:null, kinds:['mcq','numerical','short','long'], src:'all', mode:'all', count:10, lv:['easy','medium','hard'], order:'mix'};
 function questionPool(m, cfg){
   const lat = latestByQ(attemptsFor(m));
   const pool = [];
@@ -503,6 +504,7 @@ function questionPool(m, cfg){
     c.questions.forEach(q => {
       const k = q.kind === 'numeric' ? 'numerical' : q.kind;
       if (!cfg.kinds.includes(k)) return;
+      if (q.level && cfg.lv && !cfg.lv.includes(q.level)) return;
       if (cfg.src === 'pyq' && !isPYQ(q)) return;
       if (cfg.src === 'orig' && isPYQ(q)) return;
       const a = lat[q.id];
@@ -523,7 +525,8 @@ function viewPractice(m, cid){
     const pool = questionPool(m, cfg);
     const chip = (grp, val, label, on) => `<button class="chip ${on?'on':''}" data-g="${grp}" data-v="${esc(val)}">${label}</button>`;
     app().innerHTML = modHeader(m) + moduleTabs(m, 'practice') + `<div class="form">
-      <div class="f"><span>Chapters</span><div class="chips">${chip('ch','*','All',!cfg.chapters)}${m.chapters.map(c => chip('ch', c.id, esc(c.title), cfg.chapters && cfg.chapters.includes(c.id))).join('')}</div></div>
+      <div class="f"><span>Chapters</span><div class="chips">${chip('ch','*','All',!cfg.chapters)}${chapGroups(m).map(g => (g.name ? `<span class="cg">${esc(g.name)}</span>` : '') + g.list.map(([c]) => chip('ch', c.id, esc(c.title), cfg.chapters && cfg.chapters.includes(c.id))).join('')).join('')}</div></div>
+      ${hasLevels(m) ? `<div class="f"><span>Difficulty</span><div class="chips">${LEVELS.map(([v,l]) => chip('lv', v, l, cfg.lv.includes(v))).join('')}</div></div><div class="f"><span>Order</span><div class="chips">${[['mix','Shuffled'],['climb','Climb: easy to hard']].map(([v,l]) => chip('ord', v, l, cfg.order===v)).join('')}</div></div>` : ''}
       <div class="f"><span>Pick your poison</span><div class="chips">${[['mcq','MCQ'],['numerical','Numerical'],['short','Short answer'],['long','Long answer']].map(([v,l]) => chip('k', v, l, cfg.kinds.includes(v))).join('')}</div></div>
       <div class="f"><span>Source</span><div class="chips">${[['all','All'],['pyq','PYQs & board papers only'],['orig','Original only']].map(([v,l]) => chip('src', v, l, cfg.src===v)).join('')}</div></div>
       <div class="f"><span>Which ones</span><div class="chips">${[['all','All'],['unseen','Unseen'],['weak','Wrong or hesitant last time'],['flag','Flagged']].map(([v,l]) => chip('mode', v, l, cfg.mode===v)).join('')}</div></div>
@@ -537,9 +540,10 @@ function viewPractice(m, cid){
     if (c) { const g = c.dataset.g, v = c.dataset.v;
       if (g === 'ch') { if (v === '*') cfg.chapters = null; else { const s = new Set(cfg.chapters||[]); s.has(v) ? s.delete(v) : s.add(v); cfg.chapters = s.size ? [...s] : null; } }
       if (g === 'k') { const s = new Set(cfg.kinds); s.has(v) ? s.delete(v) : s.add(v); cfg.kinds = s.size ? [...s] : [v]; }
+      if (g === 'lv') { const s = new Set(cfg.lv); s.has(v) ? s.delete(v) : s.add(v); cfg.lv = s.size ? [...s] : [v]; } if (g === 'ord') cfg.order = v;
       if (g === 'src') cfg.src = v; if (g === 'mode') cfg.mode = v; if (g === 'n') cfg.count = +v;
       draw(); return; }
-    if (e.target.closest('[data-act=go]')) { const pool = shuffle(questionPool(m, cfg)); runSession(m, pool.slice(0, cfg.count || pool.length)); }
+    if (e.target.closest('[data-act=go]')) { const pool = questionPool(m, cfg); runSession(m, cfg.order === 'climb' && hasLevels(m) ? climbOrder(pool, cfg.count) : shuffle(pool).slice(0, cfg.count || pool.length)); }
   };
 }
 const HES_SLOW = {mcq:40000, numerical:90000, short:120000, long:300000};
@@ -561,15 +565,16 @@ function runSession(m, items, label){
     st = {t0: performance.now(), first: null, changes: 0, sel: null, done: false, kind};
     const flagged = !!P.flags[aKey(items[i].c._mid || m.id, q.id)];
     let body = '';
-    if (kind === 'mcq') body = (q.options||[]).map((o,k) => `<button class="opt" data-o="${k}"><span class="l">${'ABCDEFGH'[k]}</span><span class="md">${mdi(o)}</span></button>`).join('') +
+    if (kind === 'mcq') body = (q.options||[]).map((o,k) => `<div class="optw"><button class="opt" data-o="${k}"><span class="l">${'ABCDEFGH'[k]}</span><span class="md">${qopt(q, o)}</span></button><button class="xo" data-xo="${k}" title="Cross this one out" aria-label="Cross out ${'ABCDEFGH'[k]}">${'ABCDEFGH'[k]}</button></div>`).join('') +
       `<div class="row" style="margin-top:12px" id="sub"><button class="btn pri" data-c="sure" disabled>Submit · sure <span class="kbd">↵</span></button><button class="btn" data-c="unsure" disabled>Submit · unsure</button><button class="btn ghost" data-c="guess" disabled>Guess</button></div>`;
-    else if (kind === 'numerical' && typeof q.answer === 'number') body = `<div class="row"><input id="num" inputmode="decimal" placeholder="Your answer" style="width:220px"> ${q.unit?`<span class="muted">${esc(q.unit)}</span>`:''}</div>
+    else if (kind === 'numerical' && (q.accepted || typeof q.answer === 'number')) body = `<div class="row"><input id="num" inputmode="${q.accepted ? 'text' : 'decimal'}" autocomplete="off" placeholder="${q.accepted ? 'Number or fraction, like 7/2' : 'Your answer'}" style="width:280px"> ${q.unit?`<span class="muted">${esc(q.unit)}</span>`:''}</div>
       <div class="row" style="margin-top:12px" id="sub"><button class="btn pri" data-c="sure">Submit · sure <span class="kbd">↵</span></button><button class="btn" data-c="unsure">Submit · unsure</button><button class="btn ghost" data-c="guess">Guess</button></div>`;
     else body = `<textarea id="ans" placeholder="Write or outline your answer (optional), then reveal and mark yourself. Honestly. No “close enough”."></textarea>
       <div class="row" style="margin-top:12px" id="sub"><button class="btn pri" data-c="sure">Reveal · I know this</button><button class="btn" data-c="unsure">Reveal · unsure</button><button class="btn ghost" data-c="guess">Reveal · no idea</button></div>`;
-    app().innerHTML = `<div class="qwrap"><div class="qhead"><span>${esc(c.title)}</span><div class="qprog bar"><i style="width:${pct(i,items.length)}%"></i></div><span>${i+1} / ${items.length}</span><span id="clk" class="mono">0s</span><button class="btn sm ghost" data-x="flag" title="Flag for later">${flagged?'⚑ Flagged':'⚐ Flag'}</button><button class="btn sm ghost" data-x="end">End</button></div>
-      <div class="row small" style="margin-bottom:8px">${q.marks?`<span class="pill">${q.marks} mark${q.marks>1?'s':''}</span>`:''}<span class="pill">${esc(kind)}</span>${q.source?`<span class="pill ${isPYQ(q)?'acc':''}">${esc(q.source)}</span>`:''}</div>
-      <div class="stem md">${md(q.stem)}</div>${q.blocks ? '<div id="qb"></div>' : ''}<div id="qbody">${body}</div><div id="fb"></div></div>`;
+    app().innerHTML = `<div class="qwrap${q.passage ? ' split' : ''}"><div class="qhead"><span>${esc(c.title)}</span><div class="qprog bar"><i style="width:${pct(i,items.length)}%"></i></div><span>${i+1} / ${items.length}</span><span id="clk" class="mono">0s</span><button class="btn sm ghost" data-x="flag" title="Flag for later">${flagged?'⚑ Flagged':'⚐ Flag'}</button><button class="btn sm ghost" data-x="end">End</button></div>
+      <div class="row small" style="margin-bottom:8px">${q.marks?`<span class="pill">${q.marks} mark${q.marks>1?'s':''}</span>`:''}${lvPill(q)}<span class="pill">${kind === 'numerical' && q.accepted ? 'grid-in' : esc(kind)}</span>${q.source?`<span class="pill ${isPYQ(q)?'acc':''}">${esc(q.source)}</span>`:''}</div>
+      ${q.passage ? `<div class="qcols"><div class="qpass md">${qfmt(q, q.passage)}</div><div>` : ''}<div class="stem md">${qfmt(q, q.stem)}</div>${q.blocks ? '<div id="qb"></div>' : ''}<div id="qbody">${body}</div><div id="fb"></div>${q.passage ? '</div></div>' : ''}</div>`;
+    window.scrollTo(0, 0);
     if (q.blocks) q.blocks.forEach(b => $('#qb').appendChild(renderBlock(b)));
     tick = setInterval(() => { const e = $('#clk'); if (e) e.textContent = fmtT(performance.now() - st.t0); }, 1000);
     const f = $('#num') || $('#ans'); if (f) { f.addEventListener('input', () => { if (st.first == null) st.first = performance.now() - st.t0; }); if (f.id === 'num') f.focus(); }
@@ -582,10 +587,11 @@ function runSession(m, items, label){
     const timeMs = performance.now() - st.t0;
     const base = {id: uid(), mid: c._mid || m.id, cid: c._cid || c.id, qid: q.id, sid: sess.id, ts: Date.now(), kind, slowMs: slowFor(q, kind), timeMs: Math.round(timeMs), firstMs: Math.round(st.first == null ? timeMs : st.first), changes: st.changes, conf};
     const hes = () => conf !== 'sure' || st.changes > 0 || timeMs > slowFor(q, kind);
-    if (kind === 'mcq' || (kind === 'numerical' && typeof q.answer === 'number')) {
+    if (kind === 'mcq' || (kind === 'numerical' && (q.accepted || typeof q.answer === 'number'))) {
       let score, resp;
       if (kind === 'mcq') { resp = st.sel; score = st.sel === q.answer ? 1 : 0;
         $$('.opt').forEach((o,j) => { o.disabled = true; o.classList.remove('sel'); if (j === q.answer) o.classList.add('right'); else if (j === st.sel) o.classList.add('wrong'); }); }
+      else if (q.accepted) { resp = $('#num').value.trim(); score = gridOk(q, resp) ? 1 : 0; $('#num').disabled = true; }
       else { const v = parseFloat(String($('#num').value).replace(/,/g,'')); resp = isNaN(v) ? null : v; const tol = q.tolerance != null ? q.tolerance : Math.max(1e-9, Math.abs(q.answer)*0.005); score = resp != null && Math.abs(resp - q.answer) <= tol ? 1 : 0; $('#num').disabled = true; }
       const a = {...base, score, resp, hesitant: hes()}; record(a);
       feedback(a, q);
@@ -604,13 +610,14 @@ function runSession(m, items, label){
   function feedback(a, q){
     clearInterval(tick);
     $('#sub').innerHTML = '';
-    const v = a.score >= 1 ? (a.hesitant ? ['ok','Right, but you hesitated. That\'s shaky, not solid. Do it again later without the wobble.'] : ['ok','Nailed it.']) : ['bad', 'Nope. Wrong.' + (q.kind !== 'mcq' && q.answer != null ? ` · answer ${esc(q.answer)}${q.unit?' '+esc(q.unit):''}` : '')];
+    const v = a.score >= 1 ? (a.hesitant ? ['ok','Right, but you hesitated. That\'s shaky, not solid. Do it again later without the wobble.'] : ['ok','Nailed it.']) : ['bad', 'Nope. Wrong.' + (q.kind !== 'mcq' && (q.accepted || q.answer != null) ? ` · answer ${esc(ansText(q))}${q.unit?' '+esc(q.unit):''}` : '')];
     $('#fb').innerHTML = `<div class="verdict ${v[0]}">${v[1]} <span class="small muted" style="font-weight:400">· ${fmtT(a.timeMs)}${a.changes?` · changed ${a.changes}×`:''}</span></div>` +
       (q.kind === 'mcq' && q.feedback && q.feedback[a.resp] ? `<div class="md small" style="margin-top:8px">${md(q.feedback[a.resp])}</div>` : '') +
-      (q.solution ? `<div class="sol"><div class="lbl">Solution</div><div class="md">${md(q.solution)}</div></div>` : '') +
+      (q.solution ? `<div class="sol"><div class="lbl">Solution</div><div class="md">${qfmt(q, q.solution)}</div></div>` : '') +
       `<div class="row" style="margin-top:14px"><button class="btn pri" data-x="next">${i+1 < items.length ? 'Next ▸' : 'See results'} <span class="kbd">↵</span></button></div>`;    if (q.desmos) { const r = $('#fb .row:last-child'); r.parentNode.insertBefore(desmosBlock(Object.assign({title: 'See it on the graph'}, q.desmos)), r); }
   }
   app().onclick = e => {
+    const xo = e.target.closest('[data-xo]'); if (xo) { if (!st.done) xo.parentNode.classList.toggle('gone'); return; }
     const o = e.target.closest('.opt'); if (o && !o.disabled) return pick(+o.dataset.o);
     const c = e.target.closest('[data-c]'); if (c && !c.disabled) return submit(c.dataset.c);
     const g = e.target.closest('[data-g]'); if (g && st.grade) return st.grade(+g.dataset.g);
@@ -638,18 +645,19 @@ function showResults(m, res, sess){
     <div class="stat"><div class="k">Avg time</div><div class="v">${fmtT(s.avg)}</div></div></div>`;
   h += res.map((a, k) => { const c = chapOfA(m, a), q = c && c.questions.find(x => x.id === a.qid); if (!q) return '';
     const icon = a.score >= 1 ? (a.hesitant ? '<span style="color:var(--warn)">◐</span>' : '<span style="color:var(--ok)">●</span>') : (a.score > 0 ? '<span style="color:var(--warn)">◑</span>' : '<span style="color:var(--bad)">○</span>');
-    return `<details class="log"><summary>${icon}<span style="flex:1">${k+1}. ${esc(String(q.stem).replace(/[*_`#$|]/g,'').slice(0,110))}</span><span class="small muted">${fmtT(a.timeMs)} · ${esc(a.conf)}${a.changes?` · ${a.changes} change${a.changes>1?'s':''}`:''}</span></summary><div class="body">${qReview(q, a)}</div></details>`; }).join('');
+    return `<details class="log"><summary>${icon}<span style="flex:1">${k+1}. ${esc(qPlain(q).slice(0,110))}</span><span class="small muted">${fmtT(a.timeMs)} · ${esc(a.conf)}${a.changes?` · ${a.changes} change${a.changes>1?'s':''}`:''}</span></summary><div class="body">${qReview(q, a)}</div></details>`; }).join('');
   const redo = res.filter(a => a.score < 1 || a.hesitant);
+  h += relearn(m, res);
   h += `<div class="row" style="margin-top:20px">${redo.length ? '<button class="btn pri" data-act="redo">Run back the '+redo.length+' you fumbled</button>' : ''}<a class="btn" href="#/m/${m.id}/practice">Fresh set</a><a class="btn" href="#/m/${m.id}/stats">All the stats</a></div></div>`;
   app().innerHTML = h;
   app().onclick = e => { if (e.target.closest('[data-act=redo]')) runSession(m, redo.map(a => { const c = chapOfA(m, a); return {c, q: c.questions.find(x => x.id === a.qid)}; }).filter(o => o.q), 'redo'); };
 }
 function qReview(q, a){
-  let h = `<div class="md">${md(q.stem)}</div>`;
-  if (q.kind === 'mcq') h += (q.options||[]).map((o,k) => `<div class="opt ${k===q.answer?'right':(a && k===a.resp?'wrong':'')}" style="cursor:default"><span class="l">${'ABCDEFGH'[k]}</span><span class="md">${mdi(o)}</span></div>`).join('');
+  let h = (q.passage ? `<div class="md">${qfmt(q, q.passage)}</div>` : '') + `<div class="md">${qfmt(q, q.stem)}</div>`;
+  if (q.kind === 'mcq') h += (q.options||[]).map((o,k) => `<div class="opt ${k===q.answer?'right':(a && k===a.resp?'wrong':'')}" style="cursor:default"><span class="l">${'ABCDEFGH'[k]}</span><span class="md">${qopt(q, o)}</span></div>`).join('');
   else if (a && a.resp != null && a.resp !== '') h += `<div class="small muted">Your answer:</div><div class="md card" style="margin:6px 0">${esc(a.resp)}</div>`;
-  if (q.kind !== 'mcq' && q.answer != null && typeof q.answer !== 'string') h += `<div><b>Answer:</b> ${esc(q.answer)} ${esc(q.unit||'')}</div>`;
-  if (q.solution) h += `<div class="sol"><div class="lbl">Solution</div><div class="md">${md(q.solution)}</div></div>`;
+  if (q.kind !== 'mcq' && (q.accepted || (q.answer != null && typeof q.answer !== 'string'))) h += `<div><b>Answer:</b> ${esc(ansText(q))} ${esc(q.unit||'')}</div>`;
+  if (q.solution) h += `<div class="sol"><div class="lbl">Solution</div><div class="md">${qfmt(q, q.solution)}</div></div>`;
   return h;
 }
 
@@ -722,7 +730,7 @@ function viewStats(m, cid){
   const weak = lat.filter(a => a.score < 1 || a.hesitant).sort((a,b) => b.ts - a.ts);
   h += `<h2>The fumble log <span class="small muted">(${weak.length})</span></h2>`;
   if (weak.length) h += `<div class="row" style="margin-bottom:8px"><button class="btn pri" data-act="redoall">Drill all ${weak.length}</button></div>` + weak.slice(0, 60).map(a => { const c = chapOfA(m, a), q = c && c.questions.find(x => x.id === a.qid); if (!q) return '';
-    return `<details class="log"><summary>${a.score >= 1 ? '<span style="color:var(--warn)">◐</span>' : '<span style="color:var(--bad)">○</span>'}<span style="flex:1">${esc(String(q.stem).replace(/[*_`#$|]/g,'').slice(0,110))}</span><span class="small muted">${esc(c.title)} · ${new Date(a.ts).toLocaleDateString()}</span></summary><div class="body">${qReview(q, a)}</div></details>`; }).join('');
+    return `<details class="log"><summary>${a.score >= 1 ? '<span style="color:var(--warn)">◐</span>' : '<span style="color:var(--bad)">○</span>'}<span style="flex:1">${esc(qPlain(q).slice(0,110))}</span><span class="small muted">${esc(c.title)} · ${new Date(a.ts).toLocaleDateString()}</span></summary><div class="body">${qReview(q, a)}</div></details>`; }).join('');
   else h += '<div class="empty">Clean sheet. Nothing wrong or hesitant on your latest tries. Who even are you.</div>';
   app().innerHTML = h;
   app().onclick = e => { if (e.target.closest('[data-act=due]')) return runSession(m, shuffle(due.map(a => { const c = chapOfA(m, a); return {c, q: c && c.questions.find(x => x.id === a.qid)}; }).filter(o => o.q)), 'review');

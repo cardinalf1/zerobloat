@@ -155,6 +155,17 @@ An `interactive` iframe may report a result with `parent.postMessage({zb: "check
 
 Question fields from 1.0.2: `concept_tags: [...]` (sub-topics, used for interleaving and the weak-spots chart; `tags` still works) and `expected_latency_ms` (int: how long a student who knows it should take; slower than this counts as hesitation). MCQs take `feedback[]`, one line per option, explaining why that option is right or wrong.
 
+## Rich questions, levels and groups
+
+All optional. Use them for maths-heavy or passage-based exams (the SAT module does).
+
+- **Maths:** `$...$` (inline) and `$$...$$` (display) are typeset by KaTeX everywhere markdown is allowed. Write a literal dollar sign as `\\$`.
+- `"level": "easy" | "medium" | "hard"` on a question. Practice then shows a Difficulty filter and a "Climb: easy to hard" order. `"band": 1..7` (optional) breaks ties inside a level.
+- `"accepted": ["7/2", "3.5"]` on a `numerical` question replaces `answer` for grid-ins. Students can type a fraction or a decimal; any equal value counts, and so does a non-terminating decimal cut at four or more places.
+- `"fmt": "html"` on a question means `passage`, `stem`, `options` and `solution` are HTML instead of markdown. Tables, `<u>`, inline `<svg>` and `data:` images work; scripts, links and outside resources are stripped. Maths inside is `\\(...\\)`. Put a `class="fig"` on an SVG drawn in dark ink so it gets a white card.
+- `"passage"` on a question shows a reading passage to the left of the question (above it on a phone).
+- `"group": "Math · Algebra"` on a chapter puts it under that heading on the subject page and in Practice. Chapters with the same `group` sit together.
+
 ## Glossary (term links)
 
 Add a top-level `glossary` so the app can hyperlink terms everywhere: hover shows `def`, click opens a term page with `md`.

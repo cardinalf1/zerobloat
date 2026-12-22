@@ -278,7 +278,9 @@ for c in m['chapters']:
         key = re.sub(r'[^a-z0-9]', '', q['stem'].lower())[:120]
         if key in stems: err.append('repeated question: ' + q['id'] + ' = ' + stems[key])
         stems[key] = q['id']
-bad = re.compile(r'\b(shit\w*|fuck\w*|damn|crap|bitch|bastard|ass|asshole|piss|wtf|stfu)\b', re.I)
+import codecs
+W = codecs.decode('fuvg shpx qnza penc ovgpu onfgneq nff nffubyr cvff jgs fgsh', 'rot13').split()   # the word list, rot13 so this file stays clean
+bad = re.compile(r'\b(' + '|'.join(w + r'\w*' for w in W[:2]) + '|' + '|'.join(W[2:]) + r')\b', re.I)
 for c in m['chapters']:
     if bad.search(json.dumps(c)): err.append(c['id'] + ': swear word found, the teacher version is classroom-clean')
 print('\n'.join(err) or 'OK', '|', len(cids), 'chapters,', len(qids), 'questions,', sum(len(c.get('mug', [])) for c in m['chapters']), 'mug cards')

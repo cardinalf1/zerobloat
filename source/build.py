@@ -8,6 +8,7 @@ usage:
   --no-dict   leave out the WordNet dictionary (assets/wordnet.zbdict, ~5.6 MB)
   --desmos PATH  embed a Desmos calculator.js you have (PRIVATE builds only: never share or commit a file built this way;
                  by default no Desmos copy or key is in the file and each person adds their own key in Settings)
+  --clean     leave out the "Make it funny" voice file (soft swearing), for copies sent by email or shared with a class
   --no-wiki   leave out the libzim WASM engine (assets/libzim-wasm.*, ~3 MB); the pure-JS ZIM reader stays
 Bundled modules load on first open; users can still import more.
 """
@@ -49,7 +50,7 @@ parts = {
     '/*FONTS*/': fonts, '/*CSS*/': src('app.css'), '/*THEME*/': src('theme.js'),
     '/*SKILL*/': jsonsafe(open(asset('SKILL.md'), encoding='utf-8').read()),
     '/*FORMAT*/': jsonsafe(open(os.path.join(root, 'MODULE_FORMAT.md') if os.path.exists(os.path.join(root, 'MODULE_FORMAT.md')) else asset('MODULE_FORMAT.md'), encoding='utf-8').read()),
-    '/*VOICE*/': jsonsafe(open(asset('voice-genz.md'), encoding='utf-8').read()),
+    '/*VOICE*/': '""' if '--clean' in flags else jsonsafe(open(asset('voice-genz.md'), encoding='utf-8').read()),
     '/*EXAMPLE*/': jsonsafe(open(asset('example-demand-supply.zbmod.json'), encoding='utf-8').read()),
     '/*DICT*/': '' if '--no-dict' in flags else b64(asset('wordnet.zbdict')),
     '/*LIBZIMJS*/': '""' if '--no-wiki' in flags else jsonsafe(open(asset('libzim-wasm.js'), encoding='utf-8').read()),

@@ -130,7 +130,7 @@ function desmosBlock(b){
   const w = document.createElement('div'); w.className = 'dzb';
   const list = (b.expressions || []).map(e => typeof e === 'string' ? e : e.latex).filter(Boolean);
   w.innerHTML = `<div class="hd"><b>${inline(b.title || 'Graph it in Desmos')}</b><span class="spacer"></span><button class="btn sm ghost" data-dz="big">⤢ Open in the big graph</button></div>
-    <div class="dz-in" style="height:${Math.max(240, Math.min(640, b.height || 380))}px"><div class="dz-off"><p class="small muted">Desmos isn't set up on this device yet, so here's what this graph plots:</p><ul class="mono small">${list.map(l => `<li>${esc(l)}</li>`).join('')}</ul><a class="btn sm" href="#/settings/desmos">Set up Desmos (takes a minute)</a></div></div>
+    <div class="dz-in" style="height:${Math.max(240, Math.min(640, b.height || 380))}px"><div class="dz-off"><p class="small muted">Desmos isn't set up on this device yet, so here's what this graph plots:</p><ul class="mono small">${list.map(l => `<li>${texHtml(esc(l))}</li>`).join('')}</ul><a class="btn sm" href="#/settings/desmos">Set up Desmos (takes a minute)</a></div></div>
     ${b.caption ? `<div class="small muted md" style="margin-top:8px">${md(b.caption)}</div>` : ''}`;
   const box = $('.dz-in', w);
   Dz.load().then(ok => { if (!ok) return; box.innerHTML = ''; const el = document.createElement('div'); el.className = 'dz-live'; box.appendChild(el); Dz.inline(el, b); });

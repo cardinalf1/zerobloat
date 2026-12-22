@@ -160,6 +160,7 @@ Question fields from 1.0.2: `concept_tags: [...]` (sub-topics, used for interlea
 All optional. Use them for maths-heavy or passage-based exams (the SAT module does).
 
 - **Maths:** `$...$` (inline) and `$$...$$` (display) are typeset by KaTeX everywhere markdown is allowed. Write a literal dollar sign as `\\$`.
+- **Underline:** `++text++`.
 - `"level": "easy" | "medium" | "hard"` on a question. Practice then shows a Difficulty filter and a "Climb: easy to hard" order. `"band": 1..7` (optional) breaks ties inside a level.
 - `"accepted": ["7/2", "3.5"]` on a `numerical` question replaces `answer` for grid-ins. Students can type a fraction or a decimal; any equal value counts, and so does a non-terminating decimal cut at four or more places.
 - `"fmt": "html"` on a question means `passage`, `stem`, `options` and `solution` are HTML instead of markdown. Tables, `<u>`, inline `<svg>` and `data:` images work; scripts, links and outside resources are stripped. Maths inside is `\\(...\\)`. Put a `class="fig"` on an SVG drawn in dark ink so it gets a white card.

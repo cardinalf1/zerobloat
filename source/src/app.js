@@ -118,6 +118,7 @@ function inline(s){
        .replace(/\$([^$\n]+)\$/g, (_, x) => { tex.push(texHtml(x.replace(/\u0002/g, '\\$'))); return '\u0001'+(tex.length-1)+'\u0001'; })
        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
        .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+       .replace(/\+\+(?=\S)([^+\n]*[^+\s])\+\+(?!\w)/g, '<u>$1</u>')
        .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, '$1<em>$2</em>')
        .replace(/(^|[^_\w])_([^_\n]+)_(?!\w)/g, '$1<em>$2</em>')
        .replace(/\[([^\]]+)\]\((https?:[^)\s]+|#[^)\s]*)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
@@ -384,7 +385,7 @@ function viewModule(m){
   let h = modHeader(m) + `<div class="subj-sum"><div class="bar"><i style="width:${pct(ov,1)}%"></i></div><span class="small muted">${pct(ov,1)}% there · ${m.chapters.length} chapters</span><span class="spacer"></span>${nx ? `<a class="btn sm pri" href="#/m/${m.id}/c/${nx.c.id}/${nx.s.id}">Continue: ${esc(nx.s.title)} ▸</a>` : ''}</div>` + moduleTabs(m, '');
   h += chapGroups(m).map(g => (g.name ? `<h2 class="chgroup">${esc(g.name)}</h2>` : '') + `<div class="grid">` + g.list.map(([c, i]) => {
     const ms = chapterMastery(m, c), pr = c.priority || (m.priorities||[]).find(p => p.chapter === c.id)?.level;
-    return `<a class="card" style="--cc:${chapColor(i)}" href="#/m/${m.id}/c/${c.id}"><div class="row" style="align-items:flex-start"><span class="cnum">${String(i+1).padStart(2,'0')}</span><span class="spacer"></span>${pr?`<span class="pill ${esc(pr)}">${esc(pr)}</span>`:''}${c.marks?`<span class="pill">${c.marks} marks</span>`:''}</div>
+    return `<a class="card" style="--cc:${chapColor(i)}" href="#/m/${m.id}/c/${c.id}"><div class="row" style="align-items:flex-start"><span class="cnum">${String(i+1).padStart(2,'0')}</span><span class="spacer"></span>${pr?`<span class="pill ${esc(pr)}">${esc(pr)}</span>`:''}${c.marks?`<span class="pill">${c.marks} mark${c.marks == 1 ? '' : 's'}</span>`:''}</div>
       <h3 style="margin-top:14px;font-size:18px">${esc(c.title)}</h3>
       <div class="small muted">${c.submodules.length} lessons · ${c.mug.length} mug cards · ${c.questions.length} Qs</div>
       <div class="bar" style="margin-top:12px"><i style="width:${pct(ms.overall,1)}%"></i></div>
@@ -443,7 +444,7 @@ function viewChapter(m, c, sid){
   app().innerHTML = `<div class="chap" style="--cc:${chapColor(m.chapters.indexOf(c))}"><nav class="side">${side}</nav><article class="content" id="art"></article></div>`;
   const art = $('#art');
   if (showSyl) {
-    art.innerHTML = `<h1>${esc(c.title)}</h1><div class="row" style="margin:6px 0 18px">${c.marks?`<span class="pill">${c.marks} marks</span>`:''}${c.priority?`<span class="pill ${esc(c.priority)}">${esc(c.priority)} priority</span>`:''}</div><h2 style="margin-top:0">What the syllabus says for this chapter</h2><section class="syl-card in">${fmtSyllabus(c.syllabus)}</section>` +
+    art.innerHTML = `<h1>${esc(c.title)}</h1><div class="row" style="margin:6px 0 18px">${c.marks?`<span class="pill">${c.marks} mark${c.marks == 1 ? '' : 's'}</span>`:''}${c.priority?`<span class="pill ${esc(c.priority)}">${esc(c.priority)} priority</span>`:''}</div><h2 style="margin-top:0">What the syllabus says for this chapter</h2><section class="syl-card in">${fmtSyllabus(c.syllabus)}</section>` +
       (subs.length ? `<div class="subnav"><span></span><a class="btn pri" href="#/m/${m.id}/c/${c.id}/${subs[0].id}">Start: ${esc(subs[0].title)} ▸</a></div>` : '');
     linkTerms(art); return;
   }

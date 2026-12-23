@@ -2,9 +2,10 @@
 """Build zeroBloat into one self-contained HTML file.
 
 usage:
-  python3 build.py                      -> zerobloat/zeroBloat.html, the EMPTY app (no modules; users import .zbmod.json files)
+  python3 build.py                      -> zerobloat/zeroBloat.html, the default app: SAT lessons built in, no questions
   python3 build.py --bundle             -> zerobloat/zeroBloat_with_modules.html, every *.zbmod.json one folder below zerobloat/ built in
-  python3 build.py OUT.html [MOD ...]   -> custom output; modules only if listed (or --bundle)
+  python3 build.py OUT.html [MOD ...]   -> custom output; the listed modules instead of the SAT lessons
+  --empty     no modules at all
   --no-dict   leave out the WordNet dictionary (assets/wordnet.zbdict, ~5.6 MB)
   --desmos PATH  embed a Desmos calculator.js you have (PRIVATE builds only: never share or commit a file built this way;
                  by default no Desmos copy or key is in the file and each person adds their own key in Settings)
@@ -23,7 +24,8 @@ args = [a for a in argv if not a.startswith('--')]
 bundle = '--bundle' in flags
 root = os.path.dirname(here)
 out = args[0] if args else os.path.join(root, 'zeroBloat_with_modules.html' if bundle else 'zeroBloat.html')
-mods = args[1:] or ([] if not bundle else sorted(p for p in glob.glob(os.path.join(root, '*', '*.zbmod.json')) if '/source/' not in p.replace(os.sep, '/')))
+DEFAULT = [os.path.join(root, 'modules', 'sat-digital.zbmod.json')]   # the app ships with the SAT lessons (no questions)
+mods = args[1:] or (([] if '--empty' in flags else DEFAULT) if not bundle else sorted(p for p in glob.glob(os.path.join(root, '*', '*.zbmod.json')) if '/source/' not in p.replace(os.sep, '/')))
 src = lambda n: open(os.path.join(here, 'src', n), encoding='utf-8').read()
 asset = lambda n: os.path.join(here, 'assets', n)
 jsonsafe = lambda o: json.dumps(o, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')   # \/ is a valid JSON escape
@@ -46,7 +48,7 @@ kdir = os.path.join(here, 'assets', 'katex')
 import re
 katex_css = re.sub(r'src:url\(fonts/([\w-]+)\.woff2\) format\("woff2"\)[^;}]*', lambda mo: 'src:url(data:font/woff2;base64,%s) format("woff2")' % base64.b64encode(open(os.path.join(kdir, mo.group(1) + '.woff2'), 'rb').read()).decode(), open(os.path.join(kdir, 'katex.min.css'), encoding='utf-8').read())
 assert 'url(fonts' not in katex_css
-js = src('app.js').replace('/*FEATURES*/', src('rich.js') + '\n' + src('blackbook.js') + '\n' + src('bbtest.js') + '\n' + src('bbloop.js') + ''.join('\n' + open(asset(n), encoding='utf-8').read() for n in ('bb-engine.js', 'bb-coach.js')) + '\n' + src('blocks.js') + '\n' + src('zim.js') + '\n' + src('wiki.js') + '\n' + src('features.js') + '\n' + src('desmos.js') + '\n' + src('home.js') + '\n' + src('maker.js'))
+js = src('app.js').replace('/*FEATURES*/', src('rich.js') + '\n' + src('blackbook.js') + '\n' + src('bbtest.js') + '\n' + src('bbloop.js') + '\n' + src('bbbank.js') + ''.join('\n' + open(asset(n), encoding='utf-8').read() for n in ('bb-engine.js', 'bb-coach.js')) + '\n' + src('blocks.js') + '\n' + src('zim.js') + '\n' + src('wiki.js') + '\n' + src('features.js') + '\n' + src('desmos.js') + '\n' + src('home.js') + '\n' + src('maker.js'))
 for chunk in (js, src('theme.js'), open(asset('fzstd.umd.js')).read()):
     assert '</script' not in chunk.lower()
 b64 = lambda p: base64.b64encode(open(p, 'rb').read()).decode()

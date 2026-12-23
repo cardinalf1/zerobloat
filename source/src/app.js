@@ -171,7 +171,7 @@ function addModule(m, bundled){
   }
   if (bundled && old._bundled === false) return 'kept';          // user replaced it on purpose
   if (bundled && String(old.version||'') === String(m.version||'')) return 'same';
-  modules[i] = m; return 'updated';
+  keepBank(old, m); modules[i] = m; return 'updated';
 }
 
 /* ---------- markdown ---------- */
@@ -401,7 +401,7 @@ function chapterWeight(m, c){
 
 /* ---------- UI shell ---------- */
 const app = () => $('#app');
-function toast(msg, ms=2600){ const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), ms); }
+function toast(msg, ms=2600){ const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), ms); return t; }
 function crumbs(parts){ $('#crumbs').innerHTML = parts.map(p => p[1] ? `<a href="${p[1]}">${esc(p[0])}</a>` : `<span>${esc(p[0])}</span>`).join('<span class="sep">/</span>'); }
 function modal(html){ const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="box">${html}</div>`; m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); }); document.body.appendChild(m); return m; }
 function moduleTabs(m, on){
@@ -453,9 +453,9 @@ function viewModule(m){
     const ms = chapterMastery(m, c), pr = c.priority || (m.priorities||[]).find(p => p.chapter === c.id)?.level;
     return `<a class="card" style="--cc:${chapColor(i)}" href="#/m/${m.id}/c/${c.id}"><div class="row" style="align-items:flex-start"><span class="cnum">${String(i+1).padStart(2,'0')}</span><span class="spacer"></span>${pr?`<span class="pill ${esc(pr)}">${esc(pr)}</span>`:''}${c.marks?`<span class="pill">${c.marks} mark${c.marks == 1 ? '' : 's'}</span>`:''}</div>
       <h3 style="margin-top:14px;font-size:18px">${esc(c.title)}</h3>
-      <div class="small muted">${c.submodules.length} lessons · ${c.mug.length} mug cards · ${c.questions.length} Qs</div>
+      <div class="small muted">${c.submodules.length} lessons · ${c.mug.length} mug cards${c.questions.length ? ` · ${c.questions.length} Qs` : ''}</div>
       <div class="bar" style="margin-top:12px"><i style="width:${pct(ms.overall,1)}%"></i></div>
-      <div class="small dim" style="margin-top:6px">Read ${pct(ms.read,1)}%${ms.mug!=null?` · Mug ${pct(ms.mug,1)}%`:''} · Qs ${ms.seen}/${ms.total}</div></a>`;
+      <div class="small dim" style="margin-top:6px">Read ${pct(ms.read,1)}%${ms.mug!=null?` · Mug ${pct(ms.mug,1)}%`:''}${ms.total ? ` · Qs ${ms.seen}/${ms.total}` : ''}</div></a>`;
   }).join('') + '</div>').join('');
   if (m._notes && m._notes.length) h += m._notes.map(n => `<details class="about"><summary>Study notes · ${esc(n.title)}</summary><div class="md">${md(n.md)}</div></details>`).join('');
   app().innerHTML = h;
@@ -506,7 +506,7 @@ function viewChapter(m, c, sid){
   const rk = x => ck(m, c)+'/'+x.id;
   let side = `<a href="#/m/${m.id}/c/${c.id}/syllabus" class="${showSyl?'on':''}"><span class="tick">§</span>Syllabus</a><div class="grp">Lessons</div>` +
     subs.map((x,i) => `<a href="#/m/${m.id}/c/${c.id}/${x.id}" class="${!showSyl && x===s?'on':''}"><span class="tick ${P.read[rk(x)]?'done':''}">${P.read[rk(x)]?'✓':i+1}</span>${esc(x.title)}</a>`).join('') +
-    `<div class="grp">Drill</div><a href="#/m/${m.id}/mug/${c.id}"><span class="tick">◆</span>Mug ts up (${c.mug.length})</a><a href="#/m/${m.id}/practice/${c.id}"><span class="tick">?</span>Practice (${c.questions.length})</a><a href="#/m/${m.id}/stats/${c.id}"><span class="tick">▤</span>Analytics</a>`;
+    `<div class="grp">Drill</div><a href="#/m/${m.id}/mug/${c.id}"><span class="tick">◆</span>Mug ts up (${c.mug.length})</a><a href="#/m/${m.id}/practice/${c.id}"><span class="tick">?</span>Practice${c.questions.length || !bbOn(m) ? ` (${c.questions.length})` : ''}</a><a href="#/m/${m.id}/stats/${c.id}"><span class="tick">▤</span>Analytics</a>`;
   app().innerHTML = `<div class="chap" style="--cc:${chapColor(m.chapters.indexOf(c))}"><nav class="side">${side}</nav><article class="content" id="art"></article></div>`;
   const art = $('#art');
   if (showSyl) {
@@ -848,7 +848,7 @@ async function importText(text, name){
       const n = mergeProgress(data.progress || {});
       await saveModules(); saveProgress();
       toast(`Back in business: ${ms.length} module(s), ${n} new attempts merged`);
-    } else {
+    } else if (await importBank(data)) { /* questions for the SAT module */ } else {
       const list = Array.isArray(data) ? data : [data];
       list.forEach(m => { const s = addModule(m, false); m._bundled = false; toast(`Module “${modTitle(m)}” ${s}`); });
       await saveModules();

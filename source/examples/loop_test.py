@@ -57,7 +57,8 @@ async def main():
         await pg.click('[data-src=all]'); await pg.wait_for_timeout(100); check('both together', int(await pg.inner_text('.stats .stat:first-child .v')) == 68)
         await pg.click('[data-src=drill]')
         # ---- other subjects are untouched, phone fits
-        await pg.evaluate("location.hash = '#/m/' + __zb.modules().find(m => m.id !== 'sat-digital').id + '/stats'"); await pg.wait_for_timeout(200); check('other subjects keep their stats page', await pg.locator('.bbsrc').count() == 0)
+        if await pg.evaluate("__zb.modules().length > 1"):
+            await pg.evaluate("location.hash = '#/m/' + __zb.modules().find(m => m.id !== 'sat-digital').id + '/stats'"); await pg.wait_for_timeout(200); check('other subjects keep their stats page', await pg.locator('.bbsrc').count() == 0)
         await pg.set_viewport_size({'width': 390, 'height': 800})
         for h in ('/bb', '/bb/mistakes', '/stats', '/c/tra/start'):
             await go(h); await pg.wait_for_timeout(200); w = await pg.evaluate('document.documentElement.scrollWidth'); check('fits a phone: ' + h, w <= 390, w)

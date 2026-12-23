@@ -13,7 +13,7 @@ const VOICES = {clean: ['Funny, classroom-clean', 'Jokes that carry the idea. Go
                 plain: ['Plain and serious', 'Clear and friendly, no jokes.']};
 if (!String(embedded('zb-voice') || '').trim()) delete VOICES.genz;   // the clean build ships without that voice
 const MATS = [['syllabus', 'The official syllabus'], ['papers', 'Past papers or specimen papers'], ['schemes', 'Marking schemes or examiner reports'], ['notes', 'My notes or the textbook chapters']];
-const AIS = {claude: ['Claude', 'Best at this. It writes the file for you.'], chatgpt: ['ChatGPT', 'Works when it can run Python and make files.'], gemini: ['Gemini', 'Works, but may send the module in parts.'], other: ['Something else', 'Any chat AI that can read files.']};
+const AIS = {claude: ['Claude', 'Best at this. It writes the file for you.'], chatgpt: ['ChatGPT', 'Works. Sends it one chapter at a time.'], gemini: ['Gemini', 'Works. Sends it one chapter at a time.'], other: ['Something else', 'Any chat AI that can read files.']};
 const andList = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
 const blankMaker = () => ({board: '', cls: '', subject: '', scope: 'all', chapters: '', skipHave: true, goal: 'score', exam: '', pyq: '', voice: 'clean', weak: '', mats: {syllabus: true, papers: true}, ai: 'claude'});
 function mkSave(){ prefs.maker = MK.a; savePrefs(); }
@@ -55,7 +55,7 @@ const STEPS = [
    html: a => `<p class="hint">More real material means fewer made-up facts. Tick what you'll attach to the chat. If you tick nothing, the AI works from what it knows and marks every question as its own.</p><div class="checks">${MATS.map(([k, l]) => `<label class="check"><input type="checkbox" data-mat="${k}" ${a.mats[k] ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`,
    ok: () => ''},
   {k: 'AI', q: 'Which AI will you paste this into?', show: a => AIS[a.ai][0],
-   html: a => choice('ai', AIS, a.ai), ok: () => ''},
+   html: a => `<p class="hint">zeroBloat doesn't write the module itself. It writes one long message for you, called a <b>prompt</b>, and an AI chatbot (like Claude or ChatGPT) reads it and builds the module. On the next screen you'll <b>copy</b> the prompt and <b>paste</b> it into the chatbot's message box. Copy puts the text on your clipboard (an invisible holding spot), and paste drops it wherever you click: press <kbd>Ctrl</kbd>+<kbd>V</kbd> on Windows, <kbd>⌘</kbd>+<kbd>V</kbd> on a Mac, or press and hold in the box and tap <b>Paste</b> on a phone. Then send it like any chat message and wait for the AI to finish.</p>` + choice('ai', AIS, a.ai), ok: () => ''},
 ];
 function mkPrompt(a){
   const id = mkId(a), have = mkHave(a), g = GOALS[a.goal], mats = MATS.filter(([k]) => a.mats[k]).map(x => x[1].toLowerCase());
@@ -74,9 +74,13 @@ function mkPrompt(a){
   L.push('', '## Use exactly these values');
   L.push(`- "id": "${id}"`, `- "board": "${a.board.trim()}"`, `- "class": "${a.cls.trim()}"`, `- "subject": "${a.subject.trim()}"`, '- "version": "1.0.0"');
   L.push('zeroBloat merges modules with the same board, class and subject into one subject, so copy those three exactly.');
+  L.push('', '## Research first');
+  L.push(`Before you plan, search the web (turn on web search or browsing if you have it) and download or open as much real material as you can find for ${a.board.trim()} ${a.cls.trim()} ${a.subject.trim()}: the current official syllabus, the latest specimen or sample paper, as many past papers as you can${a.pyq.trim() ? ` (${a.pyq.trim()})` : ''}, and their marking schemes or official answers.`,
+    'Check that each one is proper before you use it: it comes from the board\'s official website or a well-known, trusted publisher; it is for this exact board, class, subject and year; and it is the real paper, not a guess, a "predicted paper" or a copy with changes. Throw away anything you can\'t check.',
+    'Then, before you build anything, give me a short list of what you used (with links), the syllabus year, and anything you could not find or check. A question counts as a past paper question (PYQ) only if it came from a paper you checked or one I attached; this overrides rule 8 of the instructions. If you cannot use the web at all, say so in one line and carry on with my attachments and what you know.');
   L.push('', '## What I am giving you');
-  L.push(mats.length ? `I have attached ${andList(mats)}. Read all of it before you plan. Questions from the papers I attached are PYQs: label them with the exact paper and question number. Everything else you write is "Original".`
-    : `I have not attached anything. Work from your own knowledge of the current official ${a.board.trim()} ${a.cls.trim()} ${a.subject.trim()} syllabus. Tell me at the start which syllabus year you are using and anything you are unsure about. Since I gave you no papers, every question's \`source\` starts with "Original", and do not claim any question is from a past paper.`);
+  L.push(mats.length ? `I have attached ${andList(mats)}. Read all of it before you plan. Questions from the papers I attached, or real papers you found and checked, are PYQs: label them with the exact paper and question number. Everything else you write is "Original".`
+    : `I have not attached anything. Use what you find in the research step, plus your own knowledge of the current official ${a.board.trim()} ${a.cls.trim()} ${a.subject.trim()} syllabus. Tell me at the start which syllabus year you are using and anything you are unsure about. Only questions from real papers you found and checked count as PYQs; every other question's \`source\` starts with "Original".`);
   L.push('', '## Voice');
   if (a.voice === 'clean') L.push('Use the voice in rule 2 of the instructions: funny and classroom-clean.');
   if (a.voice === 'plain') L.push('Replace rule 2 of the instructions with this: plain, friendly and clear, with short sentences and no jokes. Everything else about definitions, mug answers and model answers stays as written. Ignore the "voice pass" in the workflow.');
@@ -86,10 +90,11 @@ function mkPrompt(a){
   L.push('', '## Desmos (optional)');
   L.push('zeroBloat has Desmos built in. If a live graph would make something click (sliders on a family of curves, inequalities, regressions, transformations, or a question that is fastest to solve by graphing), you may use the `desmos` block or a question\'s `desmos` field described in the instructions. It is optional: only use it where it helps.');
   L.push('', '## How to hand it back');
-  if (a.ai === 'claude') L.push('Build the module with a Python script as the instructions describe, run the section 5 validator, fix everything it reports, and give me the finished `' + id + '.zbmod.json` as a file I can download. Do not paste the JSON into the chat.');
-  else if (a.ai === 'chatgpt') L.push('Use Python to build the module, run the section 5 validator, fix everything it reports, and give me a download link to `' + id + '.zbmod.json`. Do not paste the JSON into the chat.');
-  else L.push('If you can create files, give me `' + id + '.zbmod.json` as a downloadable file.');
-  L.push(`If you cannot create files, or the module is too big for one reply, send it in parts instead: one chapter per reply, each as one complete module in a single \`\`\`json code block. Each part keeps the same board, class and subject, uses the id "${id}-<chapter id>" and version "1.0.0", and puts the whole-subject \`syllabus\` only in the first part. After each part, stop and wait for me to say "next". I will paste each part into zeroBloat.`);
+  const parts = `Each part is one complete module in its own \`\`\`json code block (or its own file), and every part uses the SAME "id": "${id}", the same board, class, subject and version, and adds "part": 1, "part": 2 and so on. Part 1 has the top-level \`syllabus\` (whole subject), \`priorities\`, \`exam\`, \`about\` and \`glossary\` plus the first chapter; every later part has one more chapter (with its own glossary terms if it adds any). zeroBloat joins parts with the same id into one module by itself, so don't repeat chapters and don't ask me to combine anything. Run the section 5 checks on each part. At the end of each part, write "Part N of M done. Say next for part N+1." and wait for me to say "next".`;
+  if (a.ai === 'claude') L.push('Build the module with a Python script as the instructions describe, run the section 5 validator, fix everything it reports, and give me the finished `' + id + '.zbmod.json` as a file I can download. Do not paste the JSON into the chat.', '', 'If the module is too big for one file, send it in parts instead. ' + parts);
+  else if (a.ai === 'chatgpt') L.push('Send the module in parts, one chapter per part, so nothing gets cut off. If you can run Python, make each part a downloadable file named `' + id + '.partN.zbmod.json` and give me the link; if links don\'t work, put the part in a code block instead.', '', parts);
+  else if (a.ai === 'gemini') L.push('Send the module in parts, one chapter per part, each as text in a code block (do not use Canvas or a document, just the chat). Keep every part complete: never stop in the middle of a block.', '', parts);
+  else L.push('If you can create files, give me `' + id + '.zbmod.json` as a downloadable file. If you cannot, or it is too big for one reply, send it in parts.', '', parts);
   L.push('If you run out of room mid-way, stop at the end of a chapter and say so. Never cut a chapter or a question in half.');
   L.push('', '# Instructions for making a zeroBloat module (the zerobloat-module skill)', '', skill);
   return L.join('\n');
@@ -100,16 +105,17 @@ function mkSteps(a){
 }
 function mkResult(a){
   const p = mkPrompt(a), id = mkId(a), mats = MATS.filter(([k]) => a.mats[k]).length;
-  const where = {claude: 'Open claude.ai, start a new chat, and check that file creation is turned on in its settings.', chatgpt: 'Open ChatGPT and start a new chat with a model that can run code and make files.', gemini: 'Open Gemini and start a new chat.', other: 'Open your AI and start a new chat.'}[a.ai];
+  const where = {claude: 'Open claude.ai and start a new chat. If web search or file creation is off in its settings, turn them on.', chatgpt: 'Open chatgpt.com and start a new chat. If you can pick a model, pick one that can search the web.', gemini: 'Open gemini.google.com and start a new chat.', other: 'Open your AI and start a new chat.'}[a.ai];
+  const inParts = a.ai !== 'claude';
   return `<div class="mk-done"><h2>Your prompt is ready</h2>
     <p class="muted">It has your answers and the full module-making instructions built in, about ${Math.round(p.length / 1000)}k characters. You don't need to download or set up anything else.</p>
     <ol class="mk-how">
       <li><b>${esc(where)}</b></li>
       <li><b>${mats ? 'Attach the files you ticked' : 'Optional: attach any notes or papers'}</b><span>${mats ? andList(MATS.filter(([k]) => a.mats[k]).map((x, i) => i ? x[1].toLowerCase() : x[1])) + '.' : 'Past papers make the questions far better, but it works without them.'}</span></li>
-      <li><b>Paste the prompt and send it</b><span>If the chat box turns it into an attachment, that's fine.</span><div class="row"><button class="btn pri" data-mk="copy">Copy prompt</button><button class="btn" data-mk="dl">Download as a text file</button></div></li>
-      <li><b>Bring the module back here</b><span>Add the <code>${esc(id)}.zbmod.json</code> file it gives you, or paste the JSON it sends.</span>
+      <li><b>Paste the prompt and send it</b><span>Click <b>Copy prompt</b> below. Then click inside the AI's message box (where you'd normally type) and paste: <kbd>Ctrl</kbd>+<kbd>V</kbd> on Windows, <kbd>⌘</kbd>+<kbd>V</kbd> on a Mac, or press and hold and tap <b>Paste</b> on a phone. The whole prompt appears in the box. Press Enter or the send arrow. If the box turns the long text into an attachment, that's fine. If copying doesn't work, download it as a text file and attach that file to the chat instead.</span><div class="row"><button class="btn pri" data-mk="copy">Copy prompt</button><button class="btn" data-mk="dl">Download as a text file</button></div></li>
+      <li><b>Bring the module back here</b><span>${inParts ? `The AI first looks up the syllabus and past papers, then sends the module in parts, one chapter at a time. For each part: if it's a file, download it and click <b>Add the file</b>; if it's a box of code text, click the box's <b>Copy</b> button (or select all of it and copy), paste it below and click <b>Add this part</b>. Then type <b>next</b> in the AI chat and send it. zeroBloat joins the parts into one subject by itself, so you never have to combine anything.` : `The AI first looks up the syllabus and past papers, then builds the module. This can take a while. When it's done it gives you a file called <code>${esc(id)}.zbmod.json</code>: download it, click <b>Add the file</b> and pick it. If it sends parts or a box of code text instead, copy each one, paste it below and click <b>Add this part</b>.`} If the AI stops in the middle, type <b>continue</b> and send.</span>
         <div class="row"><button class="btn" data-act="import">＋ Add the file</button></div>
-        <label class="f"><span>Or paste the AI's JSON here, one part at a time</span><textarea id="mk-paste" rows="4" placeholder='{ "id": "${esc(id)}", ...'></textarea></label><div class="row"><button class="btn" data-mk="paste">Add pasted module</button><span class="small muted" id="mk-pasted"></span></div></li>
+        <label class="f"><span>Paste a part here</span><textarea id="mk-paste" rows="4" placeholder='{ "id": "${esc(id)}", ...'></textarea></label><div class="row"><button class="btn" data-mk="paste">Add this part</button><span class="small muted" id="mk-pasted">${MK.parts ? MK.parts + (MK.parts === 1 ? ' part' : ' parts') + ' added. Paste the next one when the AI sends it.' : ''}</span></div></li>
     </ol>
     <details class="mk-peek"><summary>Read the prompt</summary><textarea id="mk-prompt" rows="14" readonly>${esc(p)}</textarea></details>
     <details class="mk-peek"><summary>For people who already use skills</summary><p class="small muted">The same instructions as separate files: add SKILL.md as a skill in Claude, and give the AI the example to copy.</p><div class="row"><button class="btn sm" data-dl="skill">SKILL.md</button><button class="btn sm" data-dl="example">Example module</button><button class="btn sm" data-dl="format">MODULE_FORMAT.md</button></div></details>
@@ -147,6 +153,6 @@ function viewMake(){
     if (act === 'reset' && confirm('Clear your answers and start again?')) { MK.a = blankMaker(); go(0); }
     if (act === 'copy') { const t = mkPrompt(a); try { await navigator.clipboard.writeText(t); toast('Prompt copied. Paste it into ' + AIS[a.ai][0] + '.'); } catch(err) { const x = $('#mk-prompt'); x.closest('details').open = true; x.select(); document.execCommand('copy'); toast('Prompt copied.'); } }
     if (act === 'dl') download('zerobloat-prompt-' + mkId(a) + '.txt', mkPrompt(a));
-    if (act === 'paste') { const t = $('#mk-paste').value; if (!t.trim()) return toast('Paste the JSON first.'); await importText(pastedJSON(t), 'The pasted text'); }
+    if (act === 'paste') { const t = $('#mk-paste').value; if (!t.trim()) return toast('Paste the part first.'); await importText(pastedJSON(t), 'The pasted text'); MK.parts = (MK.parts || 0) + 1; const box = $('#mk-paste'), note = $('#mk-pasted'); if (box) box.value = ''; if (note) note.textContent = MK.parts + (MK.parts === 1 ? ' part' : ' parts') + ' added. Paste the next one when the AI sends it.'; }
   };
 }

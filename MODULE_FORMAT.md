@@ -174,7 +174,8 @@ All optional. Use them for maths-heavy or passage-based exams (the SAT module do
 - `"group"` on chapters: a group starting with `Math` counts as Math, one starting with `Reading` as Reading and Writing. Other chapters stay out of drills.
 - `"skill"` (Blackbook skill code, e.g. `"BOU"`) and `"domain"` (e.g. `"SEC"`) on chapters. Grammar sets use the domain, and imported notes land by skill code.
 - `"active": true` on a question that also appears on a full Bluebook practice test. Those stay out of drills until the student switches them on.
-- `"uid"` on a question: its id in Blackbook, so imported history finds it. Test mode only uses questions that have a `uid`, `"fmt": "html"` and either four options or `accepted`, in chapters with `skill` and `domain`; `level` and `band` (1 to 7) set the difficulty mix and the score estimate. `"uid_aliases": {"old uid": "question id"}` at the top level covers removed duplicates.
+- `"uid"` on a question: its id in Blackbook, so imported history finds it. Test mode only uses questions that have a `uid`, `"fmt": "html"` and either four options or `accepted`, in chapters with `skill` and `domain`; `level` and `band` (1 to 7) set the difficulty mix and the score estimate.
+- Lesson ids: `start` is the first lesson "Learn this" opens for a skill, and ids beginning with `hard` are offered for hard questions. `"uid_aliases": {"old uid": "question id"}` at the top level covers removed duplicates.
 
 ## Glossary (term links)
 
@@ -214,3 +215,6 @@ Restoring merges: modules are added or replaced by id, attempts are deduplicated
 5. Questions: mix of mcq / numerical / short / long, with full solutions; PYQs only from sources the user provides.
 6. Validate: `python3 -c "import json;json.load(open('x.zbmod.json'))"`, then import it into the app and click through.
 7. Bundle into the app: drop the file in `zerobloat/modules/` and run `python3 zerobloat/source/build.py`.
+
+## Sending a module in parts
+If a module is too big for one reply or file, send it as several parts. Every part is a complete module with the **same** `id`, board, class, subject and version, plus `"part": 1`, `"part": 2` and so on. Put the whole-subject `syllabus`, `priorities`, `exam`, `about` and `glossary` in part 1, and one or more chapters in each part. zeroBloat joins parts with the same id into one module as they are added (a chapter sent again replaces the old copy), so the student never combines anything by hand.

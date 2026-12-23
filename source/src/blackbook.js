@@ -83,22 +83,15 @@ const bbResume = (m, o) => runSession(m, o.items, o.label, {...o.opts, resume: o
 
 /* ---------- the tab ---------- */
 function bbNav(m, on){
-  return `<div class="bbnav chips">${[['', 'Drill'], ['test', 'Test'], ['past', 'Past drills'], ['notes', 'My rules notes']].map(([k, n]) => `<a class="chip ${on === k ? 'on' : ''}" href="#/m/${esc(m.id)}/bb${k ? '/' + k : ''}">${n}</a>`).join('')}<span class="spacer"></span><button class="btn sm ghost" data-act="import">Open a .blackbook file</button></div>`;
+  return `<div class="bbnav chips">${[['', 'Drill'], ['test', 'Test'], ['mistakes', 'Mistakes'], ['past', 'Past drills'], ['notes', 'My rules notes']].map(([k, n]) => `<a class="chip ${on === k ? 'on' : ''}" href="#/m/${esc(m.id)}/bb${k ? '/' + k : ''}">${n}</a>`).join('')}<span class="spacer"></span><button class="btn sm ghost" data-act="import">Open a .blackbook file</button></div>`;
 }
 const bbUrgent = a => a.score < 1 ? 0 : a.hesitant ? 1 : 2;   // wrong first, then shaky, then clean ones about to fade
-function bbUpNext(m){
-  const open = bbOpen(m), due = itemsOf(m, dueList(attemptsFor(m)).sort((a, b) => bbUrgent(a) - bbUrgent(b) || a.ts - b.ts)), weak = bbRank(m);
-  if (open) return {go: () => bbResume(m, open), t: `Finish your drill: ${open.i} of ${open.items.length} done`, s: 'You left it halfway. It\'s right where you stopped.', b: 'Resume'};
-  if (due.length) return {go: () => bbStart(m, shuffle(due.slice(0, 20)), 'review'), t: `Review ${Math.min(20, due.length)} question${due.length > 1 ? 's' : ''}`, s: `${due.length} due: wrong, shaky, or about to be forgotten.`, b: 'Start'};
-  if (weak.length >= BB_WEAK) return {go: () => bbStart(m, bbWeakSet(m, 10).items, 'weakest skills'), t: 'Work on your weakest skills', s: weak.slice(0, BB_WEAK).map(s => s.c.title).join(', '), b: 'Start'};
-  return {go: () => bbStart(m, bbSelect(bbPool(m, bbCfgBase()), 20), 'random 20'), t: 'Do 20 random questions', s: 'Nobody knows your weak spots yet. Not even you. This finds them.', b: 'Start'};
-}
 function viewBB(m, cid){
   crumbs([['Library', '#/'], [modTitle(m), '#/m/' + m.id], ['Blackbook']]);
   const cfg = bbLoadCfg();
   if (cid && chapById(m, cid) && bbSec(chapById(m, cid))) { cfg.ch = [cid]; cfg.sec = bbSec(chapById(m, cid)); }
   cfg.ch = cfg.ch.filter(id => chapById(m, id));
-  const next = bbUpNext(m), weak = bbRank(m), seen = latestByQ(attemptsFor(m));
+  const [next, ...also] = bbUpNext(m), weak = bbRank(m), seen = latestByQ(attemptsFor(m));
   const all = bbSkills(m).flatMap(c => c.questions), act = all.filter(q => q.active).length;
   const chip = (g, v, l, on) => `<button class="chip ${on ? 'on' : ''}" data-g="${g}" data-v="${esc(v)}" aria-pressed="${!!on}">${l}</button>`;
   const f = (n, inner) => `<div class="f"><span>${n}</span><div class="chips">${inner}</div></div>`;
@@ -119,6 +112,7 @@ function viewBB(m, cid){
   };
   app().innerHTML = modHeader(m) + moduleTabs(m, 'practice') + bbNav(m, '') +
     `<section class="card bbnext"><div><div class="kick">Up next</div><h3>${esc(next.t)}</h3><div class="small muted">${esc(next.s)}</div></div><button class="btn pri" data-act="bbnext">${next.b} ▸</button></section>
+    ${also.length ? `<div class="chips bbalso"><span class="small muted">Or:</span>${also.map((x, i) => `<button class="chip" data-also="${i}" title="${esc(x.s)}">${esc(x.t)}</button>`).join('')}</div>` : ''}
     <div class="bbcols"><section><h2>Build a drill</h2><div class="form" id="bbform"></div></section>
     <section><h2>Quick sets</h2><div class="bbq">${quick.map(([k, t, s, off]) => `<button class="card" data-q="${k}" ${off ? 'disabled' : ''}><b>${esc(t)}</b><span class="small muted">${esc(s)}</span></button>`).join('')}</div>
     <p class="small muted">${Object.keys(seen).length.toLocaleString()} of ${all.length.toLocaleString()} questions tried so far.</p></section></div>`;
@@ -133,6 +127,7 @@ function viewBB(m, cid){
       if (g === 'n') cfg.n = +v; if (g === 'which') cfg.which = v; if (g === 'end') cfg.end = v === '1'; if (g === 'timed') cfg.timed = v === '1';
       bbSaveCfg(); draw(); const again = $(`[data-g="${g}"][data-v="${CSS.escape(v)}"]`); if (again) again.focus(); return; }
     if (e.target.closest('[data-act=bbnext]')) return next.go();
+    const al = e.target.closest('[data-also]'); if (al) return also[+al.dataset.also].go();
     if (e.target.closest('[data-act=bbgo]')) return bbStart(m, shuffle(bbSelect(bbPool(m, cfg), cfg.n)), cfg.ch.length === 1 ? chapById(m, cfg.ch[0]).title : 'drill', cfg);
     const q = e.target.closest('[data-q]'); if (!q || q.disabled) return;
     const base = {...bbCfgBase(), active: cfg.active}, k = q.dataset.q;
@@ -161,7 +156,7 @@ function viewBBNotes(m){
     <details class="about" ${has.length ? '' : 'open'}><summary>Add a note for another skill</summary>${rest.map(row).join('')}</details>`;
   app().oninput = e => { const id = e.target.dataset.nc; if (!id) return; N[ck(m, chapById(m, id))] = {text: e.target.value, ts: Date.now()}; saveProgress(); };
 }
-function viewBlackbook(m, sub, arg){ return sub === 'test' ? (arg ? viewBBReport(m, arg) : viewBBTest(m)) : sub === 'past' ? viewBBPast(m) : sub === 'notes' ? viewBBNotes(m) : viewBB(m, sub === 'drill' ? arg : null); }
+function viewBlackbook(m, sub, arg){ return sub === 'test' ? (arg ? viewBBReport(m, arg) : viewBBTest(m)) : sub === 'mistakes' ? viewBBMistakes(m) : sub === 'past' ? viewBBPast(m) : sub === 'notes' ? viewBBNotes(m) : viewBB(m, sub === 'drill' ? arg : null); }
 
 /* ---------- the reference sheet (Math) ---------- */
 function refPage(pb){
@@ -211,11 +206,13 @@ function fromBlackbook(p, m){
     if (a.status !== 'final' || a.response == null || a.response === '') { skipped.blank++; return; }
     const o = at[a.questionId]; if (!o) { skipped.unknown++; return; }
     const {c, q} = o, slow = slowFor(q, q.kind), conf = ['sure', 'unsure', 'guess'].includes(a.confidence) ? a.confidence : 'sure', changes = a.changes || 0;
-    attempts.push({id: 'bb-' + String(a.id).replace(/:/g, '-'), mid: m.id, cid: c.id, qid: q.id, sid: 'bb-' + a.sessionId, ts: a.at, kind: q.kind, slowMs: slow, timeMs: a.timeMs, firstMs: a.firstVisitMs || a.timeMs, changes, conf,
+    attempts.push({_u: a.questionId, id: 'bb-' + String(a.id).replace(/:/g, '-'), mid: m.id, cid: c.id, qid: q.id, sid: 'bb-' + a.sessionId, ts: a.at, kind: q.kind, slowMs: slow, timeMs: a.timeMs, firstMs: a.firstVisitMs || a.timeMs, changes, conf,
       score: a.correct ? 1 : 0, resp: q.kind === 'mcq' ? 'ABCD'.indexOf(a.response) : a.response, hesitant: conf !== 'sure' || changes > 0 || a.timeMs > slow});
   });
   const sessions = (p.sessions || []).map(s => ({s, a: attempts.filter(a => a.sid === 'bb-' + s.id)})).filter(o => o.a.length)
     .map(({s, a}) => ({id: 'bb-' + s.id, mid: m.id, ts: s.startedAt, end: Math.max(...a.map(x => x.ts)), qids: a.map(x => x.qid), n: a.length, label: 'Blackbook ' + (s.mode || 'drill')}));
+  const TAG = {}; (p.mistakeTags || []).forEach(t => { const k = 'bb-' + t.sessionId + '|' + t.questionId; if (!TAG[k] || TAG[k].at < t.at) TAG[k] = t; });
+  attempts.forEach(a => { const t = a.score < 1 && TAG[a.sid + '|' + a._u]; delete a._u; if (t) { a.why = t.reason; a.whyAt = t.at; } });
   const flags = {}, notes = {};
   (p.flags || []).forEach(f => { const o = at[f.questionId]; if (o) flags[aKey(m.id, o.q.id)] = f.at; });
   (p.rulesNotes || []).forEach(n => { const c = skill[n.skillCode]; if (c && n.text) notes[m.id + '/' + c.id] = {text: n.text, ts: n.updatedAt || 0}; });

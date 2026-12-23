@@ -20,3 +20,4 @@ node_modules/
 # test screenshots (they can show question bank content)
 /bb_*.png
 /tm_*.png
+source/s_*.jpg

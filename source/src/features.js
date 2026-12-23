@@ -303,7 +303,7 @@ function searchPage(pb, initial){
     if (Wiki.ready() && !filter) h += `<div class="sgrp">Wikipedia</div><div id="swiki" class="small muted">Digging through ${esc(Wiki.info().title)}…</div>`;
     if (!flat.length && !Wiki.ready()) h += `<div class="empty small">Nothing. Zero. Zilch. Try fewer words, or check the dictionary tab.</div>`;
     sr.innerHTML = h; sel = 0; mark();
-    if (Wiki.ready() && !filter) { const my = q; try { const w = await Wiki.search(q, 5); if (inp.value.trim() !== my) return; const el = $('#swiki', pb); if (!el) return;
+    if (Wiki.ready() && !filter) { const my = q; try { const w = wSafeList(await Wiki.search(q, 10)).slice(0, 5); if (inp.value.trim() !== my) return; const el = $('#swiki', pb); if (!el) return;
       el.outerHTML = w.length ? w.map(x => { flat.push({href: 'wiki:' + x.path}); return `<a class="sres" data-i="${flat.length-1}"><b>${esc(x.title)}</b>${x.snippet ? `<div class="small muted">${x.snippet.replace(/<(?!\/?b>)[^>]*>/g, '')}</div>` : ''}</a>`; }).join('') : '<div class="small muted">Wikipedia has nothing on that. Rare L.</div>'; } catch(e) { const el = $('#swiki', pb); if (el) el.textContent = 'Wikipedia search broke: ' + e.message; } }
   }
   function mark(){ $$('.sres', sr).forEach(a => a.classList.toggle('sel', +a.dataset.i === sel)); const s = $('.sres.sel', sr); if (s) s.scrollIntoView({block: 'nearest'}); }
@@ -410,62 +410,174 @@ async function wikiPage(pb, arg){
   }
   const inf = Wiki.info();
   pb.innerHTML = `<div class="row"><input id="wq" class="sq" style="flex:1" placeholder="Search ${esc(inf.title)}" autocomplete="off"><button class="btn sm ghost" data-wb title="Back">◂</button></div><div id="wsug"></div><div id="wart"></div>
-    <p class="small dim">${esc(inf.title)} · ${(inf.size/1e9).toFixed(2)} GB · ${inf.fulltext ? 'full-text search' : 'title search'} <button class="btn sm ghost" data-zx>disconnect</button></p>`;
+    <p class="small dim">${esc(inf.title)} · ${(inf.size/1e9).toFixed(2)} GB · ${inf.fulltext ? 'full-text search' : 'title search'} <button class="btn sm ghost" data-zx>disconnect</button> <button class="btn sm ghost" data-zs title="Hides adult articles, pictures and slurs. The file isn't changed.">School mode: ${wSafe() ? 'on' : 'off'}</button></p>`;
   const inp = $('#wq', pb), sug = $('#wsug', pb), art = $('#wart', pb);
-  let tmr; inp.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(async () => { const q = inp.value.trim(); if (q.length < 2) { sug.innerHTML = ''; return; } const r = await Wiki.suggest(q, 8); sug.innerHTML = r.map(x => `<a class="sres" data-wp="${esc(x.path)}"><b>${esc(x.title)}</b></a>`).join('') || '<div class="small muted">No title matches. Press Enter for full-text.</div>'; }, 150); });
-  inp.addEventListener('keydown', async e => { if (e.key !== 'Enter') return; const r = await Wiki.search(inp.value.trim(), 15); sug.innerHTML = r.map(x => `<a class="sres" data-wp="${esc(x.path)}"><b>${esc(x.title)}</b>${x.snippet ? `<div class="small muted">${x.snippet.replace(/<(?!\/?b>)[^>]*>/g, '')}</div>` : ''}</a>`).join('') || '<div class="small muted">Nada.</div>'; });
+  let tmr; inp.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(async () => { const q = inp.value.trim(); if (q.length < 2) { sug.innerHTML = ''; return; } const r = wSafeList(await Wiki.suggest(q, 12)).slice(0, 8); sug.innerHTML = r.map(x => `<a class="sres" data-wp="${esc(x.path)}"><b>${esc(x.title)}</b></a>`).join('') || '<div class="small muted">No title matches. Press Enter for full-text.</div>'; }, 150); });
+  inp.addEventListener('keydown', async e => { if (e.key !== 'Enter') return; const r = wSafeList(await Wiki.search(inp.value.trim(), 25)).slice(0, 15); sug.innerHTML = r.map(x => `<a class="sres" data-wp="${esc(x.path)}"><b>${esc(x.title)}</b>${x.snippet ? `<div class="small muted">${x.snippet.replace(/<(?!\/?b>)[^>]*>/g, '')}</div>` : ''}</a>`).join('') || '<div class="small muted">Nada.</div>'; });
   pb.onclick = e => { const a = e.target.closest('[data-wp]'); if (a) { sug.innerHTML = ''; showArticle(art, a.dataset.wp); }
     if (e.target.closest('[data-wb]') && wikiHist.length > 1) { wikiHist.pop(); showArticle(art, wikiHist.pop()); }
+    if (e.target.closest('[data-zs]')) { prefs.wikiSafe = !wSafe(); savePrefs(); toast(wSafe() ? 'School mode on: adult articles and pictures stay hidden.' : 'School mode off.'); renderPanel(pb.closest('.zpanel')); return; }
     if (e.target.closest('[data-zx]')) { Wiki.close(); renderPanel(pb.closest(".zpanel")); } };
   if (arg && arg.path) showArticle(art, arg.path);
   else if (arg && arg.q) { inp.value = arg.q; inp.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'})); }
   else { const mp = await Wiki.main(); if (mp) showArticle(art, mp); }
 }
-const WIKI_CSS = `body{margin:0;padding:6px 16px 40px;font:15px/1.6 Inter,system-ui,sans-serif;max-width:none}
-img{max-width:100%;height:auto}
-.mw-parser-output>table,.infobox,table.wikitable{max-width:100%;overflow:auto}
-@media (max-width:720px){.infobox{float:none!important;margin:0 auto 12px!important;width:100%!important}}
-html.zb-dark,html.zb-dark body,html.zb-dark #content,html.zb-dark .mw-body,html.zb-dark section,html.zb-dark details{background:#15171e!important;color:#ecebe4!important}
-html.zb-dark a{color:#7aa7ff!important}html.zb-dark a.new{color:#ff8f6b!important}
-html.zb-dark .infobox,html.zb-dark .wikitable,html.zb-dark .navbox,html.zb-dark .sidebar,html.zb-dark .thumbinner,html.zb-dark figure,html.zb-dark .mw-references-wrap,html.zb-dark .toc,html.zb-dark .ambox,html.zb-dark .hatnote{background:#1c1f29!important;color:#ecebe4!important;border-color:#2e3342!important}
-html.zb-dark th,html.zb-dark td{border-color:#2e3342!important;color:#ecebe4!important}
-html.zb-dark .infobox th,html.zb-dark .infobox-above,html.zb-dark .infobox-header,html.zb-dark .wikitable th,html.zb-dark .navbox-title,html.zb-dark .navbox-group,html.zb-dark [style*="background"]{background-color:#252a37!important;color:#ecebe4!important}
-html.zb-dark figcaption,html.zb-dark .thumbcaption,html.zb-dark .infobox-caption{color:#b8b7b0!important}
-html.zb-dark h1,html.zb-dark h2,html.zb-dark h3,html.zb-dark h4{color:#ecebe4!important;border-color:#2e3342!important}
-html.zb-dark img{background:#ecebe4;border-radius:2px}
-html.zb-dark img.mwe-math-fallback-image-inline{filter:invert(.9) hue-rotate(180deg);background:none}`;
+/* Wikipedia articles, rebuilt as zeroBloat pages. Wikipedia's own stylesheets and scripts are dropped;
+   the article is cut down to a safe set of tags, its parts (infobox, figures, tables, notes) are given
+   zeroBloat classes, and app.css styles it with the current theme (.wart). Images load lazily as blob: URLs. */
+const W_TAGS = new Set('p,br,b,strong,i,em,u,s,small,sub,sup,ul,ol,li,dl,dt,dd,span,div,a,table,caption,thead,tbody,tfoot,tr,td,th,colgroup,col,figure,figcaption,aside,blockquote,q,cite,code,pre,kbd,var,abbr,img,h2,h3,h4,h5,h6,section,details,summary,hr,bdi,time,mark,wbr'.split(','));
+const W_KILL = 'script,style,link,meta,iframe,object,embed,form,input,button,select,textarea,noscript,base,audio,video,source,track,canvas,math,svg,template,'
+  + '.navbox,.navbox-styles,.authority-control,.sistersitebox,.side-box,.mw-editsection,.noprint,.metadata,.ambox,.mbox-small,.portalbox,.portal-bar,'
+  + '.sidebar,.vertical-navbox,.mw-cite-backlink,.mw-empty-elt,.sortkey,.mw-jump-link,.catlinks,.printfooter,#mw-navigation,#footer,.mw-footer,.mw-kartographer-maplink,.geo-nondefault,.reflist-columns-style,[style*="display:none"],[style*="display: none"]';
+const W_MORE = /^(references|notes|citations|sources|bibliography|further reading|external links|footnotes|works cited|explanatory notes|notes and references|references and notes)$/i;
+/* School mode (on unless turned off): hides articles that are mainly adult content, profanity or slurs from search, links and the reader.
+   The .zim file is never changed. Titles are matched against W_TITLE; an article whose text keeps using W_WORDS is hidden too,
+   and a few such words only hide its pictures. School topics (reproduction, puberty, health, history, war) are not on the lists.
+   The lists are rot13 so the source passes mail filters. */
+const wRot = s => s.replace(/[a-z]/gi, c => { const b = c <= 'Z' ? 65 : 97; return String.fromCharCode((c.charCodeAt(0) - b + 13) % 26 + b); });
+const W_TITLE = new RegExp(wRot('cbea|\\ouragnv\\o|\\okkk\\o|\\oafsj\\o|rebgvp|srgvfu|\\ooqfz\\o|frk (cbfvgvba|gbl|fprar|gncr|npg)|znfgheong|betnfz|sryyngvb|phaavyvathf|\\onany frk|\\obeny frk|tnat ?onat|guerrfbzr|qvyqb|fgevc(cre|grnfr| pyho)|\\obaylsnaf\\o|\\opnztvey|\\orfpbeg freivpr|fjvatre|frkhny snagnf|\\oshpx|\\ophag\\o|zbgures|\\oavtt|\\osnttbg|\\oxvxr\\o|\\ofcvp\\o|fhvpvqr zrgubq|frys-unez zrgubq|ubj gb znxr (n )?(obzo|zrgu)'), 'i');
+const W_WORDS = new RegExp(wRot('cbea|uragnv|rebgvp|srgvfu|oqfz|znfgheong|betnfz|sryyngvb|phaavyvathf|qvyqb|tnat ?onat|guerrfbzr|\\oshpx|\\ophag\\o|frk fprar|frk npg|ahqr|ahqvgl|gbcyrff|\\ofgevccre|frkhnyyl rkcyvpvg|\\ok-engrq'), 'gi');
+const wSafe = () => prefs.wikiSafe !== false;
+const wTitleBad = t => wSafe() && W_TITLE.test(String(t || '').replace(/_/g, ' '));
+const wSafeList = r => !wSafe() ? r : r.filter(x => !W_TITLE.test(String(x.title || x.path).replace(/_/g, ' ')) && !(x.snippet && W_TITLE.test(x.snippet.replace(/<[^>]+>/g, ''))));
+function wScore(text){ const m = text.match(W_WORDS); return m ? m.length : 0; }
+let wikiUrls = [], wikiObs = null;
+function wikiBuild(doc, path){
+  const root = doc.querySelector('#mw-content-text') || doc.querySelector('.mw-parser-output') || doc.body;
+  const h1 = doc.querySelector('h1'); const title = ((h1 && h1.textContent) || doc.title || path.split('/').pop().replace(/_/g, ' ')).trim();
+  if (h1) h1.remove();
+  const mk = (tag, cls) => { const e = doc.createElement(tag); if (cls) e.className = cls; return e; };
+  const wrap = (el, w) => { el.parentNode.insertBefore(w, el); w.appendChild(el); return w; };
+  // maths: typeset the TeX that Wikipedia keeps in alttext, instead of its fallback images
+  root.querySelectorAll('.mwe-math-element').forEach(m => {
+    const mm = m.querySelector('math[alttext]'); const im = m.querySelector('img');
+    const tex = mm ? mm.getAttribute('alttext') : im ? im.getAttribute('alt') : '';
+    if (!tex) return;
+    const s = mk('span', 'zw-tex' + (m.querySelector('.mwe-math-mathml-display,.mwe-math-fallback-image-display') ? ' zw-texd' : ''));
+    s.setAttribute('data-tex', tex.replace(/^\s*\{\\(display|text)style\s*/, '').replace(/\}\s*$/, '')); m.replaceWith(s);
+  });
+  root.querySelectorAll(W_KILL).forEach(n => n.remove());
+  // infobox: a card beside the text
+  root.querySelectorAll('table.infobox').forEach(t => {
+    t.className = 'zw-ibt';
+    t.querySelectorAll('.infobox-above,.infobox-title').forEach(x => x.className = 'zw-ibtitle');
+    t.querySelectorAll('.infobox-header,.infobox-subheader').forEach(x => x.className = 'zw-ibh');
+    t.querySelectorAll('.infobox-image').forEach(x => x.className = 'zw-ibimg');
+    t.querySelectorAll('.infobox-caption').forEach(x => x.className = 'zw-cap');
+    t.querySelectorAll('.infobox-label').forEach(x => x.className = 'zw-ibk');
+    t.querySelectorAll('.infobox-below').forEach(x => x.className = 'zw-ibh');
+    wrap(t, mk('aside', 'zw-ib'));
+  });
+  // figures (old "thumb" markup and newer <figure>)
+  root.querySelectorAll('div.thumb, figure').forEach(f => {
+    const im = f.querySelector('img'); if (!im) { f.remove(); return; }
+    const capEl = f.querySelector('.thumbcaption, figcaption');
+    const fig = mk('figure', 'zw-fig' + (/\btleft\b|mw-halign-left/.test(f.className) ? ' zw-l' : /\btnone\b|mw-halign-center|mw-halign-none/.test(f.className) ? ' zw-c' : ''));
+    fig.appendChild(im);
+    if (capEl && capEl.textContent.trim()) { const c = mk('figcaption'); c.innerHTML = capEl.innerHTML; fig.appendChild(c); }
+    f.replaceWith(fig);
+  });
+  root.querySelectorAll('ul.gallery').forEach(g => {
+    const box = mk('div', 'zw-gal');
+    g.querySelectorAll('li.gallerybox').forEach(li => { const im = li.querySelector('img'); if (!im) return; const fig = mk('figure', 'zw-fig zw-c'); fig.appendChild(im);
+      const t = li.querySelector('.gallerytext'); if (t && t.textContent.trim()) { const c = mk('figcaption'); c.innerHTML = t.innerHTML; fig.appendChild(c); } box.appendChild(fig); });
+    g.replaceWith(box);
+  });
+  // data tables scroll sideways; layout tables keep plain cells
+  root.querySelectorAll('table').forEach(t => { if (t.className === 'zw-ibt') return;
+    const data = /wikitable|sortable/.test(t.className); t.className = data ? 'zw-tab' : 'zw-plain';
+    if (data) wrap(t, mk('div', 'zw-scroll')); });
+  root.querySelectorAll('.hatnote, .dablink, .rellink').forEach(x => { const d = mk('p', 'zw-hat'); d.innerHTML = x.innerHTML; x.replaceWith(d); });
+  root.querySelectorAll('.templatequote, blockquote').forEach(x => { const q = mk('blockquote'); q.innerHTML = x.innerHTML; x.replaceWith(q); });
+  // citations: small markers in the text, the list itself sits in the collapsed References section
+  root.querySelectorAll('.mw-ref, sup.reference').forEach(r => { const a = r.querySelector('a'); if (!a) { r.remove(); return; } const s = mk('sup', 'zw-ref'); a.textContent = a.textContent.replace(/[\[\]]/g, ''); s.appendChild(a); r.replaceWith(s); });
+  root.querySelectorAll('.zw-ref').forEach(r => { const p = r.previousSibling; if (p && p.nodeType === 1 && p.classList.contains('zw-ref')) r.classList.add('zw-adj'); });
+  root.querySelectorAll('ol.references').forEach(o => o.className = 'zw-notes');
+  // sections: plain headed sections; reference-type sections fold away
+  [...root.querySelectorAll('details')].reverse().forEach(d => {
+    const sum = d.querySelector(':scope > summary'); const h = sum && sum.querySelector('h2,h3,h4,h5,h6');
+    const name = (h || sum || {textContent: ''}).textContent.trim();
+    if (h && h.localName === 'h2' && W_MORE.test(name)) {
+      const det = mk('details', 'zw-more'); const s = mk('summary'); s.textContent = name; if (h.id) s.id = h.id; det.appendChild(s);
+      sum.remove(); while (d.firstChild) det.appendChild(d.firstChild); d.replaceWith(det); return;
+    }
+    const sec = mk('section'); if (sum) { if (h) sec.appendChild(h); sum.remove(); }
+    while (d.firstChild) sec.appendChild(d.firstChild); d.replaceWith(sec);
+  });
+  // links: articles in the file open here, outside links open a new tab, red links are plain text
+  root.querySelectorAll('a').forEach(a => {
+    const h = a.getAttribute('href');
+    if (!a.childNodes.length) { a.remove(); return; }
+    if (!h || a.classList.contains('new')) { a.replaceWith(...a.childNodes); return; }
+    if (h.startsWith('#')) { a.setAttribute('href', '#w-' + h.slice(1)); return; }
+    if (/^(https?:)?\/\//.test(h)) { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener noreferrer'); a.className = 'zw-ext'; return; }
+    const p = wikiResolve(path, h); if (p && wTitleBad(p.split('/').pop())) { a.replaceWith(...a.childNodes); return; }
+    if (p) { a.removeAttribute('href'); a.setAttribute('data-wp', p); a.setAttribute('tabindex', '0'); } else a.replaceWith(...a.childNodes);
+  });
+  // images: remember the path, load later; drawings get a light card so dark lines stay visible
+  root.querySelectorAll('img').forEach(im => { const p = wikiResolve(path, im.getAttribute('src') || ''); if (!p) { im.remove(); return; }
+    const w = +im.getAttribute('width'), hh = +im.getAttribute('height'), draw = im.getAttribute('data-file-type') === 'drawing' || /\.(svg|png)(\.webp)?$/i.test(p) && im.getAttribute('data-file-type') !== 'bitmap';
+    [...im.attributes].forEach(x => im.removeAttribute(x.name));
+    im.setAttribute('data-wimg', p); im.setAttribute('alt', ''); if (w && hh) { im.setAttribute('width', w); im.setAttribute('height', hh); }
+    if (draw) im.className = 'zw-draw'; });
+  // the whitelist: anything not listed is unwrapped, only our own classes and safe attributes survive
+  const ATTR = /^(id|colspan|rowspan|scope|alt|width|height|href|target|rel|data-wp|data-wimg|data-tex|open|title|start|reversed|type|tabindex|class)$/;
+  const walk = el => { [...el.children].forEach(c => {
+    walk(c);
+    if (!W_TAGS.has(c.localName)) { c.replaceWith(...c.childNodes); return; }
+    [...c.attributes].forEach(a => { const n = a.name, v = a.value;
+      if (!ATTR.test(n) || /javascript:|data:/i.test(v) && n !== 'data-tex' || n === 'href' && !/^(#w-|https?:\/\/|\/\/)/.test(v)) c.removeAttribute(n);
+      else if (n === 'id') c.id = 'w-' + v;
+      else if (n === 'class') { const k = v.split(/\s+/).filter(x => /^zw-/.test(x)).join(' '); if (k) c.className = k; else c.removeAttribute('class'); } });
+  }); };
+  walk(root);
+  root.querySelectorAll('p,span,div,section').forEach(x => { if (!x.textContent.trim() && !x.querySelector('img,[data-tex],br,table')) x.remove(); });
+  let body = root.innerHTML;
+  // a home page that's just a list of article links becomes a tidy grid of links
+  if (doc.body && /article-list-home/.test(doc.body.className)) body = body.replace(/<ul/, '<ul class="zw-list"');
+  return {title, body};
+}
+function wikiResolve(from, u){
+  if (!u || /^(https?:|data:|mailto:|#|\/\/|javascript:)/i.test(u)) return null;
+  const parts = from.split('/').slice(0, -1); let raw = u.split('#')[0].split('?')[0]; try { raw = decodeURIComponent(raw); } catch(e) {}
+  raw.split('/').forEach(s => { if (s === '..') parts.pop(); else if (s && s !== '.') parts.push(s); }); return parts.join('/');
+}
 async function showArticle(box, path){
-  box.innerHTML = '<div class="muted small">Loading…</div>';
+  const panel = box.closest('.pb') || box;
+  box.innerHTML = '<div class="muted small zw-load">Loading…</div>';
   const r = await Wiki.get(path); if (!r) { box.innerHTML = '<div class="muted">Couldn\'t find that page in the file.</div>'; return; }
-  wikiHist.push(path);
-  let html = new TextDecoder().decode(r.data);
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  const dir = p => p.split('/').slice(0, -1);
-  const resolveFrom = (from, u) => { if (!u || /^(https?:|data:|mailto:|#|\/\/)/.test(u)) return null; const parts = dir(from); let raw = u.split('#')[0].split('?')[0]; try { raw = decodeURIComponent(raw); } catch(e) {}
-    raw.split('/').forEach(s => { if (s === '..') parts.pop(); else if (s && s !== '.') parts.push(s); }); return parts.join('/'); };
-  const resolve = u => resolveFrom(path, u);
-  const b64 = d => { let s = ''; for (let i = 0; i < d.length; i += 0x8000) s += String.fromCharCode.apply(null, d.subarray(i, i + 0x8000)); return btoa(s); };
-  // the ZIM's own stylesheets, inlined in order (that's what makes infoboxes, galleries and references look like Wikipedia)
-  const css = [];
-  for (const l of [...doc.querySelectorAll('link[rel=stylesheet][href]')]) {
-    const p = resolve(l.getAttribute('href')); if (!p) continue;
-    try { const g = await Wiki.get(p); if (g) css.push(new TextDecoder().decode(g.data).replace(/url\(\s*(['"]?)(?!data:)[^)'"]*\1\s*\)/g, 'none')); } catch(e) {}
+  if (wikiHist[wikiHist.length - 1] !== path) wikiHist.push(path);
+  const doc = new DOMParser().parseFromString(new TextDecoder().decode(r.data), 'text/html');
+  const {title, body} = wikiBuild(doc, path);
+  const score = wSafe() ? wScore((doc.body || doc.documentElement).textContent || '') : 0;
+  if (wSafe() && (wTitleBad(title) || score >= 8)) {
+    box.innerHTML = `<div class="wart zw-hidden"><h1 class="zw-title">Hidden in school mode</h1><p class="muted">This article is mostly adult content, so school mode keeps it out. The file itself isn't changed. You can turn school mode off at the bottom of this panel.</p></div>`; return;
   }
-  const inlineStyles = [...doc.querySelectorAll('style')].map(n => n.textContent);
-  doc.querySelectorAll('script,link,style,iframe,object,embed').forEach(n => n.remove());
-  const imgs = [...doc.querySelectorAll('img')].slice(0, 200);
-  await Promise.all(imgs.map(async im => { const p = resolve(im.getAttribute('src') || ''); im.removeAttribute('srcset'); im.removeAttribute('loading'); if (!p) { im.remove(); return; } try { const g = await Wiki.get(p); if (g && g.data.length < 3000000) im.src = `data:${g.mime || 'image/webp'};base64,${b64(g.data)}`; else im.remove(); } catch(e) { im.remove(); } }));
-  doc.querySelectorAll('a[href]').forEach(a => { const h = a.getAttribute('href'); if (h.startsWith('#')) return; const p = resolve(h); if (p) a.setAttribute('data-zb', p); else if (/^(https?:)?\/\//.test(h)) a.setAttribute('data-ext', '1'); });
-  const body = doc.body ? doc.body.innerHTML : html;
-  const theme = prefs.wikiTheme || (document.documentElement.classList.contains('light') ? 'light' : 'dark');
-  const f = document.createElement('iframe'); f.className = 'wframe'; f.setAttribute('sandbox', 'allow-scripts');
-  f.srcdoc = `<!doctype html><html class="zb-${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${css.join('\n')}</style><style>${inlineStyles.join('\n')}</style><style>${WIKI_CSS}</style></head><body>${body}<scr${''}ipt>document.addEventListener('click',function(e){var a=e.target.closest('a');if(!a)return;var h=a.getAttribute('href')||'';if(h.charAt(0)==='#'){e.preventDefault();var t=document.getElementById(decodeURIComponent(h.slice(1)));if(t){var d=t.closest('details');if(d)d.open=true;t.scrollIntoView({behavior:'smooth'});}return;}e.preventDefault();if(a.dataset.zb)parent.postMessage({zbwiki:a.dataset.zb},'*');});</scr${''}ipt></body></html>`;
-  const bar = document.createElement('div'); bar.className = 'row small'; bar.style.margin = '0 0 6px';
-  bar.innerHTML = `<span class="muted">Offline Wikipedia</span><span class="spacer"></span><button class="btn sm ghost" data-wt>${theme === 'dark' ? '☀ Light page' : '☾ Dark page'}</button>`;
-  bar.querySelector('[data-wt]').onclick = () => { prefs.wikiTheme = theme === 'dark' ? 'light' : 'dark'; savePrefs(); wikiHist.pop(); showArticle(box, path); };
-  box.innerHTML = ''; box.appendChild(bar); box.appendChild(f);
-  const onMsg = e => { if (e.source !== f.contentWindow || !e.data || !e.data.zbwiki) return; window.removeEventListener('message', onMsg); showArticle(box, e.data.zbwiki); };
-  window.addEventListener('message', onMsg);
+  wikiUrls.forEach(u => URL.revokeObjectURL(u)); wikiUrls = []; if (wikiObs) wikiObs.disconnect();
+  box.innerHTML = `<article class="wart"><h1 class="zw-title">${esc(title)}</h1><nav class="zw-toc" hidden></nav><div class="md zw-body">${body}</div></article>`;
+  const art = box.firstElementChild;
+  art.querySelectorAll('[data-tex]').forEach(s => { s.innerHTML = texHtml(esc(s.getAttribute('data-tex')), s.classList.contains('zw-texd')); });
+  // contents: a row of chips to jump between sections
+  const hs = [...art.querySelectorAll('.zw-body > section > h2, .zw-body > h2, .zw-more > summary')].filter(h => h.id);
+  if (hs.length > 2) { const toc = art.querySelector('.zw-toc'); toc.hidden = false;
+    toc.innerHTML = hs.map(h => `<button class="chip" data-wj="${esc(h.id)}">${esc(h.textContent.trim())}</button>`).join(''); }
+  // a first paragraph, so the lead reads like our intros
+  const lead = art.querySelector('.zw-body > p, .zw-body > section > p'); if (lead) lead.classList.add('zw-lead');
+  const load = async im => { const p = im.getAttribute('data-wimg'); im.removeAttribute('data-wimg');
+    try { const g = await Wiki.get(p); if (!g || g.data.length > 4e6) { im.remove(); return; } const u = URL.createObjectURL(new Blob([g.data], {type: g.mime || 'image/webp'})); wikiUrls.push(u); im.src = u; } catch(e) { im.remove(); } };
+  if (score >= 2) art.querySelectorAll('img[data-wimg]').forEach(im => { const n = document.createElement('span'); n.className = 'zw-noimg'; n.textContent = 'Picture hidden in school mode'; im.replaceWith(n); });
+  const imgs = [...art.querySelectorAll('img[data-wimg]')];
+  if ('IntersectionObserver' in window) { wikiObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { wikiObs.unobserve(e.target); load(e.target); } }), {root: panel === box ? null : panel, rootMargin: '600px'}); imgs.forEach(im => wikiObs.observe(im)); }
+  else imgs.forEach(load);
+  art.addEventListener('click', e => {
+    const j = e.target.closest('[data-wj], a[href^="#w-"]'); if (!j) return; e.preventDefault();
+    const id = j.dataset.wj || decodeURIComponent(j.getAttribute('href').slice(1));
+    const t = art.querySelector('#' + CSS.escape(id)); if (!t) return;
+    const d = t.closest('details'); if (d) d.open = true;
+    t.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+  });
+  art.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('a[data-wp]')) e.target.click(); });
+  panel.scrollTop = 0;
 }
 
 /* make-a-module page: maker.js */

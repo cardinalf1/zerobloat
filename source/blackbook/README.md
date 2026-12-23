@@ -20,4 +20,4 @@ The files under `src/` come from Blackbook (MIT, see `LICENSE`), commit `3ba9a8f
 
 - One-module tests, kinds `rw1` and `math1`: `types/test.ts`, `services/test/flow.ts`, `services/test/preflight.ts`, `stores/testStore.ts`.
 - Wording that named Blackbook's own settings or features: `CalculatorPanel.tsx`, `TestRoom.tsx`.
-- The zoom figure hides at 100%: `TestRoomHeader.tsx`. Class names for the phone layout: `SplitPanes.tsx`.
+- Class names for the phone layout: `SplitPanes.tsx`.

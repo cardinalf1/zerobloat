@@ -156,6 +156,19 @@ function addModule(m, bundled){
   if (bundled) m._bundled = true;
   if (i < 0) { modules.push(m); return 'added'; }
   const old = modules[i];
+  // a module sent in parts (Gemini, ChatGPT): every part has the same id and a "part" number, and each one joins the module already here
+  if (m.part != null && !bundled) {
+    const byId = new Map(old.chapters.map((c, k) => [c.id, k]));
+    m.chapters.forEach(c => { if (byId.has(c.id)) old.chapters[byId.get(c.id)] = c; else old.chapters.push(c); });
+    const terms = new Set((old.glossary || []).map(g => String(g.term).toLowerCase()));
+    (m.glossary || []).forEach(g => { if (!terms.has(String(g.term).toLowerCase())) (old.glossary = old.glossary || []).push(g); });
+    const units = new Map((old.syllabus || []).map(u => [u.unit, u]));
+    (m.syllabus || []).forEach(u => { const o = units.get(u.unit); if (!o) (old.syllabus = old.syllabus || []).push(u); else if (u.in_module) o.in_module = true; });
+    (m.priorities || []).forEach(p => { (old.priorities = old.priorities || []).some(q => q.topic === p.topic && q.chapter === p.chapter) || old.priorities.push(p); });
+    ['about', 'exam', 'title'].forEach(k => { if (!old[k] && m[k]) old[k] = m[k]; });
+    old.version = m.version || old.version; old._bundled = false;
+    return 'joined (part ' + m.part + ')';
+  }
   if (bundled && old._bundled === false) return 'kept';          // user replaced it on purpose
   if (bundled && String(old.version||'') === String(m.version||'')) return 'same';
   modules[i] = m; return 'updated';
@@ -510,6 +523,7 @@ function viewChapter(m, c, sid){
   nav.innerHTML = (prev ? `<a class="btn" href="#/m/${m.id}/c/${c.id}/${prev.id}">◂ ${esc(prev.title)}</a>` : '<span></span>') +
     `<button class="btn ${done?'ok':''}" data-act="read">${done ? '✓ Done, ate' : 'Mark as done'}</button>` +
     (next ? `<a class="btn pri" data-act="readnext" href="#/m/${m.id}/c/${c.id}/${next.id}">${esc(next.title)} ▸</a>` : `<a class="btn pri" data-act="readnext" href="#/m/${m.id}/mug/${c.id}">Mug ts up ▸</a>`);
+  const ten = bbLessonEnd(m, c, s); if (ten) nav.prepend(ten);
   art.appendChild(nav);
   nav.addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (!a) return;
     if (a.dataset.act === 'read') { if (P.read[rk(s)]) delete P.read[rk(s)]; else P.read[rk(s)] = Date.now(); saveProgress(); route(); }
@@ -674,6 +688,7 @@ function runSession(m, items, label, opts = {}){
     $('#fb').innerHTML = `<div class="verdict ${v[0]}">${v[1]} <span class="small muted" style="font-weight:400">· ${fmtT(a.timeMs)}${a.changes?` · changed ${a.changes}×`:''}</span></div>` +
       (q.kind === 'mcq' && q.feedback && q.feedback[a.resp] ? `<div class="md small" style="margin-top:8px">${md(q.feedback[a.resp])}</div>` : '') +
       (q.solution ? `<div class="sol"><div class="lbl">Solution</div><div class="md">${qfmt(q, q.solution)}</div></div>` : '') +
+      (opts.drill ? bbMiss(m, items[i].c, q, a) : '') +
       `<div class="row" style="margin-top:14px"><button class="btn pri" data-x="next">${i+1 < items.length ? 'Next ▸' : 'See results'} <span class="kbd">↵</span></button></div>`;    if (q.desmos) { const r = $('#fb .row:last-child'); r.parentNode.insertBefore(desmosBlock(Object.assign({title: 'See it on the graph'}, q.desmos)), r); }
   }
   app().onclick = e => {
@@ -688,7 +703,7 @@ function runSession(m, items, label, opts = {}){
     if (x.dataset.x === 'flag') { const k = aKey(items[i].c._mid || m.id, items[i].q.id); if (P.flags[k]) delete P.flags[k]; else P.flags[k] = Date.now(); saveProgress(); x.textContent = P.flags[k] ? '⚑ Flagged' : '⚐ Flag'; }
   };
   document.onkeydown = e => {
-    if (e.target.id === 'ans' || (e.target.closest && e.target.closest('.zpanel'))) return;   // typing in the calculator is not answering
+    if (e.target.id === 'ans' || (e.target.closest && e.target.closest('.zpanel, .bbmiss'))) return;   // typing in the calculator is not answering
     const k = e.key.toLowerCase();
     if (st.grade && ['1','2','3'].includes(k)) return st.grade([0,.5,1][+k-1]);
     if (st.kind === 'mcq' && !st.done) { const idx = 'abcdefgh'.indexOf(k) >= 0 ? 'abcdefgh'.indexOf(k) : (/^[1-8]$/.test(k) ? +k-1 : -1); if (idx >= 0 && idx < (items[i].q.options||[]).length) return pick(idx); }
@@ -706,7 +721,7 @@ function showResults(m, res, sess){
     <div class="stat"><div class="k">Avg time</div><div class="v">${fmtT(s.avg)}</div></div></div>`;
   h += res.map((a, k) => { const c = chapOfA(m, a), q = c && c.questions.find(x => x.id === a.qid); if (!q) return '';
     const icon = a.score >= 1 ? (a.hesitant ? '<span style="color:var(--warn)">◐</span>' : '<span style="color:var(--ok)">●</span>') : (a.score > 0 ? '<span style="color:var(--warn)">◑</span>' : '<span style="color:var(--bad)">○</span>');
-    return `<details class="log"><summary>${icon}<span style="flex:1">${k+1}. ${esc(qPlain(q).slice(0,110))}</span><span class="small muted">${fmtT(a.timeMs)} · ${esc(a.conf)}${a.changes?` · ${a.changes} change${a.changes>1?'s':''}`:''}</span></summary><div class="body">${qReview(q, a)}</div></details>`; }).join('');
+    return `<details class="log"><summary>${icon}<span style="flex:1">${k+1}. ${esc(qPlain(q).slice(0,110))}</span><span class="small muted">${fmtT(a.timeMs)} · ${esc(a.conf)}${a.changes?` · ${a.changes} change${a.changes>1?'s':''}`:''}</span></summary><div class="body">${qReview(q, a)}${bbMiss(m, c, q, a)}</div></details>`; }).join('');
   const redo = res.filter(a => a.score < 1 || a.hesitant);
   h += relearn(m, res);
   h += `<div class="row" style="margin-top:20px">${redo.length ? '<button class="btn pri" data-act="redo">Run back the '+redo.length+' you fumbled</button>' : ''}<a class="btn" href="#/m/${m.id}/practice">Fresh set</a><a class="btn" href="#/m/${m.id}/stats">All the stats</a></div></div>`;
@@ -725,12 +740,13 @@ function qReview(q, a){
 /* ---------- analytics view ---------- */
 function viewStats(m, cid){
   crumbs([['Library','#/'],[modTitle(m),'#/m/'+m.id],['Analytics']]);
-  const atts = attemptsFor(m, cid);
+  const atts = bbStatAtts(m, attemptsFor(m, cid));
   const s = summarise(atts);
   const sessions = P.sessions.filter(x => x.mid === m.id || (m._mids || []).includes(x.mid));
   let h = modHeader(m) + moduleTabs(m, 'stats');
   h += `<div class="chips" style="margin-bottom:16px">${['', ...m.chapters.map(c=>c.id)].map(id => `<a class="chip ${id===(cid||'')?'on':''}" href="#/m/${m.id}/stats${id?'/'+id:''}">${id ? esc(chapById(m,id).title) : 'Whole module'}</a>`).join('')}</div>`;
-  if (!atts.length) { app().innerHTML = h + `<div class="empty">No practice yet. Reading isn\'t revising. <a href="#/m/${m.id}/practice${cid?'/'+cid:''}">Start a set</a>, coward.</div>`; return; }
+  h += bbStatsTabs(m); const more = bbStatsBody(m, cid, atts);
+  if (!atts.length) { app().onclick = null; app().innerHTML = h + (more || `<div class="empty">No practice yet. Reading isn\'t revising. <a href="#/m/${m.id}/practice${cid?'/'+cid:''}">Start a set</a>, coward.</div>`); return; }
   const lat = Object.values(latestByQ(atts));
   const ls = summarise(lat);
   h += `<div class="stats">
@@ -740,6 +756,7 @@ function viewStats(m, cid){
     <div class="stat"><div class="k">How often you wobbled</div><div class="v" style="color:var(--warn)">${pct(s.hes,s.n)}%</div></div>
     <div class="stat"><div class="k">Avg time / Q</div><div class="v">${fmtT(s.avg)}</div></div>
     <div class="stat"><div class="k">Total time</div><div class="v">${fmtT(s.time)}</div></div></div>`;
+  h += more;
   // ---- why you lose marks
   const slowT = a => (a.slowMs || HES_SLOW[a.kind] || 60000);
   const cat = a => a.score >= 1 ? (a.hesitant ? 'shaky' : 'solid') : a.score > 0 ? 'partly' : (a.timeMs < slowT(a) * 0.3 ? 'rushed' : 'stuck');
@@ -770,7 +787,7 @@ function viewStats(m, cid){
   if (!cid) h += '<h2>Chapter by chapter</h2><div class="card">' + leg + m.chapters.map(c => hb(esc(c.title), lat.filter(a => chapOfA(m, a) === c))).join('') + '</div>';
   h += '<h2>By question type</h2><div class="card">' + leg + ['mcq','numerical','short','long'].filter(k => atts.some(a => a.kind === k)).map(k => hb(k, atts.filter(a => a.kind === k))).join('') + '</div>';
   const byConf = ['sure','unsure','guess'].filter(k => atts.some(a => a.conf === k));
-  h += '<h2>Are you as smart as you think</h2><div class="card"><div class="small muted" style="margin-bottom:6px">How often you are right when you say you are sure / unsure / guessing. If “sure” is below ~90%, you\'re overconfident. Slow the heck down on those.</div>' + byConf.map(k => { const x = summarise(atts.filter(a => a.conf === k)); return `<div class="hbar"><span>${k}</span><div class="t"><i style="width:${pct(x.score,x.n)}%;background:var(--acc)"></i></div><span class="small muted">${pct(x.score,x.n)}% right · ${x.n}</span></div>`; }).join('') +
+  if (byConf.length) h += '<h2>Are you as smart as you think</h2><div class="card"><div class="small muted" style="margin-bottom:6px">How often you are right when you say you are sure / unsure / guessing. If “sure” is below ~90%, you\'re overconfident. Slow the heck down on those.</div>' + byConf.map(k => { const x = summarise(atts.filter(a => a.conf === k)); return `<div class="hbar"><span>${k}</span><div class="t"><i style="width:${pct(x.score,x.n)}%;background:var(--acc)"></i></div><span class="small muted">${pct(x.score,x.n)}% right · ${x.n}</span></div>`; }).join('') +
     `<div class="hbar"><span>changed answer</span><div class="t"><i style="width:${pct(summarise(atts.filter(a=>a.changes>0)).score, atts.filter(a=>a.changes>0).length)}%;background:var(--acc2)"></i></div><span class="small muted">${pct(summarise(atts.filter(a=>a.changes>0)).score, atts.filter(a=>a.changes>0).length)}% right · ${atts.filter(a=>a.changes>0).length}</span></div></div>`;
   // trend
   const ss = sessions.map(se => ({se, a: atts.filter(a => a.sid === se.id)})).filter(o => o.a.length).slice(-20);
@@ -808,7 +825,8 @@ function exportAll(){
 }
 function mergeProgress(src){
   const ids = new Set(P.attempts.map(a => a.id)); let added = 0;
-  (src.attempts||[]).forEach(a => { if (!ids.has(a.id)) { P.attempts.push(a); added++; } });
+  const mine = {}; P.attempts.forEach(a => { mine[a.id] = a; });
+  (src.attempts||[]).forEach(a => { if (!ids.has(a.id)) { P.attempts.push(a); added++; } else if ((a.whyAt||0) > (mine[a.id].whyAt||0)) { mine[a.id].whyAt = a.whyAt; if (a.why) mine[a.id].why = a.why; else delete mine[a.id].why; } });
   const sids = new Set(P.sessions.map(s => s.id)); (src.sessions||[]).forEach(s => { if (!sids.has(s.id)) P.sessions.push(s); });
   Object.entries(src.read||{}).forEach(([k,v]) => { P.read[k] = P.read[k] || v; });
   Object.entries(src.mug||{}).forEach(([k,v]) => { if (!P.mug[k] || (v.last||0) > (P.mug[k].last||0)) P.mug[k] = v; });

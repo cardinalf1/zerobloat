@@ -144,13 +144,45 @@ The app groups every module with the same `board` + `class` + `subject` into one
 | `basis` | `title`, `head`: [Basis, A, B], `rows`: [[basis, a, b]] | Distinguish-between drill: recall the bases first, then each side. |
 
 **`interactive` rules**
-- It runs in a sandboxed iframe (`allow-scripts` only): no network, no CDNs, no `localStorage`, no access to the parent page. Everything is inline. Plain SVG or canvas with vanilla JS works best.
-- Palette: background `#15171e` (or transparent), text `#ecebe4`, muted `#a3a6b3`, grid `#2a2e3b`. Curves: blue `#7aa7ff` (demand / AR), coral `#ff8f6b` (supply / cost), violet `#b49cff` (marginal curves), mint `#63d9a8`, sky `#5cc8e8`. Highlighter yellow `#f2d24b` for the equilibrium or the one thing to notice. Font: `Inter, system-ui, sans-serif`.
-- Fill the width (`width:100%`, redraw on resize) and fit inside `height` (usually 380 to 560). Students can expand it to full screen.
-- Put a `predict` block right before it on the same screen (or an `mcq` check right after it). See section 2.
-- Optional: the iframe may call `parent.postMessage({zb: "check", ok: true}, "*")` (or `ok: false`) when the student completes or fails its mission.
-- Make the student **do** something: sliders that shift curves, draggable points, a Play button that steps through stages, a live table that highlights the current row, a readout that names the current stage or case (for example "Stage II: diminishing returns").
-- Keep each interactive under about 25 KB, and test the JS mentally for errors. A broken one shows a blank box.
+- It runs in a sandboxed iframe (`allow-scripts` only): no network, no CDNs, no `localStorage`, no access to the parent page. Everything is inline, in vanilla JS.
+- Put a `predict` block right before it on the same screen (or an `mcq` check right after it): the student commits to a guess, then plays.
+- **Follow the student's theme. Never hard-code colours or fonts.** The app hands every interactive the current theme and updates it live when the student switches (dark or light, Catppuccin, Gruvbox and the rest). Use these CSS variables: `--bg` `--bg2` `--card` `--card2` (surfaces), `--line` `--line2` (grid and borders), `--text` `--strong` `--muted` `--dim` (text), `--acc` (main accent), `--acc-t` (accent as text), `--on-acc` (text on an accent fill), `--ok` `--bad` `--warn`, `--hl` (highlight fill), `--c1` to `--c5` (series colours), `--font` `--display` `--mono` (the theme's fonts) and `--r` (corner radius). In JS, `zb.theme` has the same values in camelCase plus `dark` (true or false), `zb.color(i)` gives series colour i, and `zb.onTheme(fn)` runs `fn` now and again on every switch: redraw canvas or computed colours there.
+- **Write a fragment, not a whole page:** just your elements, a `<style>` and a `<script>`. A fragment gets themed buttons, sliders, inputs, selects and tables for free. (A full `<html>` page also gets the variables and the kit, but no base styles unless it says `<html class="zb-base">`.)
+- **The zb kit** is built in (nothing to import):
+  - `zb.plot(el, {x: [0, 10], y: [0, 100], xLabel, yLabel, height})` draws a themed SVG graph with grid, ticks and axes. On it: `p.curve(f, {label, color: 0..4, dash})`, `p.area(f, g)` (shades between two curves), `p.vline(x, {label})`, `p.hline(y, {label})`, `p.text(x, y, "E")`, and `p.point(x, y, {label, drag: "x" | "y" | "xy", snap, guides: true, onDrag(x, y)})` (`onDrag` may return `[x, y]` to keep the point on a curve). `p.draw(fn)`: `fn` adds the curves and runs on every redraw, so call `p.draw()` after a value changes. `p.ghost()` keeps a faint copy of the current curves: call it just before a change so the old position stays visible.
+  - `zb.slider({label, min, max, step, value, unit, dp, onInput, parent})`, `zb.el(tag, attrs, ...children)`, `zb.check(ok)`.
+  - Layout classes: `zb-grid2` (graph on the left, readouts and controls on the right, stacked on a phone), `zb-row`, `zb-col`, `zb-card`, `zb-big` (a big live number), `zb-tag`, `zb-muted`, `zb-ok`, `zb-bad`, `zb-acc`. Buttons take `class="pri"` (main action) or `class="on"` (selected). A table row with `class="on"` lights up.
+- A small complete example:
+```html
+<div class="zb-grid2"><div id="g"></div>
+  <div class="zb-col"><div class="zb-card"><div class="zb-muted">Price</div><div class="zb-big" id="pe"></div></div><div id="ctl"></div>
+  <p class="zb-muted" id="msg">Push demand up until the price hits 40.</p></div></div>
+<script>
+let a = 70; const D = x => a - x, S = x => 10 + 0.5 * x;
+const p = zb.plot(document.getElementById('g'), {x: [0, 60], y: [0, 100], xLabel: 'Quantity', yLabel: 'Price'});
+const E = p.point(0, 0, {label: (x, y) => 'E (' + x.toFixed(0) + ', ' + y.toFixed(0) + ')', guides: true});
+p.draw(g => { g.curve(D, {label: 'D', color: 0}); g.curve(S, {label: 'S', color: 1}); E.x = (a - 10) / 1.5; E.y = D(E.x); });
+zb.slider({label: 'Demand', min: 40, max: 120, value: a, parent: document.getElementById('ctl'), onInput: v => { p.ghost(); a = v; show(); }});
+function show(){ p.draw(); const pe = document.getElementById('pe'); pe.textContent = E.y.toFixed(1);
+  const hit = Math.abs(E.y - 40) < 0.6; pe.className = 'zb-big' + (hit ? ' zb-ok' : ''); if (hit) zb.check(true); }
+show();
+</script>
+```
+- **Pick the interaction that fits the idea, and vary it.** Don't ship a chapter of identical slider-and-curve widgets. Choose from:
+  1. *Hit the target*: drag a curve or point until a condition holds ("drag supply right until price falls to 40"), then `zb.check(true)`.
+  2. *Scrub or play through a process*: a timeline or Play/Step buttons through stages (stages of production, a reaction mechanism, a proof, a loop running), pausing at the key moment.
+  3. *Guess, then reveal*: the student drags where they think the curve or point goes, then the true one draws in and the gap is shown.
+  4. *Build the diagram*: snap labels, axes, curves or parts into place, with examiner-style feedback for each mistake.
+  5. *Balance*: two sides that must match (MC = MR, moments about a pivot, a budget line), with a needle or scale that settles.
+  6. *Compare*: two panels side by side (short run vs long run, before vs after a tax, series vs parallel) driven by one control.
+  7. *Run it many times*: a simulation with randomness that builds a histogram or a running average (probability, sampling, half-life).
+  8. *Spot the mistake*: a worked diagram or calculation with one planted error to click.
+  9. *Arrange on a picture*: order or place things on a visual (events on a timeline, curves by where they bottom out, organs in a system).
+  10. *Manipulatives*: number lines, area and bar models, algebra tiles, circuit builders, ray diagrams, titration curves, trace tables that step with highlighted code.
+- **Make it look good.** One focal point: the graph or picture takes most of the width, with readouts and controls beside it. Big live numbers in `zb-big`. Labels sit on the curves, never in a legend. Keep one colour per concept across a chapter (demand is always `color: 0`, supply `1`, marginal curves `2`). Highlight the one thing to notice with `--hl` or `--acc`, and everything else stays calm. Animate changes smoothly (CSS transitions or `requestAnimationFrame`) rather than jumping, and respect `prefers-reduced-motion`. Nothing under 12px, rounded corners from `--r`, generous spacing, and it must work 320px wide.
+- **Feedback while they play:** readouts change as they drag, a readout turns `zb-ok` when they reach the target, and `zb.check(true)` (or `zb.check(false)` on a clearly wrong final answer) fires once when the mission is done. The first line on screen is the mission.
+- Fill the width and redraw on resize (the kit's graph does this itself). Pick a `height` that fits the content (usually 380 to 560); students can expand it to full screen.
+- Keep each interactive under about 30 KB. Read the JS through for errors before handing over: a broken one shows an empty box.
 
 **`plot`**
 ```json

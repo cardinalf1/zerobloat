@@ -63,7 +63,7 @@ function mergeSubject(key, ms){
   const S = {id: 's.' + key, _subject: true, _mods: ms, _mids: ms.map(m => m.id), _ckey: {}, board: f.board, class: f.class, subject: f.subject || f.title || f.id,
     chapters: [], syllabus: [], priorities: [], glossary: [], version: ms.map(m => m.version).join(' + ')};
   S.title = S.subject;
-  ['exam', 'paper', 'study_plan', 'source_note'].forEach(k => { const m = ms.find(x => x[k]); if (m) S[k] = m[k]; });
+  ['exam', 'paper', 'study_plan', 'source_note', 'exam_mode'].forEach(k => { const m = ms.find(x => x[k]); if (m) S[k] = m[k]; });
   S._notes = ms.filter(m => m.about).map(m => ({title: m.title || m.id, md: m.about}));
   const seen = {};
   ms.forEach(m => (Array.isArray(m.syllabus) ? m.syllabus : []).forEach(u => { const k = slug(u.unit || u.title); if (seen[k]) { seen[k].in_module = seen[k].in_module || !!u.in_module; return; } seen[k] = {...u}; S.syllabus.push(seen[k]); }));
@@ -339,7 +339,7 @@ function toast(msg, ms=2600){ const t = document.createElement('div'); t.classNa
 function crumbs(parts){ $('#crumbs').innerHTML = parts.map(p => p[1] ? `<a href="${p[1]}">${esc(p[0])}</a>` : `<span>${esc(p[0])}</span>`).join('<span class="sep">/</span>'); }
 function modal(html){ const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="box">${html}</div>`; m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); }); document.body.appendChild(m); return m; }
 function moduleTabs(m, on){
-  const t = [['Chapters',''],['Syllabus','syllabus'],['What to study first','marks'],['Mug ts up','mug'],['Practice','practice'],['Stats','stats']];
+  const t = [['Chapters',''],['Syllabus','syllabus'],['What to study first','marks'],['Mug ts up','mug'],[bbOn(m) ? 'Blackbook' : 'Practice','practice'],['Stats','stats']];
   return '<div class="tabs">' + t.map(([n,k]) => `<a href="#/m/${m.id}${k?'/'+k:''}" class="${on===k?'on':''}">${n}</a>`).join('') + '</div>';
 }
 function modTitle(m){ return m.title || m.subject || m.id; }
@@ -549,19 +549,25 @@ function viewPractice(m, cid){
 }
 const HES_SLOW = {mcq:40000, numerical:90000, short:120000, long:300000};
 const slowFor = (q, kind) => q.expected_latency_ms || q.slowMs || HES_SLOW[kind || q.kind] || 60000;
-function runSession(m, items, label){
-  const sess = {id: uid(), mid: m.id, ts: Date.now(), qids: items.map(o => o.q.id), label: label || ''}; lock(true);
-  const results = [];
-  let i = 0, st = null, tick = null;
+/* opts (Blackbook drills): drill = save the spot so it can be resumed, end = hold every answer back until the results,
+   limitMs = a countdown for the whole set (it keeps counting past zero), resume = the saved spot */
+function runSession(m, items, label, opts = {}){
+  const back = opts.resume;
+  const sess = {id: back ? back.sid : uid(), mid: m.id, ts: back ? back.ts : Date.now(), qids: items.map(o => o.q.id), label: label || ''}; lock(true);
+  const results = back ? P.attempts.filter(a => a.sid === back.sid) : [];
+  let i = back ? back.i : 0, st = null, tick = null;
+  const used = () => results.reduce((s, a) => s + a.timeMs, 0);
+  const spot = () => { if (!opts.drill) return; P.open = {sid: sess.id, ts: sess.ts, i, label: sess.label, refs: items.map(({c, q}) => [c._mid || m.id, c._cid || c.id, q.id]), opts: {drill: true, end: !!opts.end, limitMs: opts.limitMs || 0}}; saveProgress(); };
+  const clock = ms => { if (!opts.limitMs) return fmtT(ms); const left = opts.limitMs - used() - ms, s = Math.floor(Math.abs(left) / 1000); return (left < 0 ? 'over by ' : '') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   function finish(){
-    clearInterval(tick); document.onkeydown = null; lock(false);
-    sess.end = Date.now(); sess.n = results.length; if (results.length) P.sessions.push(sess); saveProgress();
+    clearInterval(tick); document.onkeydown = null; allowCalc(false); lock(false);
+    sess.end = Date.now(); sess.n = results.length; if (results.length) P.sessions.push(sess); if (opts.drill) delete P.open; saveProgress();
     showResults(m, results, sess);
   }
   function show(){
     clearInterval(tick);
     if (i >= items.length) return finish();
-    const {c, q} = items[i];
+    const {c, q} = items[i], math = bbOn(m) && bbSec(c) === 'math'; spot(); allowCalc(math);
     const kind = q.kind === 'numeric' ? 'numerical' : q.kind;
     st = {t0: performance.now(), first: null, changes: 0, sel: null, done: false, kind};
     const flagged = !!P.flags[aKey(items[i].c._mid || m.id, q.id)];
@@ -572,12 +578,12 @@ function runSession(m, items, label){
       <div class="row" style="margin-top:12px" id="sub"><button class="btn pri" data-c="sure">Submit · sure <span class="kbd">↵</span></button><button class="btn" data-c="unsure">Submit · unsure</button><button class="btn ghost" data-c="guess">Guess</button></div>`;
     else body = `<textarea id="ans" placeholder="Write or outline your answer (optional), then reveal and mark yourself. Honestly. No “close enough”."></textarea>
       <div class="row" style="margin-top:12px" id="sub"><button class="btn pri" data-c="sure">Reveal · I know this</button><button class="btn" data-c="unsure">Reveal · unsure</button><button class="btn ghost" data-c="guess">Reveal · no idea</button></div>`;
-    app().innerHTML = `<div class="qwrap${q.passage ? ' split' : ''}"><div class="qhead"><span>${esc(c.title)}</span><div class="qprog bar"><i style="width:${pct(i,items.length)}%"></i></div><span>${i+1} / ${items.length}</span><span id="clk" class="mono">0s</span><button class="btn sm ghost" data-x="flag" title="Flag for later">${flagged?'⚑ Flagged':'⚐ Flag'}</button><button class="btn sm ghost" data-x="end">End</button></div>
+    app().innerHTML = `<div class="qwrap${q.passage ? ' split' : ''}"><div class="qhead"><span>${esc(c.title)}</span><div class="qprog bar"><i style="width:${pct(i,items.length)}%"></i></div><span>${i+1} / ${items.length}</span><span id="clk" class="mono">${clock(0)}</span>${math ? '<button class="btn sm ghost" data-x="calc" title="Desmos">Calculator</button><button class="btn sm ghost" data-x="ref">Reference</button>' : ''}<button class="btn sm ghost" data-x="flag" title="Flag for later">${flagged?'⚑ Flagged':'⚐ Flag'}</button><button class="btn sm ghost" data-x="end">End</button></div>
       <div class="row small" style="margin-bottom:8px">${q.marks?`<span class="pill">${q.marks} mark${q.marks>1?'s':''}</span>`:''}${lvPill(q)}<span class="pill">${kind === 'numerical' && q.accepted ? 'grid-in' : esc(kind)}</span>${q.source?`<span class="pill ${isPYQ(q)?'acc':''}">${esc(q.source)}</span>`:''}</div>
       ${q.passage ? `<div class="qcols"><div class="qpass md">${qfmt(q, q.passage)}</div><div>` : ''}<div class="stem md">${qfmt(q, q.stem)}</div>${q.blocks ? '<div id="qb"></div>' : ''}<div id="qbody">${body}</div><div id="fb"></div>${q.passage ? '</div></div>' : ''}</div>`;
     window.scrollTo(0, 0);
     if (q.blocks) q.blocks.forEach(b => $('#qb').appendChild(renderBlock(b)));
-    tick = setInterval(() => { const e = $('#clk'); if (e) e.textContent = fmtT(performance.now() - st.t0); }, 1000);
+    tick = setInterval(() => { const e = $('#clk'); if (e) e.textContent = clock(performance.now() - st.t0); }, 1000);
     const f = $('#num') || $('#ans'); if (f) { f.addEventListener('input', () => { if (st.first == null) st.first = performance.now() - st.t0; }); if (f.id === 'num') f.focus(); }
   }
   function pick(k){ if (st.done) return; if (st.first == null) st.first = performance.now() - st.t0; if (st.sel != null && st.sel !== k) st.changes++; st.sel = k;
@@ -595,7 +601,7 @@ function runSession(m, items, label){
       else if (q.accepted) { resp = $('#num').value.trim(); score = gridOk(q, resp) ? 1 : 0; $('#num').disabled = true; }
       else { const v = parseFloat(String($('#num').value).replace(/,/g,'')); resp = isNaN(v) ? null : v; const tol = q.tolerance != null ? q.tolerance : Math.max(1e-9, Math.abs(q.answer)*0.005); score = resp != null && Math.abs(resp - q.answer) <= tol ? 1 : 0; $('#num').disabled = true; }
       const a = {...base, score, resp, hesitant: hes()}; record(a);
-      feedback(a, q);
+      if (opts.end) { i++; show(); } else feedback(a, q);
     } else {
       // self-graded: reveal model answer, then ask for grade
       st.done = true;
@@ -607,7 +613,7 @@ function runSession(m, items, label){
       return;
     }
   }
-  function record(a){ st.done = true; P.attempts.push(a); results.push(a); saveProgress(); }
+  function record(a){ st.done = true; if (opts.drill) a.mode = 'drill'; P.attempts.push(a); results.push(a); if (P.open && opts.drill) P.open.i = i + 1; saveProgress(); }
   function feedback(a, q){
     clearInterval(tick);
     $('#sub').innerHTML = '';
@@ -625,10 +631,11 @@ function runSession(m, items, label){
     const x = e.target.closest('[data-x]'); if (!x) return;
     if (x.dataset.x === 'next') { i++; show(); }
     if (x.dataset.x === 'end') finish();
+    if (x.dataset.x === 'calc') openPanel('graph'); if (x.dataset.x === 'ref') openPanel('ref');
     if (x.dataset.x === 'flag') { const k = aKey(items[i].c._mid || m.id, items[i].q.id); if (P.flags[k]) delete P.flags[k]; else P.flags[k] = Date.now(); saveProgress(); x.textContent = P.flags[k] ? '⚑ Flagged' : '⚐ Flag'; }
   };
   document.onkeydown = e => {
-    if (e.target.id === 'ans') return;
+    if (e.target.id === 'ans' || (e.target.closest && e.target.closest('#panel'))) return;   // typing in the calculator is not answering
     const k = e.key.toLowerCase();
     if (st.grade && ['1','2','3'].includes(k)) return st.grade([0,.5,1][+k-1]);
     if (st.kind === 'mcq' && !st.done) { const idx = 'abcdefgh'.indexOf(k) >= 0 ? 'abcdefgh'.indexOf(k) : (/^[1-8]$/.test(k) ? +k-1 : -1); if (idx >= 0 && idx < (items[i].q.options||[]).length) return pick(idx); }
@@ -691,11 +698,7 @@ function viewStats(m, cid){
   let mGot = 0, mMax = 0; lat.forEach(a => { const q = qOf(a); const mk = +(q && q.marks) || 1; mMax += mk; mGot += mk * a.score; });
   h += `<div class="card block row" style="gap:18px"><div><div class="small muted">If the exam were today (your latest try at each question, weighted by marks)</div><div style="font:800 34px var(--display)">${+mGot.toFixed(1)} <span class="muted" style="font-size:20px">/ ${mMax}</span></div></div><div class="spacer"></div><div class="bar" style="width:260px;height:8px"><i style="width:${pct(mGot,mMax)}%"></i></div><b>${pct(mGot,mMax)}%</b></div>`;
   // ---- due for review (spaced repetition)
-  const byQ = {}; atts.forEach(a => (byQ[a.qid] = byQ[a.qid] || []).push(a));
-  const now = Date.now(), DAY = 864e5, due = [];
-  Object.values(byQ).forEach(list => { list.sort((a,b) => a.ts - b.ts); const L = list[list.length-1]; let streak = 0; for (let i = list.length-1; i >= 0 && list[i].score >= 1 && !list[i].hesitant; i--) streak++;
-    const slowish = L.score >= 1 && L.kind === 'mcq' && L.timeMs > 6000;   // right but over 6 s: comes back at half the interval
-    const next = streak ? L.ts + DAY * Math.pow(2.5, streak - 1) * (slowish ? 0.5 : 1) : L.ts; if (next <= now) due.push(L); });
+  const due = dueList(atts);
   h += `<h2>Due for review <span class="small muted">(${due.length})</span></h2><div class="card block row"><div class="small muted" style="flex:1">Wrong or shaky ones come back right away. Clean ones come back after 1, 2.5, 6 days and so on, so you revise right before you'd forget.</div>${due.length ? `<button class="btn pri" data-act="due">Review ${due.length} now</button>` : '<span class="small" style="color:var(--ok)">Nothing due. Go touch grass.</span>'}</div>`;
   // ---- activity heatmap (12 weeks)
   const days = {}; const bump = t => { const k = new Date(t).toDateString(); days[k] = (days[k]||0) + 1; };
@@ -757,6 +760,7 @@ function mergeProgress(src){
   Object.entries(src.read||{}).forEach(([k,v]) => { P.read[k] = P.read[k] || v; });
   Object.entries(src.mug||{}).forEach(([k,v]) => { if (!P.mug[k] || (v.last||0) > (P.mug[k].last||0)) P.mug[k] = v; });
   Object.assign(P.flags, src.flags||{});
+  P.notes = P.notes || {}; Object.entries(src.notes||{}).forEach(([k,v]) => { if (!P.notes[k] || (v.ts||0) > (P.notes[k].ts||0)) P.notes[k] = v; });
   P.lx = P.lx || {}; Object.entries(src.lx||{}).forEach(([k,v]) => { if (!P.lx[k] || (v.last||0) > (P.lx[k].last||0)) P.lx[k] = v; });
   P.attempts.sort((a,b) => a.ts - b.ts);
   return added;
@@ -783,10 +787,11 @@ async function importText(text, name){
 async function importFile(f){
   if (/\.zbdict$/i.test(f.name)) { const b = new Uint8Array(await f.arrayBuffer()); await DB.set('dictpack', b); DICT = null; dictLoading = null; const d = await loadDict(); toast(d ? `Dictionary installed: ${Object.keys(d.words).length.toLocaleString()} words. Double-click any word to look it up.` : 'That dictionary file is busted.'); return; }
   if (/\.zim$/i.test(f.name)) return connectZim(f);
+  if (/\.blackbook$/i.test(f.name)) return importBlackbook(f);
   if (/\.js$/i.test(f.name)) { try { await Dz.fromFile(f); toast('Desmos saved. Graphs and the calculator work offline now.'); } catch(e) { toast(e.message); } return; }
   return importText(await f.text(), f.name);
 }
-function pickFile(){ const i = document.createElement('input'); i.type = 'file'; i.accept = '.zerobloat,.zbmod,.json,.zbdict,.zim,.js,application/json'; i.multiple = true;
+function pickFile(){ const i = document.createElement('input'); i.type = 'file'; i.accept = '.zerobloat,.blackbook,.zbmod,.json,.zbdict,.zim,.js,application/json'; i.multiple = true;
   i.onchange = async () => { for (const f of i.files) await importFile(f); }; i.click(); }
 function bindDrop(el){ if (!el) return;
   el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over'); });
@@ -811,6 +816,7 @@ function route(){
       if (sub === 'syllabus') return viewSyllabus(m);
       if (sub === 'marks') return viewMarks(m);
       if (sub === 'mug') return viewMug(m, parts[3]);
+      if (bbOn(m) && (sub === 'practice' || sub === 'bb')) return sub === 'bb' ? viewBlackbook(m, parts[3], parts[4]) : viewBlackbook(m, 'drill', parts[3]);
       if (sub === 'practice') return viewPractice(m, parts[3]);
       if (sub === 'stats') return viewStats(m, parts[3]);
       if (sub === 'c') { const c = chapById(m, parts[3]); if (!c) return viewModule(m); return viewChapter(m, c, parts[4]); }
@@ -824,6 +830,8 @@ function globalKeys(e){
   const art = $('#art'); if (art && art._screenKeys && !e.target.closest('input,textarea,iframe') && !e.metaKey && !e.ctrlKey && !e.altKey) art._screenKeys(e);
 }
 document.addEventListener('click', e => {
+  // a link to the page you're already on still has to work: after a set, "Fresh set" points at the same address
+  const same = e.target.closest('a[href^="#/"]'); if (same && same.getAttribute('href') === location.hash && !e.defaultPrevented) { e.preventDefault(); route(); return; }
   const a = e.target.closest('[data-act]'); if (!a) return;
   if (a.dataset.act === 'export') exportAll();
   if (a.dataset.act === 'import' || a.dataset.act === 'restore') pickFile();

@@ -53,7 +53,7 @@ function viewHome(){
   if (!subs.length) h += `<section class="starter"><h2>Get your first subject in</h2><div class="starts">
       <a class="start" href="#/make"><b>Build one with AI</b><span>Answer a few questions about your class and subject. You get one prompt to paste into Claude, ChatGPT or Gemini.</span></a>
       <button class="start" data-act="import"><b>I have a module file</b><span>A <code>.zbmod.json</code> from a friend or a teacher.</span></button>
-      <button class="start" data-act="restore"><b>Restore a backup</b><span>A <code>.zerobloat</code> file with your modules and progress.</span></button></div></section>`;
+      <button class="start" data-act="restore"><b>Restore a backup</b><span>A <code>.zerobloat</code> file, or a <code>.blackbook</code> save.</span></button></div></section>`;
   const byClass = {};
   subs.forEach(m => { const k = [m.board, clsName(m.class)].filter(Boolean).join(' · ') || 'Other'; (byClass[k] = byClass[k] || []).push(m); });
   Object.entries(byClass).forEach(([k, list]) => {

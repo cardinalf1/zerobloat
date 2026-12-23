@@ -2,6 +2,9 @@
 let prefs = {panel: 'pop', history: []};
 function savePrefs(){ DB.set('prefs', prefs); }
 let LOCK = false;                       // true during practice sessions and flashcard drills
+let CALC_OK = false;                    // true while an SAT Math question is up: the calculator and reference tabs still open
+const CALC_TABS = [['graph','Graph'],['calc','Calculator'],['ref','Reference']];
+function allowCalc(on){ if (CALC_OK && !on && LOCK) closePanel(); CALC_OK = on; }
 function lock(on){ LOCK = on; document.body.classList.toggle('locked', on); if (on) closePanel(); const s = $('#search'); if (s) s.placeholder = on ? 'Search is off. Eyes on the question.' : 'Search anything  ( / )'; }
 
 /* ---------- glossary ---------- */
@@ -94,7 +97,7 @@ function placePanel(){
   if (window.Dz) Dz.resize();
 }
 function openPanel(tab, arg){
-  if (LOCK) { toast('Nope. Search and side apps are off until you finish. No peeking.'); return; }
+  if (LOCK && !(CALC_OK && CALC_TABS.some(t => t[0] === tab))) { toast('Nope. Search and side apps are off until you finish. No peeking.'); return; }
   panelTab = tab || panelTab; panelArg = arg;
   const p = $('#panel'); p.hidden = false;
   renderPanel(); placePanel();
@@ -103,7 +106,8 @@ function closePanel(){ const p = $('#panel'); if (!p) return; if (window.Dz) Dz.
 function renderPanel(){
   const p = $('#panel');
   if (window.Dz) Dz.park();
-  const tabs = [['search','Search'],['dict','Dictionary'],['wiki','Wikipedia'],['graph','Graph'],['calc','Calculator']];
+  const tabs = LOCK ? CALC_TABS : [['search','Search'],['dict','Dictionary'],['wiki','Wikipedia'],['graph','Graph'],['calc','Calculator']];
+  if (!LOCK && panelTab === 'ref') tabs.push(['ref','Reference']);
   p.innerHTML = `<div class="ph" title="Drag to move. Drop on the left or right edge to pin."><div class="ptabs">${tabs.map(([k,n]) => `<button class="${panelTab===k?'on':''}" data-pt="${k}">${n}</button>`).join('')}${panelTab==='term'?'<button class="on">Term</button>':''}</div>
     <span class="pmodes" role="group" aria-label="Where the panel sits"><button data-pm="left" title="Pin to the left">◧</button><button data-pm="pop" title="Float as a popup">❐</button><button data-pm="right" title="Pin to the right">◨</button></span><button class="btn sm ghost" data-pc title="Close (Esc)">✕</button></div><div class="pb"></div>
     <div class="pgrip" title="Drag to resize"></div><div class="pcorner" title="Drag to resize"></div>`;
@@ -112,6 +116,7 @@ function renderPanel(){
   if (panelTab === 'search') searchPage(pb, panelArg);
   if (panelTab === 'dict') dictPage(pb, panelArg);
   if (panelTab === 'wiki') wikiPage(pb, panelArg);
+  if (panelTab === 'ref') refPage(pb);
   if (panelTab === 'graph' || panelTab === 'calc') desmosPage(pb, panelTab, panelArg);
   placePanel();
 }

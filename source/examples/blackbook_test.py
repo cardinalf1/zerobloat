@@ -61,7 +61,8 @@ async def main():
             await go('/practice/bou'); await pg.wait_for_selector('#bbform'); check('chapter link preselects the skill', await pg.get_attribute('[data-g=ch][data-v=bou]', 'aria-pressed') == 'true')
             await go('/bb/notes'); await pg.wait_for_selector('#nt-lin1'); await pg.fill('#nt-lin1', 'my note'); await pg.wait_for_timeout(300); check('note saved', await P("P.notes['sat-digital/lin1'].text") == 'my note')
             # another subject keeps plain Practice
-            await pg.evaluate("location.hash = '#/m/isc-xii-economics/practice'"); await pg.wait_for_selector('[data-act=go]'); check('other subjects unchanged', 'Practice' in await pg.inner_text('.tabs'))
+            if await pg.evaluate("__zb.modules().some(m => m.id === 'isc-xii-economics')"):
+                await pg.evaluate("location.hash = '#/m/isc-xii-economics/practice'"); await pg.wait_for_selector('[data-act=go]'); check('other subjects unchanged', 'Practice' in await pg.inner_text('.tabs'))
         else:
             raw = open(SAVE, 'rb').read(); import zipfile, io
             z = json.loads(zipfile.ZipFile(io.BytesIO(raw)).read('progress.json')); want = [a for a in z['attempts'] if a['status'] == 'final' and a['response']]

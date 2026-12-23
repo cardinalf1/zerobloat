@@ -211,6 +211,24 @@ All optional. Use them for maths-heavy or passage-based exams (the SAT module do
 - `"uid"` on a question: its id in Blackbook, so imported history finds it. Test mode only uses questions that have a `uid`, `"fmt": "html"` and either four options or `accepted`, in chapters with `skill` and `domain`; `level` and `band` (1 to 7) set the difficulty mix and the score estimate.
 - Lesson ids: `start` is the first lesson "Learn this" opens for a skill, and ids beginning with `hard` are offered for hard questions. `"uid_aliases": {"old uid": "question id"}` at the top level covers removed duplicates.
 
+## Question banks
+
+The SAT module that ships with the app has lessons and no practice questions. Add your own bank with **Add a bank** in the Blackbook tab, or drop the file on the Library page. It is saved in that browser and kept when the lessons update. Three files work: a `.blackbook` save that has questions in it, Blackbook's `question_bank.json`, or a bank you write yourself:
+
+```json
+{"kind": "zerobloat-bank", "questions": [
+  {"skill": "BOU", "level": "medium", "band": 4, "fmt": "html",
+   "passage": "<p>…</p>", "stem": "<p>Which choice …?</p>", "options": ["…", "…", "…", "…"], "answer": 2, "solution": "<p>…</p>"},
+  {"skill": "H.A.", "level": "easy", "stem": "If $3x = 12$, what is $x$?", "accepted": ["4"], "solution": "Divide by 3."}
+]}
+```
+
+- `skill` (required): a chapter's `skill` code or its `id`. Questions with no matching chapter are left out.
+- `answer` is the index of the right option. Grid-ins use `accepted` (a list of strings) or a number in `answer`.
+- `id` is optional but worth setting: it links saved answers to the question, and adding the same id twice does nothing.
+- Drills take both plain (Markdown and `$…$`) and `"fmt": "html"` questions (maths as `\(…\)`). Test mode takes only `html` ones, with exactly four options or `accepted`, and a full test needs enough of them in every domain and level.
+- Only add questions you have the right to use, and don't share a copy of the app with someone else's bank in it.
+
 ## Glossary (term links)
 
 Add a top-level `glossary` so the app can hyperlink terms everywhere: hover shows `def`, click opens a term page with `md`.

@@ -83,7 +83,7 @@ const bbResume = (m, o) => runSession(m, o.items, o.label, {...o.opts, resume: o
 
 /* ---------- the tab ---------- */
 function bbNav(m, on){
-  return `<div class="bbnav chips">${[['', 'Drill'], ['test', 'Test'], ['mistakes', 'Mistakes'], ['past', 'Past drills'], ['notes', 'My rules notes']].map(([k, n]) => `<a class="chip ${on === k ? 'on' : ''}" href="#/m/${esc(m.id)}/bb${k ? '/' + k : ''}">${n}</a>`).join('')}<span class="spacer"></span><button class="btn sm ghost" data-act="import">Open a .blackbook file</button></div>`;
+  return `<div class="bbnav chips">${[['', 'Drill'], ['test', 'Test'], ['mistakes', 'Mistakes'], ['past', 'Past drills'], ['notes', 'My rules notes']].map(([k, n]) => `<a class="chip ${on === k ? 'on' : ''}" href="#/m/${esc(m.id)}/bb${k ? '/' + k : ''}">${n}</a>`).join('')}<span class="spacer"></span><button class="btn sm ghost" data-act="import">Add a bank or .blackbook file</button></div>`;
 }
 const bbUrgent = a => a.score < 1 ? 0 : a.hesitant ? 1 : 2;   // wrong first, then shaky, then clean ones about to fade
 function viewBB(m, cid){
@@ -150,13 +150,13 @@ function viewBBPast(m){
 /* one short note per skill: the rule you keep forgetting, in your own words */
 function viewBBNotes(m){
   crumbs([['Library', '#/'], [modTitle(m), '#/m/' + m.id], ['Blackbook', `#/m/${m.id}/bb`], ['My rules notes']]);
-  const N = P.notes = P.notes || {}, sk = bbSkills(m), has = sk.filter(c => N[ck(m, c)]?.text), rest = sk.filter(c => !N[ck(m, c)]?.text);
+  const N = P.notes = P.notes || {}, sk = m.chapters.filter(c => c.skill && bbSec(c)), has = sk.filter(c => N[ck(m, c)]?.text), rest = sk.filter(c => !N[ck(m, c)]?.text);
   const row = c => `<div class="card block bbnote"><label for="nt-${esc(c.id)}"><b>${esc(c.title)}</b></label><a class="small" href="#/m/${m.id}/c/${c.id}">Open the lesson</a><textarea id="nt-${esc(c.id)}" data-nc="${esc(c.id)}" maxlength="2000" placeholder="The rule, in your words">${esc(N[ck(m, c)]?.text || '')}</textarea></div>`;
   app().innerHTML = modHeader(m) + moduleTabs(m, 'practice') + bbNav(m, 'notes') + `<p class="muted">Write the rule you keep breaking. Saved as you type.</p>${has.map(row).join('')}
     <details class="about" ${has.length ? '' : 'open'}><summary>Add a note for another skill</summary>${rest.map(row).join('')}</details>`;
   app().oninput = e => { const id = e.target.dataset.nc; if (!id) return; N[ck(m, chapById(m, id))] = {text: e.target.value, ts: Date.now()}; saveProgress(); };
 }
-function viewBlackbook(m, sub, arg){ return sub === 'test' ? (arg ? viewBBReport(m, arg) : viewBBTest(m)) : sub === 'mistakes' ? viewBBMistakes(m) : sub === 'past' ? viewBBPast(m) : sub === 'notes' ? viewBBNotes(m) : viewBB(m, sub === 'drill' ? arg : null); }
+function viewBlackbook(m, sub, arg){ if (!bbHasQ(m) && sub !== 'notes') return viewBBBare(m, ['test', 'mistakes', 'past'].includes(sub) ? sub : ''); return sub === 'test' ? (arg ? viewBBReport(m, arg) : viewBBTest(m)) : sub === 'mistakes' ? viewBBMistakes(m) : sub === 'past' ? viewBBPast(m) : sub === 'notes' ? viewBBNotes(m) : viewBB(m, sub === 'drill' ? arg : null); }
 
 /* ---------- the reference sheet (Math) ---------- */
 function refPage(pb){
@@ -220,12 +220,14 @@ function fromBlackbook(p, m){
 }
 async function importBlackbook(f){
   const m = modules.find(bbOn);
-  if (!m) return toast('Import the SAT module first, then open this file. Your answers need questions to attach to.', 5000);
+  if (!m) return toast('Add the SAT module first, then open this file. Your answers need questions to attach to.', 5000);
   try {
-    const z = await unzipSome(await f.arrayBuffer(), ['progress.json']);
-    if (!z['progress.json']) return toast('That file has no Blackbook progress in it. A question bank on its own can\'t be opened here; the SAT module already has the questions.', 6000);
+    const z = await unzipSome(await f.arrayBuffer(), ['progress.json', 'question_bank.json']);
+    if (!z['progress.json'] && !z['question_bank.json']) return toast('That file has no Blackbook questions or progress in it.', 5000);
+    let bank = null; if (z['question_bank.json']) { const t = toast('Reading the question bank…', 60000); try { bank = await addBank(m, JSON.parse(z['question_bank.json']).questions || []); } finally { t.remove(); } }
+    if (!z['progress.json']) { toast(bkSay(bank), 6000); return route(); }
     const r = fromBlackbook(JSON.parse(z['progress.json']), m), n = mergeProgress(r); saveProgress();
     const odd = r.skipped.unknown ? ` ${r.skipped.unknown} were for questions this module doesn't have.` : '';
-    toast(n ? `${n} answers in from Blackbook, across ${r.sessions.length} drills.${odd}` : `Nothing new in there. You already have all ${r.attempts.length} answers.${odd}`, 5000); route();
+    toast((bank && bank.added ? `${bank.added.toLocaleString()} questions added. ` : '') + (n ? `${n} answers in from Blackbook, across ${r.sessions.length} drills.${odd}` : `Nothing new in there. You already have all ${r.attempts.length} answers.${odd}`), 5000); route();
   } catch (e) { toast(e instanceof SyntaxError ? 'That .blackbook file is damaged.' : e.message, 5000); }
 }

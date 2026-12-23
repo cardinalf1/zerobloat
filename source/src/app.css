@@ -991,3 +991,4 @@ html{scroll-behavior:smooth;scroll-padding-top:80px}
 .zw-list a:hover{border-color:var(--acc);background:var(--bg2)}
 .zw-load{padding:20px 0}
 .zw-noimg{display:block;font-size:12px;color:var(--dim);border:1px dashed var(--line2);border-radius:calc(var(--r)*.6);padding:14px;text-align:center}
+.bbbare{max-width:720px}.bbbare h2{margin:6px 0 10px;border:0;padding:0}.bbbare .row{margin:16px 0}

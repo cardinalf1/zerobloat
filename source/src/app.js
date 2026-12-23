@@ -97,8 +97,61 @@ function normaliseModule(m){
   });
   return m;
 }
+
+/* ---------- answer order ----------
+   AI-written modules love putting the right answer second (and the right chain link first). On import every
+   multiple-choice thing (practice MCQs, lesson checks, predict gates, faded steps, chain slots) gets its options
+   reordered with a shuffle seeded by its own text, so the order is the same on every device and every reload.
+   Options that point at other options ("both A and B", "all of the above") or explanations that name a letter
+   ("Choice B is correct") stay as written. Done once per module (m._mixed); saved answers are remapped to match. */
+const MIX_KEEP = /\b(all|none|both|neither) of (the )?(above|these|them)\b|\b(both|either|neither|only)\s*\(?[A-H]\)?\s*(and|or|nor)\s*\(?[A-H]\b|\b[A-H] and [A-H]\b|^\s*\(?[A-H]\)?\s*(only|alone)\b/i;
+const MIX_LETTER = /\b(choice|option|answer)s?\s*\(?[A-H]\)?(?![a-z])|\(\s*[A-H]\s*\)/;
+function seededPerm(n, seed){
+  let h = 2166136261 >>> 0; for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  const rnd = () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
+  const p = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } return p;
+}
+function mixOne(o, seed){
+  if (!o || !Array.isArray(o.options) || o.options.length < 2 || typeof o.answer !== 'number' || o._perm) return null;
+  if (o.fmt === 'html' || o.keepOrder) return null;
+  const opts = o.options.map(x => typeof x === 'string' ? x : JSON.stringify(x));
+  if (opts.some(x => MIX_KEEP.test(x))) return null;
+  const talk = [o.solution, o.reveal, o.explanation, o.md, ...(Array.isArray(o.feedback) ? o.feedback : [])].filter(x => typeof x === 'string').join('\n');
+  if (MIX_LETTER.test(talk)) return null;
+  const p = seededPerm(o.options.length, seed + '|' + opts.join('|'));
+  o.options = p.map(i => o.options[i]);
+  if (Array.isArray(o.feedback) && o.feedback.length === p.length) o.feedback = p.map(i => o.feedback[i]);
+  o.answer = p.indexOf(o.answer); o._perm = p;
+  return p;
+}
+function mixModule(m){
+  if (m._mixed) return {};
+  const qperm = {};
+  const blocks = (bs, seed) => (bs || []).forEach((b, k) => {
+    if (!b || typeof b !== 'object') return;
+    const s = seed + '/' + k;
+    if (['mcq', 'check', 'predict'].includes(b.type)) mixOne(b, s);
+    if (Array.isArray(b.slots)) b.slots.forEach((x, j) => mixOne(x, s + '/s' + j));
+    if (Array.isArray(b.steps)) b.steps.forEach((x, j) => x && typeof x === 'object' && mixOne(x, s + '/t' + j));
+    if (Array.isArray(b.blocks)) blocks(b.blocks, s);
+  });
+  (m.chapters || []).forEach(c => {
+    (c.submodules || []).forEach(sm => blocks(sm.blocks, m.id + '/' + c.id + '/' + sm.id));
+    (c.questions || []).forEach(q => { if (q.kind === 'mcq') { const p = mixOne(q, m.id + '/' + q.id); if (p) qperm[(c._cid || c.id) + '|' + q.id] = p; } blocks(q.blocks, m.id + '/' + q.id); });
+  });
+  m._mixed = 1;
+  return qperm;
+}
+/* saved MCQ answers from before the shuffle point at the old order: move them to the new one */
+function remapAttempts(mid, qperm){
+  if (!P || !P.attempts || !Object.keys(qperm).length) return 0;
+  let n = 0;
+  P.attempts.forEach(a => { if (a.mid !== mid || typeof a.resp !== 'number') return; const p = qperm[a.cid + '|' + a.qid]; if (p && p[a.resp] !== undefined) { a.resp = p.indexOf(a.resp); n++; } });
+  return n;
+}
 function addModule(m, bundled){
   normaliseModule(m);
+  if (!m._mixed) { const qp = mixModule(m); if (P && modules.some(x => x.id === m.id && !x._mixed)) remapAttempts(m.id, qp); }
   const i = modules.findIndex(x => x.id === m.id);
   if (bundled) m._bundled = true;
   if (i < 0) { modules.push(m); return 'added'; }
@@ -842,6 +895,7 @@ async function boot(){
   await DB.open();
   modules = (await DB.get('modules')) || [];
   P = (await DB.get('progress')) || blankProgress();
+  { let mixed = 0; modules.forEach(m => { if (m._mixed) return; normaliseModule(m); remapAttempts(m.id, mixModule(m)); mixed++; }); if (mixed) { await DB.set('modules', modules); await DB.set('progress', P); } }
   const hidden = (await DB.get('hiddenBundled')) || [];
   let bundled = [];
   try { const el = document.getElementById('zb-bundled'); if (el) bundled = JSON.parse(el.textContent); } catch(e) { console.error('bundled modules unreadable', e); }

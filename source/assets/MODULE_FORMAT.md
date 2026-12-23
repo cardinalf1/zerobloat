@@ -203,6 +203,7 @@ Export writes `zerobloat-YYYY-MM-DD.zerobloat`, plain JSON:
 Restoring merges: modules are added or replaced by id, attempts are deduplicated by id.
 
 ## Checklist for an AI writing a module
+- **Spread the right answers.** In every set of options (practice MCQs, `mcq`/`check`/`predict` blocks, `faded` step choices, `chain` slot choices) put the correct one in a different position each time, roughly evenly across A, B, C and D over a chapter. Never default to the second option, and never make the first chain choice always right. Write each set, then shuffle it and set `answer` to the new index (move `feedback[]` with the options). The app also reshuffles options when it shows them, unless they say things like "both A and B" or the solution names a letter, so don't refer to options by letter.
 - **Optional Desmos (app 1.2+):** you can use a `desmos` block for a live Desmos graph in a lesson, or add `"desmos": {"expressions": [...], "bounds": {...}}` to a question so its solution shows the graph. Use it where it helps (inequalities, regressions, families of curves, transformations, "solve it in Desmos" methods). Don't force it.
 1. Stick to the syllabus the user gives. Copy syllabus wording verbatim into `syllabus` / chapter `syllabus`.
 2. Keep ids stable and lowercase-with-dashes. Bump `version` on every change.

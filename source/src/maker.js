@@ -81,6 +81,8 @@ function mkPrompt(a){
   if (a.voice === 'clean') L.push('Use the voice in rule 2 of the instructions: funny and classroom-clean.');
   if (a.voice === 'plain') L.push('Replace rule 2 of the instructions with this: plain, friendly and clear, with short sentences and no jokes. Everything else about definitions, mug answers and model answers stays as written. Ignore the "voice pass" in the workflow.');
   if (a.voice === 'genz') L.push('Replace rule 2 of the instructions with the rule below. Because of it, skip the language check at the end of the section 5 validator. Every other check stays.', '', String(embedded('zb-voice') || '').trim());
+  L.push('', '## Answer positions');
+  L.push('Spread the correct answers: in every MCQ, check, predict gate, faded step and chain slot, put the right option in a different position each time, roughly evenly across A, B, C and D. Do not default to the second option or make the first choice always right. Shuffle each set of options after writing it and set `answer` to the new index, moving `feedback` with the options. The validator rejects modules where one position holds more than 40% of the answers.');
   L.push('', '## Desmos (optional)');
   L.push('zeroBloat has Desmos built in. If a live graph would make something click (sliders on a family of curves, inequalities, regressions, transformations, or a question that is fastest to solve by graphing), you may use the `desmos` block or a question\'s `desmos` field described in the instructions. It is optional: only use it where it helps.');
   L.push('', '## How to hand it back');

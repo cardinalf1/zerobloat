@@ -141,11 +141,11 @@ function viewBBReport(m, tid){
       <div class="bbcols"><div class="card"><b>By topic</b>${bars(s.byDomain)}</div><div class="card"><b>By skill, weakest first</b>${bars(s.bySkill)}</div></div>`;
     s.modules.forEach(x => { h += `<h3>Module ${x.moduleNumber}, question by question</h3>` + x.report.items.map(it => { const o = at.get(it.questionId);
       const icon = it.correct ? '<span style="color:var(--ok)">●</span>' : it.response == null ? '<span style="color:var(--muted)">–</span>' : '<span style="color:var(--bad)">○</span>';
-      return `<details class="log" data-q="${esc(it.questionId)}" data-r="${esc(it.response == null ? '' : it.response)}"><summary>${icon}<span style="flex:1">${it.index + 1}. ${o ? esc(qPlain(o.q).slice(0, 110)) : 'No longer in this module'}</span><span class="small muted">${it.flagged ? '⚑ ' : ''}${it.response == null ? 'blank · ' : ''}${fmtT(it.activeMs)}</span></summary><div class="body"></div></details>`; }).join(''); });
+      return `<details class="log" ${it.correct ? 'data-ok="1"' : ''} data-q="${esc(it.questionId)}" data-r="${esc(it.response == null ? '' : it.response)}"><summary>${icon}<span style="flex:1">${it.index + 1}. ${o ? esc(qPlain(o.q).slice(0, 110)) : 'No longer in this module'}</span><span class="small muted">${it.flagged ? '⚑ ' : ''}${it.response == null ? 'blank · ' : ''}${fmtT(it.activeMs)}</span></summary><div class="body"></div></details>`; }).join(''); });
   });
   const miss = r.sections.flatMap(s => s.modules.flatMap(x => x.report.items.filter(it => !it.correct).map(it => at.get(it.questionId)))).filter(Boolean);
   h += relearn(m, P.attempts.filter(a => a.sid === tid)) + `<div class="row" style="margin-top:20px">${miss.length ? `<button class="btn pri" data-act="redo">Drill the ${miss.length} you missed</button>` : ''}<a class="btn" href="#/m/${m.id}/bb/test">Back to tests</a></div>`;
   app().innerHTML = h;
-  $$('details.log', app()).forEach(d => d.addEventListener('toggle', () => { const o = at.get(d.dataset.q), b = $('.body', d); if (!d.open || b.innerHTML || !o) return; b.innerHTML = qReview(o.q, {resp: d.dataset.r === '' ? null : o.q.kind === 'mcq' ? 'ABCD'.indexOf(d.dataset.r) : d.dataset.r}); }));
+  $$('details.log', app()).forEach(d => d.addEventListener('toggle', () => { const o = at.get(d.dataset.q), b = $('.body', d); if (!d.open || b.innerHTML || !o) return; b.innerHTML = qReview(o.q, {resp: d.dataset.r === '' ? null : o.q.kind === 'mcq' ? 'ABCD'.indexOf(d.dataset.r) : d.dataset.r}) + (d.dataset.ok ? '' : bbMiss(m, o.c, o.q, P.attempts.find(a => a.id === `t-${tid}-${o.q.id}`))); }));
   app().onclick = ev => { if (ev.target.closest('[data-act=redo]')) bbStart(m, miss, 'test misses'); };
 }

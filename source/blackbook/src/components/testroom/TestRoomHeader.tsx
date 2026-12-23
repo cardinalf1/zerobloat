@@ -114,7 +114,7 @@ export function TestRoomHeader({
     <header className="relative flex h-16 w-full items-center justify-between border-b border-[#27272A] bg-black px-6 text-white select-none">
       {/* Zoom indicator top-right corner */}
       <div className="absolute top-1 right-2 font-mono text-[10px] text-zinc-500 pointer-events-none">
-        {zoomPercent === 100 ? '' : `${zoomPercent}%`}
+        {zoomPercent}%
       </div>
 
       {/* Left zone: section title & directions toggle */}

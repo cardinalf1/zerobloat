@@ -83,7 +83,7 @@ const bbResume = (m, o) => runSession(m, o.items, o.label, {...o.opts, resume: o
 
 /* ---------- the tab ---------- */
 function bbNav(m, on){
-  return `<div class="bbnav chips">${[['', 'Drill'], ['past', 'Past drills'], ['notes', 'My rules notes']].map(([k, n]) => `<a class="chip ${on === k ? 'on' : ''}" href="#/m/${esc(m.id)}/bb${k ? '/' + k : ''}">${n}</a>`).join('')}<span class="spacer"></span><button class="btn sm ghost" data-act="import">Open a .blackbook file</button></div>`;
+  return `<div class="bbnav chips">${[['', 'Drill'], ['test', 'Test'], ['past', 'Past drills'], ['notes', 'My rules notes']].map(([k, n]) => `<a class="chip ${on === k ? 'on' : ''}" href="#/m/${esc(m.id)}/bb${k ? '/' + k : ''}">${n}</a>`).join('')}<span class="spacer"></span><button class="btn sm ghost" data-act="import">Open a .blackbook file</button></div>`;
 }
 const bbUrgent = a => a.score < 1 ? 0 : a.hesitant ? 1 : 2;   // wrong first, then shaky, then clean ones about to fade
 function bbUpNext(m){
@@ -146,7 +146,7 @@ function viewBB(m, cid){
 function viewBBPast(m){
   crumbs([['Library', '#/'], [modTitle(m), '#/m/' + m.id], ['Blackbook', `#/m/${m.id}/bb`], ['Past drills']]);
   const bySid = {}; attemptsFor(m).forEach(a => (bySid[a.sid] = bySid[a.sid] || []).push(a));
-  const L = P.sessions.filter(s => bySid[s.id]).sort((a, b) => b.ts - a.ts);
+  const L = P.sessions.filter(s => bySid[s.id] && s.mode !== 'test').sort((a, b) => b.ts - a.ts);
   app().innerHTML = modHeader(m) + moduleTabs(m, 'practice') + bbNav(m, 'past') + (L.length ? `<div class="bbpast">${L.map(s => { const x = summarise(bySid[s.id]);
     return `<button class="card" data-sid="${esc(s.id)}"><b>${new Date(s.ts).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'})}</b><span class="muted">${esc(s.label || 'practice')}</span><span class="spacer"></span><span>${+x.score.toFixed(1)} / ${x.n}</span><span class="small muted">${pct(x.score, x.n)}% · ${fmtT(x.avg)} each</span></button>`; }).join('')}</div>`
     : '<div class="empty">No drills yet. The page is as empty as your excuses.</div>');
@@ -161,7 +161,7 @@ function viewBBNotes(m){
     <details class="about" ${has.length ? '' : 'open'}><summary>Add a note for another skill</summary>${rest.map(row).join('')}</details>`;
   app().oninput = e => { const id = e.target.dataset.nc; if (!id) return; N[ck(m, chapById(m, id))] = {text: e.target.value, ts: Date.now()}; saveProgress(); };
 }
-function viewBlackbook(m, sub, arg){ return sub === 'past' ? viewBBPast(m) : sub === 'notes' ? viewBBNotes(m) : viewBB(m, sub === 'drill' ? arg : null); }
+function viewBlackbook(m, sub, arg){ return sub === 'test' ? (arg ? viewBBReport(m, arg) : viewBBTest(m)) : sub === 'past' ? viewBBPast(m) : sub === 'notes' ? viewBBNotes(m) : viewBB(m, sub === 'drill' ? arg : null); }
 
 /* ---------- the reference sheet (Math) ---------- */
 function refPage(pb){

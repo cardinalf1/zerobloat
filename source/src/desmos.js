@@ -75,7 +75,7 @@ const Dz = (() => {
   }
   const each = fn => { $$('.zpanel').forEach(p => { const s = p._dz; if (s) ['graph', 'sci'].forEach(k => s[k] && fn(s[k])); }); inline.forEach(c => fn(c)); };
   return {
-    load, ready: () => !!window.Desmos,
+    load, source, ready: () => !!window.Desmos,
     plain(on){ PLAIN = !!on; this.theme(); },
     park(p){ const pk = park(); (p ? [p] : $$('.zpanel')).forEach(x => { const s = x._dz; if (s) ['graphEl', 'sciEl'].forEach(k => s[k] && s[k].parentNode !== pk && pk.appendChild(s[k])); }); },
     drop(p){ const s = p._dz; if (!s) return; ['graph', 'sci'].forEach(k => { try { if (s[k]) s[k].destroy(); } catch(e) {} }); ['graphEl', 'sciEl'].forEach(k => { const el = s[k]; if (el && el.parentNode) el.parentNode.removeChild(el); }); p._dz = null; },

@@ -4,7 +4,7 @@ usage: blackbook_test.py APP.html                          drills, calculator, r
        add a folder at the end to get screenshots (use '' for no save)   (APP must have the SAT module and Desmos built in)"""
 import sys, json, asyncio, os
 from playwright.async_api import async_playwright
-F, SAVE, OUT = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else ''), (sys.argv[3] if len(sys.argv) > 3 else '.')
+F, SAVE, OUT = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else ''), (sys.argv[3] if len(sys.argv) > 3 else None)
 fails = []
 def check(name, ok, info=''):
     print(('ok   ' if ok else 'FAIL ') + name, info); ok or fails.append(name)
@@ -14,7 +14,8 @@ async def main():
         cx = await b.new_context(viewport={'width': 1360, 'height': 900}); cx.set_default_timeout(8000); pg = await cx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto('file://' + os.path.abspath(F)); await pg.wait_for_function('window.__zb && __zb.modules().length')
-        shot = lambda n, full=False: pg.screenshot(path=f'{OUT}/{n}.png', full_page=full)
+        async def shot(n, full=False):   # only when a folder is given: the pictures show question bank content
+            if OUT: await pg.screenshot(path=f'{OUT}/{n}.png', full_page=full)
         go = lambda h: pg.evaluate("h => { const t = '#/m/sat-digital' + h; if (location.hash === t) dispatchEvent(new Event('hashchange')); else location.hash = t; }", h)
         P = lambda e: pg.evaluate('() => { const P = __zb.progress(); return ' + e + ' }')
         if not SAVE:

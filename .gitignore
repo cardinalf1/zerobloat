@@ -16,3 +16,7 @@ __pycache__/
 *.pyc
 .DS_Store
 node_modules/
+
+# test screenshots (they can show question bank content)
+/bb_*.png
+/tm_*.png

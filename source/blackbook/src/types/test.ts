@@ -7,7 +7,8 @@ import type { ExamPause } from './exam';
 import type { Section } from './sat';
 import type { BreakdownRow, SessionReport } from './session';
 
-export type TestKind = 'full' | 'rw' | 'math';
+/** 'rw1' and 'math1' (zeroBloat addition): one module alone, with no routing and no score. */
+export type TestKind = 'full' | 'rw' | 'math' | 'rw1' | 'math1';
 export type ModuleKey = 'rw1' | 'rw2' | 'math1' | 'math2';
 export type Route = 'easier' | 'harder';
 

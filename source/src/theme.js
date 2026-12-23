@@ -152,6 +152,10 @@ function paint(t){
   st.colorScheme = t.dark ? 'dark' : 'light'; root.dataset.theme = t.id; root.dataset.style = t.style || 'graph'; root.classList.toggle('light', !t.dark);
   cursors(t, cursorOn);
   const mc = document.querySelector('meta[name=theme-color]'); if (mc) mc.content = t.c.bg;
+  /* favicon: the zb mark in this theme's colours */
+  const ic = document.querySelector('link[rel=icon]');
+  if (ic) { const r = t.style === 'brutal' ? 0 : t.style === 'rice' ? 5 : 9;
+    ic.href = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='3' y='3' width='26' height='26' rx='${r}' fill='${t.c.acc}' transform='rotate(-4 16 16)'/><text x='16' y='21.5' text-anchor='middle' font-family='Arial Black,Arial,sans-serif' font-weight='900' font-size='15' letter-spacing='-1' fill='${t.c['on-acc']}'>zb</text></svg>`); }
   try { window.dispatchEvent(new CustomEvent('zb-theme', {detail: t.id})); } catch(e) {}
 }
 function apply(id, opts){

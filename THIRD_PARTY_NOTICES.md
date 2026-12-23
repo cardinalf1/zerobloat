@@ -6,6 +6,8 @@ zeroBloat's own code is released under the GNU GPL v3 (see `LICENSE`). The built
 |---|---|---|
 | libzim (compiled to WebAssembly, from the Kiwix project) | `source/assets/libzim-wasm.js`, `libzim-wasm.wasm` | GPL-3.0, `licenses/GPL-3.0-libzim.txt` |
 | fzstd by Arjun Barrett | `source/assets/fzstd.umd.js` | MIT, `licenses/MIT-fzstd.txt` |
+| KaTeX 0.16.22 by Khan Academy and contributors (code, CSS and maths fonts) | `source/assets/katex/` | MIT, `licenses/MIT-KaTeX.txt` |
+| Blackbook by Blackbook Contributors (its AI coach code, included but switched off; the Blackbook tab also follows its drill rules) | `source/blackbook/`, `source/assets/bb-coach.js` | MIT, `licenses/MIT-Blackbook.txt` |
 | Princeton WordNet 3.0 (converted to `wordnet.zbdict`) | `source/assets/wordnet.zbdict` | WordNet 3.0 licence, `licenses/WordNet-3.0.txt` |
 | Inter and Inter Display by Rasmus Andersson | `source/fonts/Inter*.woff2` | SIL Open Font License 1.1, `licenses/OFL-Inter.txt` |
 | Bricolage Grotesque (variable, by Mathieu Triay) | `source/fonts/BricolageGrotesque-Variable.woff2` | SIL Open Font License 1.1, `licenses/OFL-Bricolage.txt` |

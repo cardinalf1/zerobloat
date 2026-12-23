@@ -70,6 +70,7 @@ The app groups every module with the same `board` + `class` + `subject` into one
 | `steps` | `title`, `steps`: [md, ...] | Reveal one step at a time (derivations, diagram construction). |
 | `interactive` | `title`, `height` (px), `html` | **Preferred for diagrams.** A complete HTML document (CSS + JS inline) run in a sandboxed iframe. |
 | `plot` | see below | Built-in function plotter with sliders, no code. |
+| `desmos` | `title`, `expressions` [Desmos LaTeX or objects], `bounds`, `height`, `caption` | **Optional.** A live Desmos graph inside the lesson, with sliders, plus a button that opens it in the big Desmos graph in the side panel. See below. |
 | `mcq` | `stem`, `options`, `answer` (index), `solution` | Quick inline check inside a lesson. Not recorded in analytics. |
 | `image` | `svg` (inline SVG string) or `src` (data: URI); `caption` | Static figure. Scripts in SVG are stripped. |
 
@@ -88,6 +89,26 @@ The app groups every module with the same `board` + `class` + `subject` into one
   "caption": "markdown" }
 ```
 Expressions use `x`, the param ids, numbers, `+ - * / ^ ( )`, comparisons and `? :`, and `sin cos tan sqrt abs log exp min max pow floor ceil round sign PI E`. Points take expressions of the params only.
+
+**`desmos` (optional, app 1.2+)**
+zeroBloat has Desmos built in: a full graphing calculator and a scientific calculator in the side panel, and live Desmos graphs inside lessons. Use it when it makes something click that a `plot` or `interactive` can't do as well: families of curves with sliders, inequalities and shaded regions, tables of points with a line of best fit, regressions, parametric or polar curves, transformations, `f(x)` vs `f'(x)` side by side, or a question where the fastest method is "type it into Desmos". It's a tool, not a requirement: plenty of lessons need none.
+```json
+{ "type": "desmos", "title": "Where do supply and demand meet?", "height": 380,
+  "expressions": [
+    { "latex": "a=10", "sliderBounds": { "min": "5", "max": "20", "step": "1" } },
+    { "latex": "y=a-x", "color": "#7aa7ff" },
+    { "latex": "y=2+x", "color": "#ff8f6b" },
+    { "latex": "\\left(\\frac{a-2}{2},\\frac{a+2}{2}\\right)", "label": "E", "showLabel": true }
+  ],
+  "bounds": { "left": 0, "right": 20, "bottom": 0, "top": 20 },
+  "caption": "Drag `a` and watch E slide along supply." }
+```
+- `expressions` are Desmos LaTeX (escape backslashes in JSON: `\\frac`, `\\left(`). A plain string works too: `"y=x^2"`. Objects take any Desmos expression field: `latex`, `color`, `sliderBounds`, `hidden`, `label`, `showLabel`, `lineStyle` (`"DASHED"`), `points`, `lines`. A table is `{ "type": "table", "columns": [ { "latex": "x_1", "values": ["1","2","3"] }, { "latex": "y_1", "values": ["2","4","5"] } ] }`.
+- `bounds` sets the visible window. `height` is 240 to 640 px (default 380). `"list": false` hides the expression list, `"lock": true` stops panning.
+- Single-letter slider names (`a`, `k`) or subscripts (`P_1`). Desmos treats `ab` as `a*b`.
+- Same learning rules as `plot`: a `predict` before it (or an `mcq` after), one idea per graph, labels on the graph.
+- Any `plot` block also gets an "Open in Desmos" button automatically, and any `plot` or question can carry `"desmos": { "expressions": [...], "bounds": {...} }` to choose exactly what that button (or, for a question, the graph under the solution) shows.
+- Desmos needs each student to add their own free key once (Settings > Desmos). Until then the block shows its expressions as a list and a set-up button, so the lesson must still make sense without it: never put the only explanation inside the graph.
 
 ### Learning blocks (app 1.0.2+)
 
@@ -134,6 +155,27 @@ An `interactive` iframe may report a result with `parent.postMessage({zb: "check
 
 Question fields from 1.0.2: `concept_tags: [...]` (sub-topics, used for interleaving and the weak-spots chart; `tags` still works) and `expected_latency_ms` (int: how long a student who knows it should take; slower than this counts as hesitation). MCQs take `feedback[]`, one line per option, explaining why that option is right or wrong.
 
+## Rich questions, levels and groups
+
+All optional. Use them for maths-heavy or passage-based exams (the SAT module does).
+
+- **Maths:** `$...$` (inline) and `$$...$$` (display) are typeset by KaTeX everywhere markdown is allowed. Write a literal dollar sign as `\\$`.
+- **Underline:** `++text++`.
+- `"level": "easy" | "medium" | "hard"` on a question. Practice then shows a Difficulty filter and a "Climb: easy to hard" order. `"band": 1..7` (optional) breaks ties inside a level.
+- `"accepted": ["7/2", "3.5"]` on a `numerical` question replaces `answer` for grid-ins. Students can type a fraction or a decimal; any equal value counts, and so does a non-terminating decimal cut at four or more places.
+- `"fmt": "html"` on a question means `passage`, `stem`, `options` and `solution` are HTML instead of markdown. Tables, `<u>`, inline `<svg>` and `data:` images work; scripts, links and outside resources are stripped. Maths inside is `\\(...\\)`. Put a `class="fig"` on an SVG drawn in dark ink so it gets a white card.
+- `"passage"` on a question shows a reading passage to the left of the question (above it on a phone).
+- `"group": "Math · Algebra"` on a chapter puts it under that heading on the subject page and in Practice. Chapters with the same `group` sit together.
+
+### SAT subjects: the Blackbook tab
+
+`"exam_mode": "digital-sat"` at the top level swaps the Practice tab for **Blackbook**: a drill builder, the Desmos calculator and a reference sheet in Math, resumable drills, rules notes, and import of `.blackbook` files. It also reads:
+
+- `"group"` on chapters: a group starting with `Math` counts as Math, one starting with `Reading` as Reading and Writing. Other chapters stay out of drills.
+- `"skill"` (Blackbook skill code, e.g. `"BOU"`) and `"domain"` (e.g. `"SEC"`) on chapters. Grammar sets use the domain, and imported notes land by skill code.
+- `"active": true` on a question that also appears on a full Bluebook practice test. Those stay out of drills until the student switches them on.
+- `"uid"` on a question: its id in Blackbook, so imported history finds it. `"uid_aliases": {"old uid": "question id"}` at the top level covers removed duplicates.
+
 ## Glossary (term links)
 
 Add a top-level `glossary` so the app can hyperlink terms everywhere: hover shows `def`, click opens a term page with `md`.
@@ -162,6 +204,8 @@ Export writes `zerobloat-YYYY-MM-DD.zerobloat`, plain JSON:
 Restoring merges: modules are added or replaced by id, attempts are deduplicated by id.
 
 ## Checklist for an AI writing a module
+- **Spread the right answers.** In every set of options (practice MCQs, `mcq`/`check`/`predict` blocks, `faded` step choices, `chain` slot choices) put the correct one in a different position each time, roughly evenly across A, B, C and D over a chapter. Never default to the second option, and never make the first chain choice always right. Write each set, then shuffle it and set `answer` to the new index (move `feedback[]` with the options). The app also reshuffles options when it shows them, unless they say things like "both A and B" or the solution names a letter, so don't refer to options by letter.
+- **Optional Desmos (app 1.2+):** you can use a `desmos` block for a live Desmos graph in a lesson, or add `"desmos": {"expressions": [...], "bounds": {...}}` to a question so its solution shows the graph. Use it where it helps (inequalities, regressions, families of curves, transformations, "solve it in Desmos" methods). Don't force it.
 1. Stick to the syllabus the user gives. Copy syllabus wording verbatim into `syllabus` / chapter `syllabus`.
 2. Keep ids stable and lowercase-with-dashes. Bump `version` on every change.
 3. Every lesson needs at least one thing to play with, and every curve the syllabus mentions must be draggable (principle 1). No filler text.

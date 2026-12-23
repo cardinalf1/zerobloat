@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -63,7 +63,7 @@ function mergeSubject(key, ms){
   const S = {id: 's.' + key, _subject: true, _mods: ms, _mids: ms.map(m => m.id), _ckey: {}, board: f.board, class: f.class, subject: f.subject || f.title || f.id,
     chapters: [], syllabus: [], priorities: [], glossary: [], version: ms.map(m => m.version).join(' + ')};
   S.title = S.subject;
-  ['exam', 'paper', 'study_plan', 'source_note'].forEach(k => { const m = ms.find(x => x[k]); if (m) S[k] = m[k]; });
+  ['exam', 'paper', 'study_plan', 'source_note', 'exam_mode'].forEach(k => { const m = ms.find(x => x[k]); if (m) S[k] = m[k]; });
   S._notes = ms.filter(m => m.about).map(m => ({title: m.title || m.id, md: m.about}));
   const seen = {};
   ms.forEach(m => (Array.isArray(m.syllabus) ? m.syllabus : []).forEach(u => { const k = slug(u.unit || u.title); if (seen[k]) { seen[k].in_module = seen[k].in_module || !!u.in_module; return; } seen[k] = {...u}; S.syllabus.push(seen[k]); }));
@@ -97,8 +97,61 @@ function normaliseModule(m){
   });
   return m;
 }
+
+/* ---------- answer order ----------
+   AI-written modules love putting the right answer second (and the right chain link first). On import every
+   multiple-choice thing (practice MCQs, lesson checks, predict gates, faded steps, chain slots) gets its options
+   reordered with a shuffle seeded by its own text, so the order is the same on every device and every reload.
+   Options that point at other options ("both A and B", "all of the above") or explanations that name a letter
+   ("Choice B is correct") stay as written. Done once per module (m._mixed); saved answers are remapped to match. */
+const MIX_KEEP = /\b(all|none|both|neither) of (the )?(above|these|them)\b|\b(both|either|neither|only)\s*\(?[A-H]\)?\s*(and|or|nor)\s*\(?[A-H]\b|\b[A-H] and [A-H]\b|^\s*\(?[A-H]\)?\s*(only|alone)\b/i;
+const MIX_LETTER = /\b(choice|option|answer)s?\s*\(?[A-H]\)?(?![a-z])|\(\s*[A-H]\s*\)/;
+function seededPerm(n, seed){
+  let h = 2166136261 >>> 0; for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  const rnd = () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
+  const p = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } return p;
+}
+function mixOne(o, seed){
+  if (!o || !Array.isArray(o.options) || o.options.length < 2 || typeof o.answer !== 'number' || o._perm) return null;
+  if (o.fmt === 'html' || o.keepOrder) return null;
+  const opts = o.options.map(x => typeof x === 'string' ? x : JSON.stringify(x));
+  if (opts.some(x => MIX_KEEP.test(x))) return null;
+  const talk = [o.solution, o.reveal, o.explanation, o.md, ...(Array.isArray(o.feedback) ? o.feedback : [])].filter(x => typeof x === 'string').join('\n');
+  if (MIX_LETTER.test(talk)) return null;
+  const p = seededPerm(o.options.length, seed + '|' + opts.join('|'));
+  o.options = p.map(i => o.options[i]);
+  if (Array.isArray(o.feedback) && o.feedback.length === p.length) o.feedback = p.map(i => o.feedback[i]);
+  o.answer = p.indexOf(o.answer); o._perm = p;
+  return p;
+}
+function mixModule(m){
+  if (m._mixed) return {};
+  const qperm = {};
+  const blocks = (bs, seed) => (bs || []).forEach((b, k) => {
+    if (!b || typeof b !== 'object') return;
+    const s = seed + '/' + k;
+    if (['mcq', 'check', 'predict'].includes(b.type)) mixOne(b, s);
+    if (Array.isArray(b.slots)) b.slots.forEach((x, j) => mixOne(x, s + '/s' + j));
+    if (Array.isArray(b.steps)) b.steps.forEach((x, j) => x && typeof x === 'object' && mixOne(x, s + '/t' + j));
+    if (Array.isArray(b.blocks)) blocks(b.blocks, s);
+  });
+  (m.chapters || []).forEach(c => {
+    (c.submodules || []).forEach(sm => blocks(sm.blocks, m.id + '/' + c.id + '/' + sm.id));
+    (c.questions || []).forEach(q => { if (q.kind === 'mcq') { const p = mixOne(q, m.id + '/' + q.id); if (p) qperm[(c._cid || c.id) + '|' + q.id] = p; } blocks(q.blocks, m.id + '/' + q.id); });
+  });
+  m._mixed = 1;
+  return qperm;
+}
+/* saved MCQ answers from before the shuffle point at the old order: move them to the new one */
+function remapAttempts(mid, qperm){
+  if (!P || !P.attempts || !Object.keys(qperm).length) return 0;
+  let n = 0;
+  P.attempts.forEach(a => { if (a.mid !== mid || typeof a.resp !== 'number') return; const p = qperm[a.cid + '|' + a.qid]; if (p && p[a.resp] !== undefined) { a.resp = p.indexOf(a.resp); n++; } });
+  return n;
+}
 function addModule(m, bundled){
   normaliseModule(m);
+  if (!m._mixed) { const qp = mixModule(m); if (P && modules.some(x => x.id === m.id && !x._mixed)) remapAttempts(m.id, qp); }
   const i = modules.findIndex(x => x.id === m.id);
   if (bundled) m._bundled = true;
   if (i < 0) { modules.push(m); return 'added'; }
@@ -113,14 +166,17 @@ function inline(s){
   s = esc(s);
   const codes = [];
   s = s.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return '\u0000'+(codes.length-1)+'\u0000'; });
-  s = s.replace(/\$([^$\n]+)\$/g, (_, x) => '<span class="math">' + texLite(x) + '</span>')
+  const tex = [];
+  s = s.replace(/\\\$/g, '\u0002').replace(/\$\$([^$]+)\$\$/g, (_, x) => { tex.push(texHtml(x.replace(/\u0002/g, '\\$'), true)); return '\u0001'+(tex.length-1)+'\u0001'; })
+       .replace(/\$([^$\n]+)\$/g, (_, x) => { tex.push(texHtml(x.replace(/\u0002/g, '\\$'))); return '\u0001'+(tex.length-1)+'\u0001'; })
        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
        .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+       .replace(/\+\+(?=\S)([^+\n]*[^+\s])\+\+(?!\w)/g, '<u>$1</u>')
        .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, '$1<em>$2</em>')
        .replace(/(^|[^_\w])_([^_\n]+)_(?!\w)/g, '$1<em>$2</em>')
        .replace(/\[([^\]]+)\]\((https?:[^)\s]+|#[^)\s]*)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
        .replace(/  \n|\\\n/g, '<br>');
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => '<code>'+codes[+i]+'</code>');
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => '<code>'+codes[+i].replace(/\u0002/g, '\\$')+'</code>').replace(/\u0001(\d+)\u0001/g, (_, i) => tex[+i]).replace(/\u0002/g, '$');
 }
 const TEX = {Delta:'Δ',delta:'δ',times:'×',cdot:'·',div:'÷',le:'≤',leq:'≤',ge:'≥',geq:'≥',ne:'≠',neq:'≠',approx:'≈',infty:'∞',rightarrow:'→',to:'→',Rightarrow:'⇒',uparrow:'↑',downarrow:'↓',pm:'±',alpha:'α',beta:'β',pi:'π',sum:'Σ',propto:'∝',quad:' ',',':' '};
 function texLite(x){
@@ -209,7 +265,8 @@ function renderBlock(b, ctx){
       case 'anatomy': d.appendChild(anatomyBlock(b, ctx)); break;
       case 'basis': d.appendChild(basisBlock(b, ctx)); break;
       case 'steps': d.appendChild(stepsBlock(b)); break;
-      case 'plot': d.appendChild(gated(b, plotBlock(b), ctx)); break;
+      case 'plot': { d.appendChild(gated(b, plotBlock(b), ctx)); const dz = b.desmos || plotToDesmos(b); if (dz && dz.expressions.length) { const r = document.createElement('div'); r.className = 'dzrow'; r.appendChild(desmosButton(dz, '📈 Open in Desmos')); d.appendChild(r); } break; }
+      case 'desmos': d.appendChild(desmosBlock(b)); break;
       case 'image': case 'svg': d.innerHTML = (b.svg ? b.svg.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/\son\w+=/gi,' data-x=') : `<img src="${esc(b.src)}" alt="${esc(b.alt||'')}" style="max-width:100%;border-radius:10px">`) + (b.caption ? `<div class="small muted">${inline(b.caption)}</div>` : ''); break;
       case 'mcq': case 'check': d.appendChild(inlineCheck(b, ctx)); break;
       default: d.innerHTML = `<div class="callout trap"><div class="lbl">Block type “${esc(b.type)}” is not a thing. Whoever wrote this module made it up.</div></div>`;
@@ -335,13 +392,12 @@ function toast(msg, ms=2600){ const t = document.createElement('div'); t.classNa
 function crumbs(parts){ $('#crumbs').innerHTML = parts.map(p => p[1] ? `<a href="${p[1]}">${esc(p[0])}</a>` : `<span>${esc(p[0])}</span>`).join('<span class="sep">/</span>'); }
 function modal(html){ const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="box">${html}</div>`; m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); }); document.body.appendChild(m); return m; }
 function moduleTabs(m, on){
-  const t = [['Chapters',''],['Syllabus','syllabus'],['What to study first','marks'],['Mug ts up','mug'],['Practice','practice'],['Stats','stats']];
+  const t = [['Chapters',''],['Syllabus','syllabus'],['What to study first','marks'],['Mug ts up','mug'],[bbOn(m) ? 'Blackbook' : 'Practice','practice'],['Stats','stats']];
   return '<div class="tabs">' + t.map(([n,k]) => `<a href="#/m/${m.id}${k?'/'+k:''}" class="${on===k?'on':''}">${n}</a>`).join('') + '</div>';
 }
 function modTitle(m){ return m.title || m.subject || m.id; }
 function modHeader(m){
-  const cls = String(m.class||'').replace(/^class\s*/i,'');
-  return `<div class="kick">${esc(m.board||'')}${cls ? ` · Class ${esc(cls)}` : ''}</div><h1>${esc(modTitle(m))}</h1>`;
+  return `<div class="kick">${esc(m.board||'')}${m.class ? ` · ${esc(clsName(m.class))}` : ''}</div><h1>${esc(modTitle(m))}</h1>`;
 }
 /* syllabus text → structured, readable HTML: units, topics, items, and scope notes like "(meaning only)" as tags */
 function splitTop(str, seps){ const out = []; let d = 0, cur = ''; for (const ch of str) { if ('([{'.includes(ch)) d++; if (')]}'.includes(ch)) d = Math.max(0, d - 1); if (!d && seps.includes(ch)) { out.push(cur); cur = ''; continue; } cur += ch; } out.push(cur); return out.map(x => x.trim()).filter(Boolean); }
@@ -372,7 +428,7 @@ function fmtSyllabus(text){
 }
 
 /* ---------- views ---------- */
-const LOGO = `<h1 class="biglogo" aria-label="zeroBloat">zero<span>Bloat</span></h1>`;
+const LOGO = `<h1 class="zlogo big" aria-label="zeroBloat"><span class="z1">zero</span><span class="z2">Bloat</span><span class="zc" aria-hidden="true"></span></h1>`;
 function subjMastery(m){ const ms = m.chapters.map(c => chapterMastery(m, c).overall); return ms.length ? ms.reduce((a,b)=>a+b,0)/ms.length : 0; }
 function nextLesson(m){ for (const c of m.chapters) for (const s of c.submodules) if (!P.read[ck(m,c)+'/'+s.id]) return {c, s}; return null; }
 /* viewHome and viewSettings live in home.js */
@@ -380,14 +436,14 @@ function viewModule(m){
   crumbs([['Library','#/'],[modTitle(m)]]);
   const ov = subjMastery(m), nx = nextLesson(m);
   let h = modHeader(m) + `<div class="subj-sum"><div class="bar"><i style="width:${pct(ov,1)}%"></i></div><span class="small muted">${pct(ov,1)}% there · ${m.chapters.length} chapters</span><span class="spacer"></span>${nx ? `<a class="btn sm pri" href="#/m/${m.id}/c/${nx.c.id}/${nx.s.id}">Continue: ${esc(nx.s.title)} ▸</a>` : ''}</div>` + moduleTabs(m, '');
-  h += `<div class="grid">` + m.chapters.map((c, i) => {
+  h += chapGroups(m).map(g => (g.name ? `<h2 class="chgroup">${esc(g.name)}</h2>` : '') + `<div class="grid">` + g.list.map(([c, i]) => {
     const ms = chapterMastery(m, c), pr = c.priority || (m.priorities||[]).find(p => p.chapter === c.id)?.level;
-    return `<a class="card" style="--cc:${chapColor(i)}" href="#/m/${m.id}/c/${c.id}"><div class="row" style="align-items:flex-start"><span class="cnum">${String(i+1).padStart(2,'0')}</span><span class="spacer"></span>${pr?`<span class="pill ${esc(pr)}">${esc(pr)}</span>`:''}${c.marks?`<span class="pill">${c.marks} marks</span>`:''}</div>
+    return `<a class="card" style="--cc:${chapColor(i)}" href="#/m/${m.id}/c/${c.id}"><div class="row" style="align-items:flex-start"><span class="cnum">${String(i+1).padStart(2,'0')}</span><span class="spacer"></span>${pr?`<span class="pill ${esc(pr)}">${esc(pr)}</span>`:''}${c.marks?`<span class="pill">${c.marks} mark${c.marks == 1 ? '' : 's'}</span>`:''}</div>
       <h3 style="margin-top:14px;font-size:18px">${esc(c.title)}</h3>
       <div class="small muted">${c.submodules.length} lessons · ${c.mug.length} mug cards · ${c.questions.length} Qs</div>
       <div class="bar" style="margin-top:12px"><i style="width:${pct(ms.overall,1)}%"></i></div>
       <div class="small dim" style="margin-top:6px">Read ${pct(ms.read,1)}%${ms.mug!=null?` · Mug ${pct(ms.mug,1)}%`:''} · Qs ${ms.seen}/${ms.total}</div></a>`;
-  }).join('') + '</div>';
+  }).join('') + '</div>').join('');
   if (m._notes && m._notes.length) h += m._notes.map(n => `<details class="about"><summary>Study notes · ${esc(n.title)}</summary><div class="md">${md(n.md)}</div></details>`).join('');
   app().innerHTML = h;
 }
@@ -441,7 +497,7 @@ function viewChapter(m, c, sid){
   app().innerHTML = `<div class="chap" style="--cc:${chapColor(m.chapters.indexOf(c))}"><nav class="side">${side}</nav><article class="content" id="art"></article></div>`;
   const art = $('#art');
   if (showSyl) {
-    art.innerHTML = `<h1>${esc(c.title)}</h1><div class="row" style="margin:6px 0 18px">${c.marks?`<span class="pill">${c.marks} marks</span>`:''}${c.priority?`<span class="pill ${esc(c.priority)}">${esc(c.priority)} priority</span>`:''}</div><h2 style="margin-top:0">What the syllabus says for this chapter</h2><section class="syl-card in">${fmtSyllabus(c.syllabus)}</section>` +
+    art.innerHTML = `<h1>${esc(c.title)}</h1><div class="row" style="margin:6px 0 18px">${c.marks?`<span class="pill">${c.marks} mark${c.marks == 1 ? '' : 's'}</span>`:''}${c.priority?`<span class="pill ${esc(c.priority)}">${esc(c.priority)} priority</span>`:''}</div><h2 style="margin-top:0">What the syllabus says for this chapter</h2><section class="syl-card in">${fmtSyllabus(c.syllabus)}</section>` +
       (subs.length ? `<div class="subnav"><span></span><a class="btn pri" href="#/m/${m.id}/c/${c.id}/${subs[0].id}">Start: ${esc(subs[0].title)} ▸</a></div>` : '');
     linkTerms(art); return;
   }
@@ -494,7 +550,7 @@ function runFlash(m, cards, cid){
 }
 
 /* ---------- practice ---------- */
-let practiceCfg = {chapters:null, kinds:['mcq','numerical','short','long'], src:'all', mode:'all', count:10};
+let practiceCfg = {chapters:null, kinds:['mcq','numerical','short','long'], src:'all', mode:'all', count:10, lv:['easy','medium','hard'], order:'mix'};
 function questionPool(m, cfg){
   const lat = latestByQ(attemptsFor(m));
   const pool = [];
@@ -502,6 +558,7 @@ function questionPool(m, cfg){
     c.questions.forEach(q => {
       const k = q.kind === 'numeric' ? 'numerical' : q.kind;
       if (!cfg.kinds.includes(k)) return;
+      if (q.level && cfg.lv && !cfg.lv.includes(q.level)) return;
       if (cfg.src === 'pyq' && !isPYQ(q)) return;
       if (cfg.src === 'orig' && isPYQ(q)) return;
       const a = lat[q.id];
@@ -522,7 +579,8 @@ function viewPractice(m, cid){
     const pool = questionPool(m, cfg);
     const chip = (grp, val, label, on) => `<button class="chip ${on?'on':''}" data-g="${grp}" data-v="${esc(val)}">${label}</button>`;
     app().innerHTML = modHeader(m) + moduleTabs(m, 'practice') + `<div class="form">
-      <div class="f"><span>Chapters</span><div class="chips">${chip('ch','*','All',!cfg.chapters)}${m.chapters.map(c => chip('ch', c.id, esc(c.title), cfg.chapters && cfg.chapters.includes(c.id))).join('')}</div></div>
+      <div class="f"><span>Chapters</span><div class="chips">${chip('ch','*','All',!cfg.chapters)}${chapGroups(m).map(g => (g.name ? `<span class="cg">${esc(g.name)}</span>` : '') + g.list.map(([c]) => chip('ch', c.id, esc(c.title), cfg.chapters && cfg.chapters.includes(c.id))).join('')).join('')}</div></div>
+      ${hasLevels(m) ? `<div class="f"><span>Difficulty</span><div class="chips">${LEVELS.map(([v,l]) => chip('lv', v, l, cfg.lv.includes(v))).join('')}</div></div><div class="f"><span>Order</span><div class="chips">${[['mix','Shuffled'],['climb','Climb: easy to hard']].map(([v,l]) => chip('ord', v, l, cfg.order===v)).join('')}</div></div>` : ''}
       <div class="f"><span>Pick your poison</span><div class="chips">${[['mcq','MCQ'],['numerical','Numerical'],['short','Short answer'],['long','Long answer']].map(([v,l]) => chip('k', v, l, cfg.kinds.includes(v))).join('')}</div></div>
       <div class="f"><span>Source</span><div class="chips">${[['all','All'],['pyq','PYQs & board papers only'],['orig','Original only']].map(([v,l]) => chip('src', v, l, cfg.src===v)).join('')}</div></div>
       <div class="f"><span>Which ones</span><div class="chips">${[['all','All'],['unseen','Unseen'],['weak','Wrong or hesitant last time'],['flag','Flagged']].map(([v,l]) => chip('mode', v, l, cfg.mode===v)).join('')}</div></div>
@@ -536,41 +594,49 @@ function viewPractice(m, cid){
     if (c) { const g = c.dataset.g, v = c.dataset.v;
       if (g === 'ch') { if (v === '*') cfg.chapters = null; else { const s = new Set(cfg.chapters||[]); s.has(v) ? s.delete(v) : s.add(v); cfg.chapters = s.size ? [...s] : null; } }
       if (g === 'k') { const s = new Set(cfg.kinds); s.has(v) ? s.delete(v) : s.add(v); cfg.kinds = s.size ? [...s] : [v]; }
+      if (g === 'lv') { const s = new Set(cfg.lv); s.has(v) ? s.delete(v) : s.add(v); cfg.lv = s.size ? [...s] : [v]; } if (g === 'ord') cfg.order = v;
       if (g === 'src') cfg.src = v; if (g === 'mode') cfg.mode = v; if (g === 'n') cfg.count = +v;
       draw(); return; }
-    if (e.target.closest('[data-act=go]')) { const pool = shuffle(questionPool(m, cfg)); runSession(m, pool.slice(0, cfg.count || pool.length)); }
+    if (e.target.closest('[data-act=go]')) { const pool = questionPool(m, cfg); runSession(m, cfg.order === 'climb' && hasLevels(m) ? climbOrder(pool, cfg.count) : shuffle(pool).slice(0, cfg.count || pool.length)); }
   };
 }
 const HES_SLOW = {mcq:40000, numerical:90000, short:120000, long:300000};
 const slowFor = (q, kind) => q.expected_latency_ms || q.slowMs || HES_SLOW[kind || q.kind] || 60000;
-function runSession(m, items, label){
-  const sess = {id: uid(), mid: m.id, ts: Date.now(), qids: items.map(o => o.q.id), label: label || ''}; lock(true);
-  const results = [];
-  let i = 0, st = null, tick = null;
+/* opts (Blackbook drills): drill = save the spot so it can be resumed, end = hold every answer back until the results,
+   limitMs = a countdown for the whole set (it keeps counting past zero), resume = the saved spot */
+function runSession(m, items, label, opts = {}){
+  const back = opts.resume;
+  const sess = {id: back ? back.sid : uid(), mid: m.id, ts: back ? back.ts : Date.now(), qids: items.map(o => o.q.id), label: label || ''}; lock(true);
+  const results = back ? P.attempts.filter(a => a.sid === back.sid) : [];
+  let i = back ? back.i : 0, st = null, tick = null;
+  const used = () => results.reduce((s, a) => s + a.timeMs, 0);
+  const spot = () => { if (!opts.drill) return; P.open = {sid: sess.id, ts: sess.ts, i, label: sess.label, refs: items.map(({c, q}) => [c._mid || m.id, c._cid || c.id, q.id]), opts: {drill: true, end: !!opts.end, limitMs: opts.limitMs || 0}}; saveProgress(); };
+  const clock = ms => { if (!opts.limitMs) return fmtT(ms); const left = opts.limitMs - used() - ms, s = Math.floor(Math.abs(left) / 1000); return (left < 0 ? 'over by ' : '') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   function finish(){
-    clearInterval(tick); document.onkeydown = null; lock(false);
-    sess.end = Date.now(); sess.n = results.length; if (results.length) P.sessions.push(sess); saveProgress();
+    clearInterval(tick); document.onkeydown = null; allowCalc(false); lock(false);
+    sess.end = Date.now(); sess.n = results.length; if (results.length) P.sessions.push(sess); if (opts.drill) delete P.open; saveProgress();
     showResults(m, results, sess);
   }
   function show(){
     clearInterval(tick);
     if (i >= items.length) return finish();
-    const {c, q} = items[i];
+    const {c, q} = items[i], math = bbOn(m) && bbSec(c) === 'math'; spot(); allowCalc(math);
     const kind = q.kind === 'numeric' ? 'numerical' : q.kind;
     st = {t0: performance.now(), first: null, changes: 0, sel: null, done: false, kind};
     const flagged = !!P.flags[aKey(items[i].c._mid || m.id, q.id)];
     let body = '';
-    if (kind === 'mcq') body = (q.options||[]).map((o,k) => `<button class="opt" data-o="${k}"><span class="l">${'ABCDEFGH'[k]}</span><span class="md">${mdi(o)}</span></button>`).join('') +
+    if (kind === 'mcq') body = (q.options||[]).map((o,k) => `<div class="optw"><button class="opt" data-o="${k}"><span class="l">${'ABCDEFGH'[k]}</span><span class="md">${qopt(q, o)}</span></button><button class="xo" data-xo="${k}" title="Cross this one out" aria-label="Cross out ${'ABCDEFGH'[k]}">${'ABCDEFGH'[k]}</button></div>`).join('') +
       `<div class="row" style="margin-top:12px" id="sub"><button class="btn pri" data-c="sure" disabled>Submit · sure <span class="kbd">↵</span></button><button class="btn" data-c="unsure" disabled>Submit · unsure</button><button class="btn ghost" data-c="guess" disabled>Guess</button></div>`;
-    else if (kind === 'numerical' && typeof q.answer === 'number') body = `<div class="row"><input id="num" inputmode="decimal" placeholder="Your answer" style="width:220px"> ${q.unit?`<span class="muted">${esc(q.unit)}</span>`:''}</div>
+    else if (kind === 'numerical' && (q.accepted || typeof q.answer === 'number')) body = `<div class="row"><input id="num" inputmode="${q.accepted ? 'text' : 'decimal'}" autocomplete="off" placeholder="${q.accepted ? 'Number or fraction, like 7/2' : 'Your answer'}" style="width:280px"> ${q.unit?`<span class="muted">${esc(q.unit)}</span>`:''}</div>
       <div class="row" style="margin-top:12px" id="sub"><button class="btn pri" data-c="sure">Submit · sure <span class="kbd">↵</span></button><button class="btn" data-c="unsure">Submit · unsure</button><button class="btn ghost" data-c="guess">Guess</button></div>`;
     else body = `<textarea id="ans" placeholder="Write or outline your answer (optional), then reveal and mark yourself. Honestly. No “close enough”."></textarea>
       <div class="row" style="margin-top:12px" id="sub"><button class="btn pri" data-c="sure">Reveal · I know this</button><button class="btn" data-c="unsure">Reveal · unsure</button><button class="btn ghost" data-c="guess">Reveal · no idea</button></div>`;
-    app().innerHTML = `<div class="qwrap"><div class="qhead"><span>${esc(c.title)}</span><div class="qprog bar"><i style="width:${pct(i,items.length)}%"></i></div><span>${i+1} / ${items.length}</span><span id="clk" class="mono">0s</span><button class="btn sm ghost" data-x="flag" title="Flag for later">${flagged?'⚑ Flagged':'⚐ Flag'}</button><button class="btn sm ghost" data-x="end">End</button></div>
-      <div class="row small" style="margin-bottom:8px">${q.marks?`<span class="pill">${q.marks} mark${q.marks>1?'s':''}</span>`:''}<span class="pill">${esc(kind)}</span>${q.source?`<span class="pill ${isPYQ(q)?'acc':''}">${esc(q.source)}</span>`:''}</div>
-      <div class="stem md">${md(q.stem)}</div>${q.blocks ? '<div id="qb"></div>' : ''}<div id="qbody">${body}</div><div id="fb"></div></div>`;
+    app().innerHTML = `<div class="qwrap${q.passage ? ' split' : ''}"><div class="qhead"><span>${esc(c.title)}</span><div class="qprog bar"><i style="width:${pct(i,items.length)}%"></i></div><span>${i+1} / ${items.length}</span><span id="clk" class="mono">${clock(0)}</span>${math ? '<button class="btn sm ghost" data-x="calc" title="Desmos">Calculator</button><button class="btn sm ghost" data-x="ref">Reference</button>' : ''}<button class="btn sm ghost" data-x="flag" title="Flag for later">${flagged?'⚑ Flagged':'⚐ Flag'}</button><button class="btn sm ghost" data-x="end">End</button></div>
+      <div class="row small" style="margin-bottom:8px">${q.marks?`<span class="pill">${q.marks} mark${q.marks>1?'s':''}</span>`:''}${lvPill(q)}<span class="pill">${kind === 'numerical' && q.accepted ? 'grid-in' : esc(kind)}</span>${q.source?`<span class="pill ${isPYQ(q)?'acc':''}">${esc(q.source)}</span>`:''}</div>
+      ${q.passage ? `<div class="qcols"><div class="qpass md">${qfmt(q, q.passage)}</div><div>` : ''}<div class="stem md">${qfmt(q, q.stem)}</div>${q.blocks ? '<div id="qb"></div>' : ''}<div id="qbody">${body}</div><div id="fb"></div>${q.passage ? '</div></div>' : ''}</div>`;
+    window.scrollTo(0, 0);
     if (q.blocks) q.blocks.forEach(b => $('#qb').appendChild(renderBlock(b)));
-    tick = setInterval(() => { const e = $('#clk'); if (e) e.textContent = fmtT(performance.now() - st.t0); }, 1000);
+    tick = setInterval(() => { const e = $('#clk'); if (e) e.textContent = clock(performance.now() - st.t0); }, 1000);
     const f = $('#num') || $('#ans'); if (f) { f.addEventListener('input', () => { if (st.first == null) st.first = performance.now() - st.t0; }); if (f.id === 'num') f.focus(); }
   }
   function pick(k){ if (st.done) return; if (st.first == null) st.first = performance.now() - st.t0; if (st.sel != null && st.sel !== k) st.changes++; st.sel = k;
@@ -581,44 +647,48 @@ function runSession(m, items, label){
     const timeMs = performance.now() - st.t0;
     const base = {id: uid(), mid: c._mid || m.id, cid: c._cid || c.id, qid: q.id, sid: sess.id, ts: Date.now(), kind, slowMs: slowFor(q, kind), timeMs: Math.round(timeMs), firstMs: Math.round(st.first == null ? timeMs : st.first), changes: st.changes, conf};
     const hes = () => conf !== 'sure' || st.changes > 0 || timeMs > slowFor(q, kind);
-    if (kind === 'mcq' || (kind === 'numerical' && typeof q.answer === 'number')) {
+    if (kind === 'mcq' || (kind === 'numerical' && (q.accepted || typeof q.answer === 'number'))) {
       let score, resp;
       if (kind === 'mcq') { resp = st.sel; score = st.sel === q.answer ? 1 : 0;
         $$('.opt').forEach((o,j) => { o.disabled = true; o.classList.remove('sel'); if (j === q.answer) o.classList.add('right'); else if (j === st.sel) o.classList.add('wrong'); }); }
+      else if (q.accepted) { resp = $('#num').value.trim(); score = gridOk(q, resp) ? 1 : 0; $('#num').disabled = true; }
       else { const v = parseFloat(String($('#num').value).replace(/,/g,'')); resp = isNaN(v) ? null : v; const tol = q.tolerance != null ? q.tolerance : Math.max(1e-9, Math.abs(q.answer)*0.005); score = resp != null && Math.abs(resp - q.answer) <= tol ? 1 : 0; $('#num').disabled = true; }
       const a = {...base, score, resp, hesitant: hes()}; record(a);
-      feedback(a, q);
+      if (opts.end) { i++; show(); } else feedback(a, q);
     } else {
       // self-graded: reveal model answer, then ask for grade
       st.done = true;
       $('#sub').innerHTML = '';
       $('#fb').innerHTML = `<div class="sol"><div class="lbl">Model answer</div><div class="md">${md(q.solution || q.answer || '_No model answer._')}</div></div>
         <div class="row" style="margin-top:12px"><span class="muted small">Grade yourself. Honestly. Nobody is watching:</span><button class="btn bad" data-g="0">Missed <span class="kbd">1</span></button><button class="btn warn" data-g="0.5">Partly <span class="kbd">2</span></button><button class="btn ok" data-g="1">Got it <span class="kbd">3</span></button></div>`;
+      if (q.desmos) $('#fb .sol').after(desmosBlock(Object.assign({title: 'See it on the graph'}, q.desmos)));
       st.grade = g => { const a = {...base, score: g, resp: ($('#ans')||{}).value || '', hesitant: hes()}; record(a); st.grade = null; i++; show(); };
       return;
     }
   }
-  function record(a){ st.done = true; P.attempts.push(a); results.push(a); saveProgress(); }
+  function record(a){ st.done = true; if (opts.drill) a.mode = 'drill'; P.attempts.push(a); results.push(a); if (P.open && opts.drill) P.open.i = i + 1; saveProgress(); }
   function feedback(a, q){
     clearInterval(tick);
     $('#sub').innerHTML = '';
-    const v = a.score >= 1 ? (a.hesitant ? ['ok','Right, but you hesitated. That\'s shaky, not solid. Do it again later without the wobble.'] : ['ok','Nailed it.']) : ['bad', 'Nope. Wrong.' + (q.kind !== 'mcq' && q.answer != null ? ` · answer ${esc(q.answer)}${q.unit?' '+esc(q.unit):''}` : '')];
+    const v = a.score >= 1 ? (a.hesitant ? ['ok','Right, but you hesitated. That\'s shaky, not solid. Do it again later without the wobble.'] : ['ok','Nailed it.']) : ['bad', 'Nope. Wrong.' + (q.kind !== 'mcq' && (q.accepted || q.answer != null) ? ` · answer ${esc(ansText(q))}${q.unit?' '+esc(q.unit):''}` : '')];
     $('#fb').innerHTML = `<div class="verdict ${v[0]}">${v[1]} <span class="small muted" style="font-weight:400">· ${fmtT(a.timeMs)}${a.changes?` · changed ${a.changes}×`:''}</span></div>` +
       (q.kind === 'mcq' && q.feedback && q.feedback[a.resp] ? `<div class="md small" style="margin-top:8px">${md(q.feedback[a.resp])}</div>` : '') +
-      (q.solution ? `<div class="sol"><div class="lbl">Solution</div><div class="md">${md(q.solution)}</div></div>` : '') +
-      `<div class="row" style="margin-top:14px"><button class="btn pri" data-x="next">${i+1 < items.length ? 'Next ▸' : 'See results'} <span class="kbd">↵</span></button></div>`;
+      (q.solution ? `<div class="sol"><div class="lbl">Solution</div><div class="md">${qfmt(q, q.solution)}</div></div>` : '') +
+      `<div class="row" style="margin-top:14px"><button class="btn pri" data-x="next">${i+1 < items.length ? 'Next ▸' : 'See results'} <span class="kbd">↵</span></button></div>`;    if (q.desmos) { const r = $('#fb .row:last-child'); r.parentNode.insertBefore(desmosBlock(Object.assign({title: 'See it on the graph'}, q.desmos)), r); }
   }
   app().onclick = e => {
+    const xo = e.target.closest('[data-xo]'); if (xo) { if (!st.done) xo.parentNode.classList.toggle('gone'); return; }
     const o = e.target.closest('.opt'); if (o && !o.disabled) return pick(+o.dataset.o);
     const c = e.target.closest('[data-c]'); if (c && !c.disabled) return submit(c.dataset.c);
     const g = e.target.closest('[data-g]'); if (g && st.grade) return st.grade(+g.dataset.g);
     const x = e.target.closest('[data-x]'); if (!x) return;
     if (x.dataset.x === 'next') { i++; show(); }
     if (x.dataset.x === 'end') finish();
+    if (x.dataset.x === 'calc') openPanel('graph'); if (x.dataset.x === 'ref') openPanel('ref');
     if (x.dataset.x === 'flag') { const k = aKey(items[i].c._mid || m.id, items[i].q.id); if (P.flags[k]) delete P.flags[k]; else P.flags[k] = Date.now(); saveProgress(); x.textContent = P.flags[k] ? '⚑ Flagged' : '⚐ Flag'; }
   };
   document.onkeydown = e => {
-    if (e.target.id === 'ans') return;
+    if (e.target.id === 'ans' || (e.target.closest && e.target.closest('.zpanel'))) return;   // typing in the calculator is not answering
     const k = e.key.toLowerCase();
     if (st.grade && ['1','2','3'].includes(k)) return st.grade([0,.5,1][+k-1]);
     if (st.kind === 'mcq' && !st.done) { const idx = 'abcdefgh'.indexOf(k) >= 0 ? 'abcdefgh'.indexOf(k) : (/^[1-8]$/.test(k) ? +k-1 : -1); if (idx >= 0 && idx < (items[i].q.options||[]).length) return pick(idx); }
@@ -636,18 +706,19 @@ function showResults(m, res, sess){
     <div class="stat"><div class="k">Avg time</div><div class="v">${fmtT(s.avg)}</div></div></div>`;
   h += res.map((a, k) => { const c = chapOfA(m, a), q = c && c.questions.find(x => x.id === a.qid); if (!q) return '';
     const icon = a.score >= 1 ? (a.hesitant ? '<span style="color:var(--warn)">◐</span>' : '<span style="color:var(--ok)">●</span>') : (a.score > 0 ? '<span style="color:var(--warn)">◑</span>' : '<span style="color:var(--bad)">○</span>');
-    return `<details class="log"><summary>${icon}<span style="flex:1">${k+1}. ${esc(String(q.stem).replace(/[*_`#$|]/g,'').slice(0,110))}</span><span class="small muted">${fmtT(a.timeMs)} · ${esc(a.conf)}${a.changes?` · ${a.changes} change${a.changes>1?'s':''}`:''}</span></summary><div class="body">${qReview(q, a)}</div></details>`; }).join('');
+    return `<details class="log"><summary>${icon}<span style="flex:1">${k+1}. ${esc(qPlain(q).slice(0,110))}</span><span class="small muted">${fmtT(a.timeMs)} · ${esc(a.conf)}${a.changes?` · ${a.changes} change${a.changes>1?'s':''}`:''}</span></summary><div class="body">${qReview(q, a)}</div></details>`; }).join('');
   const redo = res.filter(a => a.score < 1 || a.hesitant);
+  h += relearn(m, res);
   h += `<div class="row" style="margin-top:20px">${redo.length ? '<button class="btn pri" data-act="redo">Run back the '+redo.length+' you fumbled</button>' : ''}<a class="btn" href="#/m/${m.id}/practice">Fresh set</a><a class="btn" href="#/m/${m.id}/stats">All the stats</a></div></div>`;
   app().innerHTML = h;
   app().onclick = e => { if (e.target.closest('[data-act=redo]')) runSession(m, redo.map(a => { const c = chapOfA(m, a); return {c, q: c.questions.find(x => x.id === a.qid)}; }).filter(o => o.q), 'redo'); };
 }
 function qReview(q, a){
-  let h = `<div class="md">${md(q.stem)}</div>`;
-  if (q.kind === 'mcq') h += (q.options||[]).map((o,k) => `<div class="opt ${k===q.answer?'right':(a && k===a.resp?'wrong':'')}" style="cursor:default"><span class="l">${'ABCDEFGH'[k]}</span><span class="md">${mdi(o)}</span></div>`).join('');
+  let h = (q.passage ? `<div class="md">${qfmt(q, q.passage)}</div>` : '') + `<div class="md">${qfmt(q, q.stem)}</div>`;
+  if (q.kind === 'mcq') h += (q.options||[]).map((o,k) => `<div class="opt ${k===q.answer?'right':(a && k===a.resp?'wrong':'')}" style="cursor:default"><span class="l">${'ABCDEFGH'[k]}</span><span class="md">${qopt(q, o)}</span></div>`).join('');
   else if (a && a.resp != null && a.resp !== '') h += `<div class="small muted">Your answer:</div><div class="md card" style="margin:6px 0">${esc(a.resp)}</div>`;
-  if (q.kind !== 'mcq' && q.answer != null && typeof q.answer !== 'string') h += `<div><b>Answer:</b> ${esc(q.answer)} ${esc(q.unit||'')}</div>`;
-  if (q.solution) h += `<div class="sol"><div class="lbl">Solution</div><div class="md">${md(q.solution)}</div></div>`;
+  if (q.kind !== 'mcq' && (q.accepted || (q.answer != null && typeof q.answer !== 'string'))) h += `<div><b>Answer:</b> ${esc(ansText(q))} ${esc(q.unit||'')}</div>`;
+  if (q.solution) h += `<div class="sol"><div class="lbl">Solution</div><div class="md">${qfmt(q, q.solution)}</div></div>`;
   return h;
 }
 
@@ -680,11 +751,7 @@ function viewStats(m, cid){
   let mGot = 0, mMax = 0; lat.forEach(a => { const q = qOf(a); const mk = +(q && q.marks) || 1; mMax += mk; mGot += mk * a.score; });
   h += `<div class="card block row" style="gap:18px"><div><div class="small muted">If the exam were today (your latest try at each question, weighted by marks)</div><div style="font:800 34px var(--display)">${+mGot.toFixed(1)} <span class="muted" style="font-size:20px">/ ${mMax}</span></div></div><div class="spacer"></div><div class="bar" style="width:260px;height:8px"><i style="width:${pct(mGot,mMax)}%"></i></div><b>${pct(mGot,mMax)}%</b></div>`;
   // ---- due for review (spaced repetition)
-  const byQ = {}; atts.forEach(a => (byQ[a.qid] = byQ[a.qid] || []).push(a));
-  const now = Date.now(), DAY = 864e5, due = [];
-  Object.values(byQ).forEach(list => { list.sort((a,b) => a.ts - b.ts); const L = list[list.length-1]; let streak = 0; for (let i = list.length-1; i >= 0 && list[i].score >= 1 && !list[i].hesitant; i--) streak++;
-    const slowish = L.score >= 1 && L.kind === 'mcq' && L.timeMs > 6000;   // right but over 6 s: comes back at half the interval
-    const next = streak ? L.ts + DAY * Math.pow(2.5, streak - 1) * (slowish ? 0.5 : 1) : L.ts; if (next <= now) due.push(L); });
+  const due = dueList(atts);
   h += `<h2>Due for review <span class="small muted">(${due.length})</span></h2><div class="card block row"><div class="small muted" style="flex:1">Wrong or shaky ones come back right away. Clean ones come back after 1, 2.5, 6 days and so on, so you revise right before you'd forget.</div>${due.length ? `<button class="btn pri" data-act="due">Review ${due.length} now</button>` : '<span class="small" style="color:var(--ok)">Nothing due. Go touch grass.</span>'}</div>`;
   // ---- activity heatmap (12 weeks)
   const days = {}; const bump = t => { const k = new Date(t).toDateString(); days[k] = (days[k]||0) + 1; };
@@ -720,7 +787,7 @@ function viewStats(m, cid){
   const weak = lat.filter(a => a.score < 1 || a.hesitant).sort((a,b) => b.ts - a.ts);
   h += `<h2>The fumble log <span class="small muted">(${weak.length})</span></h2>`;
   if (weak.length) h += `<div class="row" style="margin-bottom:8px"><button class="btn pri" data-act="redoall">Drill all ${weak.length}</button></div>` + weak.slice(0, 60).map(a => { const c = chapOfA(m, a), q = c && c.questions.find(x => x.id === a.qid); if (!q) return '';
-    return `<details class="log"><summary>${a.score >= 1 ? '<span style="color:var(--warn)">◐</span>' : '<span style="color:var(--bad)">○</span>'}<span style="flex:1">${esc(String(q.stem).replace(/[*_`#$|]/g,'').slice(0,110))}</span><span class="small muted">${esc(c.title)} · ${new Date(a.ts).toLocaleDateString()}</span></summary><div class="body">${qReview(q, a)}</div></details>`; }).join('');
+    return `<details class="log"><summary>${a.score >= 1 ? '<span style="color:var(--warn)">◐</span>' : '<span style="color:var(--bad)">○</span>'}<span style="flex:1">${esc(qPlain(q).slice(0,110))}</span><span class="small muted">${esc(c.title)} · ${new Date(a.ts).toLocaleDateString()}</span></summary><div class="body">${qReview(q, a)}</div></details>`; }).join('');
   else h += '<div class="empty">Clean sheet. Nothing wrong or hesitant on your latest tries. Who even are you.</div>';
   app().innerHTML = h;
   app().onclick = e => { if (e.target.closest('[data-act=due]')) return runSession(m, shuffle(due.map(a => { const c = chapOfA(m, a); return {c, q: c && c.questions.find(x => x.id === a.qid)}; }).filter(o => o.q)), 'review');
@@ -746,6 +813,7 @@ function mergeProgress(src){
   Object.entries(src.read||{}).forEach(([k,v]) => { P.read[k] = P.read[k] || v; });
   Object.entries(src.mug||{}).forEach(([k,v]) => { if (!P.mug[k] || (v.last||0) > (P.mug[k].last||0)) P.mug[k] = v; });
   Object.assign(P.flags, src.flags||{});
+  P.notes = P.notes || {}; Object.entries(src.notes||{}).forEach(([k,v]) => { if (!P.notes[k] || (v.ts||0) > (P.notes[k].ts||0)) P.notes[k] = v; });
   P.lx = P.lx || {}; Object.entries(src.lx||{}).forEach(([k,v]) => { if (!P.lx[k] || (v.last||0) > (P.lx[k].last||0)) P.lx[k] = v; });
   P.attempts.sort((a,b) => a.ts - b.ts);
   return added;
@@ -772,9 +840,11 @@ async function importText(text, name){
 async function importFile(f){
   if (/\.zbdict$/i.test(f.name)) { const b = new Uint8Array(await f.arrayBuffer()); await DB.set('dictpack', b); DICT = null; dictLoading = null; const d = await loadDict(); toast(d ? `Dictionary installed: ${Object.keys(d.words).length.toLocaleString()} words. Double-click any word to look it up.` : 'That dictionary file is busted.'); return; }
   if (/\.zim$/i.test(f.name)) return connectZim(f);
+  if (/\.blackbook$/i.test(f.name)) return importBlackbook(f);
+  if (/\.js$/i.test(f.name)) { try { await Dz.fromFile(f); toast('Desmos saved. Graphs and the calculator work offline now.'); } catch(e) { toast(e.message); } return; }
   return importText(await f.text(), f.name);
 }
-function pickFile(){ const i = document.createElement('input'); i.type = 'file'; i.accept = '.zerobloat,.zbmod,.json,.zbdict,.zim,application/json'; i.multiple = true;
+function pickFile(){ const i = document.createElement('input'); i.type = 'file'; i.accept = '.zerobloat,.blackbook,.zbmod,.json,.zbdict,.zim,.js,application/json'; i.multiple = true;
   i.onchange = async () => { for (const f of i.files) await importFile(f); }; i.click(); }
 function bindDrop(el){ if (!el) return;
   el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over'); });
@@ -785,6 +855,7 @@ function bindDrop(el){ if (!el) return;
 let lastHash = null;
 function route(){
   if (location.hash !== lastHash) { lastHash = location.hash; setTimeout(() => window.scrollTo(0, 0), 0); }   // a new page starts at the top
+  if (window.Dz) setTimeout(() => Dz.cleanup(), 0);
   document.onkeydown = globalKeys; app().onclick = app().oninput = app().onchange = app().onkeydown = null; if (LOCK) lock(false);
   const parts = location.hash.replace(/^#\/?/,'').split('/').filter(Boolean).map(decodeURIComponent);
   try {
@@ -798,6 +869,7 @@ function route(){
       if (sub === 'syllabus') return viewSyllabus(m);
       if (sub === 'marks') return viewMarks(m);
       if (sub === 'mug') return viewMug(m, parts[3]);
+      if (bbOn(m) && (sub === 'practice' || sub === 'bb')) return sub === 'bb' ? viewBlackbook(m, parts[3], parts[4]) : viewBlackbook(m, 'drill', parts[3]);
       if (sub === 'practice') return viewPractice(m, parts[3]);
       if (sub === 'stats') return viewStats(m, parts[3]);
       if (sub === 'c') { const c = chapById(m, parts[3]); if (!c) return viewModule(m); return viewChapter(m, c, parts[4]); }
@@ -811,6 +883,8 @@ function globalKeys(e){
   const art = $('#art'); if (art && art._screenKeys && !e.target.closest('input,textarea,iframe') && !e.metaKey && !e.ctrlKey && !e.altKey) art._screenKeys(e);
 }
 document.addEventListener('click', e => {
+  // a link to the page you're already on still has to work: after a set, "Fresh set" points at the same address
+  const same = e.target.closest('a[href^="#/"]'); if (same && same.getAttribute('href') === location.hash && !e.defaultPrevented) { e.preventDefault(); route(); return; }
   const a = e.target.closest('[data-act]'); if (!a) return;
   if (a.dataset.act === 'export') exportAll();
   if (a.dataset.act === 'import' || a.dataset.act === 'restore') pickFile();
@@ -821,6 +895,7 @@ async function boot(){
   await DB.open();
   modules = (await DB.get('modules')) || [];
   P = (await DB.get('progress')) || blankProgress();
+  { let mixed = 0; modules.forEach(m => { if (m._mixed) return; normaliseModule(m); remapAttempts(m.id, mixModule(m)); mixed++; }); if (mixed) { await DB.set('modules', modules); await DB.set('progress', P); } }
   const hidden = (await DB.get('hiddenBundled')) || [];
   let bundled = [];
   try { const el = document.getElementById('zb-bundled'); if (el) bundled = JSON.parse(el.textContent); } catch(e) { console.error('bundled modules unreadable', e); }

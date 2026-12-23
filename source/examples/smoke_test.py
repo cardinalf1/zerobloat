@@ -19,11 +19,11 @@ async def main():
             print(h or '/', 'ok', len(await pg.inner_text('#app')))
         # practice run: all questions in module
         await pg.evaluate(f"location.hash='#/m/{mid}/practice'"); await pg.wait_for_timeout(300)
-        await pg.click('[data-g=n][data-v="0"]'); await pg.click('[data-act=go]'); await pg.wait_for_timeout(300)
+        ns = await pg.query_selector_all('[data-g=n]'); await ns[-1].click(); await pg.click('[data-act=go]'); await pg.wait_for_timeout(300)
         for k in range(2000):
             if await pg.query_selector('h1:has-text("Session results")'): break
-            if await pg.query_selector('.opt:not([disabled])'):
-                opts = await pg.query_selector_all('.opt'); await opts[0].click(); await opts[-1].click()
+            if await pg.query_selector('#qbody .opt:not([disabled])') and await pg.query_selector('#sub [data-c]'):
+                opts = await pg.query_selector_all('#qbody .opt'); await opts[0].click(); await opts[-1].click()
                 await pg.click('[data-c=unsure]')
             elif await pg.query_selector('#num:not([disabled])'):
                 await pg.fill('#num', '6'); await pg.click('[data-c=sure]')
@@ -44,8 +44,9 @@ async def main():
         await pg.screenshot(path='s_flash.jpg', type='jpeg', quality=70)
         await pg.keyboard.press('3'); await pg.keyboard.press('1'); await pg.wait_for_timeout(200)
         # export
+        await pg.evaluate("location.hash='#/settings'"); await pg.wait_for_timeout(400)
         async with pg.expect_download() as dl:
-            await pg.click('#top [data-act=export]')
+            await pg.click('[data-act=export]')
         d = await dl.value; path = await d.path(); data = json.load(open(path))
         print('export', d.suggested_filename, data['kind'], len(data['modules']), 'mods', len(data['progress']['attempts']), 'attempts', len(data['progress']['mug']), 'mug')
         # wipe & restore in fresh context

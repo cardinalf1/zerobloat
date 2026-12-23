@@ -1,3 +1,4 @@
+# After running this, also run desmos_patch.py and answer_spread_patch.py on the outputs (they add the Desmos block and the answer-spread rule).
 import re, sys
 src = open('/home/claude/zbskill/teacher_orig.md', encoding='utf-8').read()
 
@@ -133,7 +134,7 @@ def build(voice, teacher):
     s = s.replace("        if not q.get('source'): err.append(q['id'] + ': no source')\n",
                   "        if not q.get('source'): err.append(q['id'] + ': no source')\n        if not (q.get('concept_tags') or q.get('tags')): err.append(q['id'] + ': no concept_tags')\n        if not isinstance(q.get('expected_latency_ms'), int): err.append(q['id'] + ': expected_latency_ms missing or not an int')\n")
     if teacher:
-        swear = "bad = re.compile(r'\\b(shit\\w*|fuck\\w*|damn|crap|bitch|bastard|ass|asshole|piss|wtf|stfu)\\b', re.I)\nfor c in m['chapters']:\n    if bad.search(json.dumps(c)): err.append(c['id'] + ': swear word found, the teacher version is classroom-clean')\n"
+        swear = "import codecs\nW = codecs.decode('fuvg shpx qnza penc ovgpu onfgneq nff nffubyr cvff jgs fgsh', 'rot13').split()   # the word list, rot13 so this file stays clean\nbad = re.compile(r'\\b(' + '|'.join(w + r'\\w*' for w in W[:2]) + '|' + '|'.join(W[2:]) + r')\\b', re.I)\nfor c in m['chapters']:\n    if bad.search(json.dumps(c)): err.append(c['id'] + ': swear word found, the teacher version is classroom-clean')\n"
     else:
         swear = "bad = re.compile(r'\\bf+u+c+k|\\bc+u+n+t|\\bmotherf', re.I)\nif bad.search(json.dumps(m)): err.append('profanity above the \"shit\" ceiling found')\n"
     s = s.replace("print('\\n'.join(err) or 'OK'", swear + "print('\\n'.join(err) or 'OK'")

@@ -1,3 +1,4 @@
+# After running this, also run desmos_patch.py and answer_spread_patch.py on the outputs (they add the Desmos block and the answer-spread rule).
 import re, sys
 src = open('/home/claude/zbskill/teacher_orig.md', encoding='utf-8').read()
 

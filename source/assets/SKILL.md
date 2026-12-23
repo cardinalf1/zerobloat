@@ -39,6 +39,8 @@ These rules come from the research on what actually makes things stick. When two
 5. **Concrete, then picture, then formal.** Introduce each new idea in this order: a familiar real situation (a pizza shop adding cooks), then an annotated diagram or table, then the formal definition or formula.
 6. **Protect attention.** No decorative images, no "fun fact" sidebars, no jokes that aren't about the concept, no separate legends.
 
+- **Spread the right answers.** In every set of options (practice MCQs, `mcq`/`check`/`predict` blocks, `faded` step choices, `chain` slot choices) put the correct one in a different position each time, roughly evenly across A, B, C and D over a chapter. Never default to the second option, and never make the first chain choice always right. Write each set, then shuffle it and set `answer` to the new index (move `feedback[]` with the options). The app also reshuffles options when it shows them, unless they say things like "both A and B" or the solution names a letter, so don't refer to options by letter.
+
 ### Interactives must make students think first
 - **Never** ship a "play with the sliders!" sandbox. Every `interactive` or `plot` has a `predict` block **right before it** on the same screen ("If you add a 6th worker, what does MP do?"); the app hides the widget until the student commits. If a prediction makes no sense there, put an `mcq` check **right after it** instead. Don't make every reveal a gotcha.
 - One slider per widget (two only to contrast two effects). Snap sliders to meaningful steps, and add a pause or readout at the interesting point (MP = 0, MC = MR, the stage boundary).
@@ -294,6 +296,22 @@ W = codecs.decode('fuvg shpx qnza penc ovgpu onfgneq nff nffubyr cvff jgs fgsh',
 bad = re.compile(r'\b(' + '|'.join(w + r'\w*' for w in W[:2]) + '|' + '|'.join(W[2:]) + r')\b', re.I)
 for c in m['chapters']:
     if bad.search(json.dumps(c)): err.append(c['id'] + ': swear word found, the teacher version is classroom-clean')
+# right answers must be spread across positions (AI authors tend to put them second)
+from collections import Counter
+pos = Counter()
+def _walk(bs):
+    for b in bs or []:
+        if b.get('type') in ('mcq', 'check', 'predict') and isinstance(b.get('answer'), int): pos[b['answer']] += 1
+        for x in (b.get('slots') or []) + [s for s in (b.get('steps') or []) if isinstance(s, dict)]:
+            if isinstance(x.get('answer'), int) and x.get('options'): pos[x['answer']] += 1
+for c in m['chapters']:
+    for s in c.get('submodules', []): _walk(s.get('blocks'))
+    for q in c.get('questions', []):
+        if q.get('kind') == 'mcq' and isinstance(q.get('answer'), int): pos[q['answer']] += 1
+        _walk(q.get('blocks'))
+tot = sum(pos.values())
+if tot >= 8 and max(pos.values()) > 0.4 * tot:
+    err.append('right answers bunch up in one position %s: shuffle the options and fix each answer index' % dict(sorted(pos.items())))
 print('\n'.join(err) or 'OK', '|', len(cids), 'chapters,', len(qids), 'questions,', sum(len(c.get('mug', [])) for c in m['chapters']), 'mug cards')
 ```
 Also check each `interactive` by eye: valid HTML, no external URLs, the JS references only elements that exist.

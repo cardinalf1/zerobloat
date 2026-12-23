@@ -215,3 +215,6 @@ Restoring merges: modules are added or replaced by id, attempts are deduplicated
 5. Questions: mix of mcq / numerical / short / long, with full solutions; PYQs only from sources the user provides.
 6. Validate: `python3 -c "import json;json.load(open('x.zbmod.json'))"`, then import it into the app and click through.
 7. Bundle into the app: drop the file in `zerobloat/modules/` and run `python3 zerobloat/source/build.py`.
+
+## Sending a module in parts
+If a module is too big for one reply or file, send it as several parts. Every part is a complete module with the **same** `id`, board, class, subject and version, plus `"part": 1`, `"part": 2` and so on. Put the whole-subject `syllabus`, `priorities`, `exam`, `about` and `glossary` in part 1, and one or more chapters in each part. zeroBloat joins parts with the same id into one module as they are added (a chapter sent again replaces the old copy), so the student never combines anything by hand.

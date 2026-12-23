@@ -156,6 +156,19 @@ function addModule(m, bundled){
   if (bundled) m._bundled = true;
   if (i < 0) { modules.push(m); return 'added'; }
   const old = modules[i];
+  // a module sent in parts (Gemini, ChatGPT): every part has the same id and a "part" number, and each one joins the module already here
+  if (m.part != null && !bundled) {
+    const byId = new Map(old.chapters.map((c, k) => [c.id, k]));
+    m.chapters.forEach(c => { if (byId.has(c.id)) old.chapters[byId.get(c.id)] = c; else old.chapters.push(c); });
+    const terms = new Set((old.glossary || []).map(g => String(g.term).toLowerCase()));
+    (m.glossary || []).forEach(g => { if (!terms.has(String(g.term).toLowerCase())) (old.glossary = old.glossary || []).push(g); });
+    const units = new Map((old.syllabus || []).map(u => [u.unit, u]));
+    (m.syllabus || []).forEach(u => { const o = units.get(u.unit); if (!o) (old.syllabus = old.syllabus || []).push(u); else if (u.in_module) o.in_module = true; });
+    (m.priorities || []).forEach(p => { (old.priorities = old.priorities || []).some(q => q.topic === p.topic && q.chapter === p.chapter) || old.priorities.push(p); });
+    ['about', 'exam', 'title'].forEach(k => { if (!old[k] && m[k]) old[k] = m[k]; });
+    old.version = m.version || old.version; old._bundled = false;
+    return 'joined (part ' + m.part + ')';
+  }
   if (bundled && old._bundled === false) return 'kept';          // user replaced it on purpose
   if (bundled && String(old.version||'') === String(m.version||'')) return 'same';
   modules[i] = m; return 'updated';

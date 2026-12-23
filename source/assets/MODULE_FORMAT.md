@@ -166,6 +166,15 @@ All optional. Use them for maths-heavy or passage-based exams (the SAT module do
 - `"passage"` on a question shows a reading passage to the left of the question (above it on a phone).
 - `"group": "Math · Algebra"` on a chapter puts it under that heading on the subject page and in Practice. Chapters with the same `group` sit together.
 
+### SAT subjects: the Blackbook tab
+
+`"exam_mode": "digital-sat"` at the top level swaps the Practice tab for **Blackbook**: a drill builder, the Desmos calculator and a reference sheet in Math, resumable drills, rules notes, and import of `.blackbook` files. It also reads:
+
+- `"group"` on chapters: a group starting with `Math` counts as Math, one starting with `Reading` as Reading and Writing. Other chapters stay out of drills.
+- `"skill"` (Blackbook skill code, e.g. `"BOU"`) and `"domain"` (e.g. `"SEC"`) on chapters. Grammar sets use the domain, and imported notes land by skill code.
+- `"active": true` on a question that also appears on a full Bluebook practice test. Those stay out of drills until the student switches them on.
+- `"uid"` on a question: its id in Blackbook, so imported history finds it. `"uid_aliases": {"old uid": "question id"}` at the top level covers removed duplicates.
+
 ## Glossary (term links)
 
 Add a top-level `glossary` so the app can hyperlink terms everywhere: hover shows `def`, click opens a term page with `md`.

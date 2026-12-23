@@ -635,7 +635,7 @@ function runSession(m, items, label, opts = {}){
     if (x.dataset.x === 'flag') { const k = aKey(items[i].c._mid || m.id, items[i].q.id); if (P.flags[k]) delete P.flags[k]; else P.flags[k] = Date.now(); saveProgress(); x.textContent = P.flags[k] ? '⚑ Flagged' : '⚐ Flag'; }
   };
   document.onkeydown = e => {
-    if (e.target.id === 'ans' || (e.target.closest && e.target.closest('#panel'))) return;   // typing in the calculator is not answering
+    if (e.target.id === 'ans' || (e.target.closest && e.target.closest('.zpanel'))) return;   // typing in the calculator is not answering
     const k = e.key.toLowerCase();
     if (st.grade && ['1','2','3'].includes(k)) return st.grade([0,.5,1][+k-1]);
     if (st.kind === 'mcq' && !st.done) { const idx = 'abcdefgh'.indexOf(k) >= 0 ? 'abcdefgh'.indexOf(k) : (/^[1-8]$/.test(k) ? +k-1 : -1); if (idx >= 0 && idx < (items[i].q.options||[]).length) return pick(idx); }

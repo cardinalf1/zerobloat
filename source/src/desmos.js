@@ -4,7 +4,7 @@
    A private build can embed a copy with build.py --desmos PATH; never share a file built that way. */
 const DESMOS_URL = 'https://www.desmos.com/api/v1.11/calculator.js';
 const Dz = (() => {
-  let loading = null, graph = null, sci = null, graphEl = null, sciEl = null;
+  let loading = null;
   const inline = new Map();   // element -> live calculator
   const park = () => { let p = $('#dzpark'); if (!p) { p = document.createElement('div'); p.id = 'dzpark'; p.hidden = true; document.body.appendChild(p); } return p; };
   async function gunzipB64(b64){
@@ -27,44 +27,79 @@ const Dz = (() => {
     })();
     return loading;
   }
-  const dark = () => !!(window.ZBT && window.ZBT.current().dark);
-  const palette = () => { const c = (window.ZBT && window.ZBT.current().c) || {}; return [c.c1, c.c2, c.c3, c.c4, c.c5].filter(Boolean); };
+  /* Desmos wears the app's theme: background, text, accent and the expression colours all come from it.
+     Dz.plain(true) turns that off (for a future exam mode that has to look like the real test). */
+  let PLAIN = false;
+  const cur = () => (window.ZBT && window.ZBT.current()) || {c: {}};
+  const palette = () => { const c = cur().c; return [c.c1, c.c2, c.c3, c.c4, c.c5].filter(Boolean); };
+  function themeOpts(){
+    if (PLAIN) return {invertedColors: false, backgroundColor: '#ffffff', textColor: '#000000'};
+    const c = cur().c; if (!c.bg) return {};
+    const o = {invertedColors: false, backgroundColor: c.card || c.bg, textColor: c.text};
+    if (c.acc) o.accentColor = c.acc;
+    return o;
+  }
+  function colorsOpt(){
+    if (PLAIN) return {};
+    const c = cur().c; if (!c.c1) return {};
+    return {colors: {BLUE: c.c1, RED: c.c2, ORANGE: c.c3, GREEN: c.c4, PURPLE: c.c5, BLACK: c.text}};
+  }
+  const safe = (calc, o) => { try { calc.updateSettings(o); } catch(e) { try { const {accentColor, ...rest} = o; calc.updateSettings(rest); } catch(e2) {} } };
+  function make(kind, el, extra){
+    const base = kind === 'sci' ? {border: false} : Object.assign({border: false, keypad: true, expressions: true, settingsMenu: true, zoomButtons: true, autosize: true}, extra || {});
+    const F = kind === 'sci' ? Desmos.ScientificCalculator : Desmos.GraphingCalculator;
+    let calc;
+    try { calc = F(el, Object.assign({}, base, themeOpts(), kind === 'sci' ? {} : colorsOpt())); }
+    catch(e) { calc = F(el, base); safe(calc, themeOpts()); }
+    return calc;
+  }
   function expr(e, i, pfx){
     const o = typeof e === 'string' ? {latex: e} : Object.assign({}, e);
     o.id = pfx + (o.id || i);
-    if (!o.color && (!o.type || o.type === 'expression')) o.color = palette()[i % 5] || undefined;
+    if (!o.color && (!o.type || o.type === 'expression') && !PLAIN) o.color = palette()[i % 5] || undefined;
     return o;
   }
   function setGraph(calc, spec, pfx){
     pfx = pfx || 'zb';
-    const old = calc.getExpressions().filter(e => String(e.id).startsWith(pfx + '_') || String(e.id).startsWith(pfx));
-    calc.removeExpressions(old);
-    (spec.expressions || []).forEach((e, i) => calc.setExpression(expr(e, i, pfx + '_')));
+    if (!spec.add) calc.removeExpressions(calc.getExpressions().filter(e => String(e.id).startsWith(pfx + '_')));
+    const n = spec.add ? calc.getExpressions().length : 0;
+    (spec.expressions || []).forEach((e, i) => calc.setExpression(expr(e, i + n, pfx + '_')));
     if (spec.bounds) calc.setMathBounds(spec.bounds);
   }
-  function graphOpts(extra){ return Object.assign({invertedColors: dark(), border: false, keypad: true, expressions: true, settingsMenu: true, zoomButtons: true, autosize: true}, extra || {}); }
-  function bigGraph(){ if (!graph) { graphEl = document.createElement('div'); graphEl.className = 'dz-big'; graph = Desmos.GraphingCalculator(graphEl, graphOpts()); } return graphEl; }
-  function bigSci(){ if (!sci) { sciEl = document.createElement('div'); sciEl.className = 'dz-big'; sci = Desmos.ScientificCalculator(sciEl, {invertedColors: dark(), border: false}); } return sciEl; }
+  /* each panel keeps its own big graph and calculator, so two panels can show two graphs */
+  const slot = p => p._dz || (p._dz = {});
+  function big(p, kind){
+    const s = slot(p), k = kind === 'calc' ? 'sci' : 'graph';
+    if (!s[k]) { const el = document.createElement('div'); el.className = 'dz-big'; s[k] = make(k, el); s[k + 'El'] = el; }
+    return s;
+  }
+  const each = fn => { $$('.zpanel').forEach(p => { const s = p._dz; if (s) ['graph', 'sci'].forEach(k => s[k] && fn(s[k])); }); inline.forEach(c => fn(c)); };
   return {
     load, ready: () => !!window.Desmos,
-    park(){ const p = park(); [graphEl, sciEl].forEach(el => el && el.parentNode !== p && p.appendChild(el)); },
-    resize(){ [graph, sci].forEach(c => c && c.resize && c.resize()); inline.forEach(c => c.resize && c.resize()); },
-    theme(){ [graph, sci].forEach(c => c && c.updateSettings({invertedColors: dark()})); inline.forEach(c => c.updateSettings({invertedColors: dark()})); },
+    plain(on){ PLAIN = !!on; this.theme(); },
+    park(p){ const pk = park(); (p ? [p] : $$('.zpanel')).forEach(x => { const s = x._dz; if (s) ['graphEl', 'sciEl'].forEach(k => s[k] && s[k].parentNode !== pk && pk.appendChild(s[k])); }); },
+    drop(p){ const s = p._dz; if (!s) return; ['graph', 'sci'].forEach(k => { try { if (s[k]) s[k].destroy(); } catch(e) {} }); ['graphEl', 'sciEl'].forEach(k => { const el = s[k]; if (el && el.parentNode) el.parentNode.removeChild(el); }); p._dz = null; },
+    resize(){ each(c => c.resize && c.resize()); },
+    theme(){ const o = themeOpts(), co = colorsOpt(); each(c => { safe(c, o); if (co.colors && c.setExpression) safe(c, co); }); },
     async mount(pb, kind, spec){
       if (!(await load())) return false;
+      const p = pb.closest('.zpanel') || document.body;
+      const s = big(p, kind);
       pb.innerHTML = ''; pb.classList.add('dz-pb');
-      pb.appendChild(kind === 'calc' ? bigSci() : bigGraph());
-      if (kind === 'graph' && spec) setGraph(graph, spec, 'zb');
+      pb.appendChild(kind === 'calc' ? s.sciEl : s.graphEl);
+      if (kind === 'graph' && spec) setGraph(s.graph, spec, 'zb');
       setTimeout(() => this.resize(), 30);
       return true;
     },
+    /* plot an equation typed in the / menu: it joins whatever is already on the graph */
+    plot(latex){ return openGraph({expressions: [{latex, id: 'q' + Date.now().toString(36)}], add: true}); },
     /* "Visualize in Desmos": the big graph in the panel, with this block's expressions */
-    show(spec){ if (LOCK) return toast('The panel is off until you finish. The graph under the answer still works.'); openPanel('graph', spec); },
+    show(spec){ return openGraph(spec); },
     /* live graph inside a lesson or a solution */
     inline(el, spec){
       load().then(ok => {
         if (!ok || !el.isConnected) return;
-        const c = Desmos.GraphingCalculator(el, graphOpts({keypad: false, settingsMenu: false, expressionsCollapsed: !!spec.collapsed, expressions: spec.list !== false, lockViewport: !!spec.lock}));
+        const c = make('graph', el, {keypad: false, settingsMenu: false, expressionsCollapsed: !!spec.collapsed, expressions: spec.list !== false, lockViewport: !!spec.lock});
         setGraph(c, spec, 'b'); inline.set(el, c);
       });
     },
@@ -156,3 +191,67 @@ async function desmosPage(pb, kind, spec){
 addEventListener('zb-theme', () => Dz.theme());
 window.Dz = Dz;
 Dz.latex = exprToLatex; Dz.render = b => renderBlock(b, {});   // for tests and the module maker preview
+
+/* ---------- the / menu does maths: "4+5", "sqrt(2)*3", "15% of 80", or plots "y = x^2" in Desmos ---------- */
+const QC = (() => {
+  const FN = {sqrt: Math.sqrt, cbrt: Math.cbrt, abs: Math.abs, sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan,
+    ln: Math.log, log: Math.log10, exp: Math.exp, floor: Math.floor, ceil: Math.ceil, round: Math.round};
+  const CONST = {pi: Math.PI, 'π': Math.PI, e: Math.E};
+  function tokens(s){
+    const out = []; let i = 0;
+    s = s.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/\*\*/g, '^').replace(/,(?=\d{3}\b)/g, '');
+    while (i < s.length) {
+      const ch = s[i];
+      if (/\s/.test(ch)) { i++; continue; }
+      const num = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(s.slice(i));
+      if (num) { out.push({t: 'n', v: parseFloat(num[0])}); i += num[0].length; continue; }
+      const w = /^[a-zπ]+/i.exec(s.slice(i));
+      if (w) { const k = w[0].toLowerCase(); if (FN[k]) out.push({t: 'f', v: k}); else if (k in CONST) out.push({t: 'n', v: CONST[k]}); else if (k === 'of') out.push({t: 'o', v: '*'}); else return null; i += w[0].length; continue; }
+      if ('+-*/^()%!'.includes(ch)) { out.push({t: ch === '(' || ch === ')' ? ch : 'o', v: ch}); i++; continue; }
+      return null;
+    }
+    // implicit multiplication: 2(3), 2pi, (1)(2), 3sqrt(4)
+    const r = [];
+    out.forEach((tk, j) => { const p = r[r.length - 1]; if (p && (p.t === 'n' || p.t === ')' || (p.t === 'o' && (p.v === '%' || p.v === '!'))) && (tk.t === 'n' || tk.t === '(' || tk.t === 'f')) r.push({t: 'o', v: '*'}); r.push(tk); });
+    return r;
+  }
+  function evaluate(s){
+    const tk = tokens(s); if (!tk || !tk.length) return null;
+    let i = 0;
+    const peek = () => tk[i], next = () => tk[i++];
+    const fact = n => { if (n < 0 || n > 170 || n % 1) throw 0; let r = 1; for (let k = 2; k <= n; k++) r *= k; return r; };
+    function primary(){
+      const t = next(); if (!t) throw 0;
+      if (t.t === 'n') return t.v;
+      if (t.t === '(') { const v = add(); if (!peek() || peek().t !== ')') throw 0; next(); return v; }
+      if (t.t === 'f') { const v = peek() && peek().t === '(' ? primary() : unary(); return FN[t.v](v); }
+      if (t.t === 'o' && t.v === '-') return -unary();
+      if (t.t === 'o' && t.v === '+') return unary();
+      throw 0;
+    }
+    function postfix(){ let v = primary(); while (peek() && peek().t === 'o' && (peek().v === '%' || peek().v === '!')) { const o = next().v; v = o === '%' ? v / 100 : fact(v); } return v; }
+    function power(){ const b = postfix(); if (peek() && peek().v === '^') { next(); return Math.pow(b, unary()); } return b; }
+    function unary(){ if (peek() && peek().t === 'o' && peek().v === '-') { next(); return -unary(); } return power(); }
+    function mul(){ let v = unary(); while (peek() && peek().t === 'o' && (peek().v === '*' || peek().v === '/')) { const o = next().v, w = unary(); v = o === '*' ? v * w : v / w; } return v; }
+    function add(){ let v = mul(); while (peek() && peek().t === 'o' && (peek().v === '+' || peek().v === '-')) { const o = next().v, w = mul(); v = o === '+' ? v + w : v - w; } return v; }
+    try { const v = add(); if (i !== tk.length || !isFinite(v)) return null; return v; } catch(e) { return null; }
+  }
+  const fmt = v => { if (Math.abs(v) >= 1e15 || (Math.abs(v) < 1e-6 && v !== 0)) return v.toExponential(6).replace(/\.?0+e/, 'e'); return String(+v.toPrecision(12)); };
+  /* "y = x^2 + 3", "x^2+y^2=25", "f(x)=sin x", "2x+3", "y>x": something Desmos can plot */
+  function plottable(q){
+    const s = q.trim();
+    if (s.length < 2 || s.length > 120 || /\s{2,}/.test(s)) return null;
+    if (!/[xy]/i.test(s) || /[a-wz]{3,}/i.test(s.replace(/sqrt|sin|cos|tan|log|ln|abs|exp|pi|theta/gi, ''))) return null;
+    if (!/^[\sxyXY0-9+\-*/^().=<>≤≥,a-z|θπ]+$/i.test(s)) return null;
+    const hasOp = /[=<>≤≥+\-*/^]|\d[xy]|\b(sin|cos|tan|sqrt|log|ln|abs|exp)\b/i.test(s);
+    if (!hasOp) return null;
+    const sides = s.split(/(<=|>=|=|<|>|≤|≥)/);
+    const conv = t => { const l = exprToLatex(t.replace(/\b(sin|cos|tan|log|ln|sqrt|abs|exp)\s+([a-z0-9]+)/gi, '$1($2)').replace(/\bln\(/gi, 'log(').replace(/π/g, 'PI').replace(/\bpi\b/gi, 'PI')); return l; };
+    const parts = sides.map((p, k) => k % 2 ? ({'<=': '\\le ', '>=': '\\ge ', '≤': '\\le ', '≥': '\\ge '}[p] || p) : conv(p));
+    if (parts.some(x => x == null || x === '')) return null;
+    let latex = parts.join('');
+    if (sides.length === 1) latex = 'y=' + latex;
+    return latex;
+  }
+  return {evaluate, fmt, plottable};
+})();

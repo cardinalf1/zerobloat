@@ -4,8 +4,9 @@ function savePrefs(){ DB.set('prefs', prefs); }
 let LOCK = false;                       // true during practice sessions and flashcard drills
 let CALC_OK = false;                    // true while an SAT Math question is up: the calculator and reference tabs still open
 const CALC_TABS = [['graph','Graph'],['calc','Calculator'],['ref','Reference']];
-function allowCalc(on){ if (CALC_OK && !on && LOCK) closePanel(); CALC_OK = on; }
-function lock(on){ LOCK = on; document.body.classList.toggle('locked', on); if (on) closePanel(); const s = $('#search'); if (s) s.placeholder = on ? 'Search is off. Eyes on the question.' : 'Search anything  ( / )'; }
+function allowCalc(on){ if (CALC_OK && !on && LOCK) closePanel('all'); CALC_OK = on; }
+const locked = tab => LOCK && !(CALC_OK && CALC_TABS.some(t => t[0] === tab));
+function lock(on){ LOCK = on; document.body.classList.toggle('locked', on); if (on) closePanel('all'); const s = $('#search'); if (s) s.placeholder = on ? 'Search is off. Eyes on the question.' : 'Search anything  ( / )'; }
 
 /* ---------- glossary ---------- */
 let GLOSS = [], GLOSS_RE = null;
@@ -65,102 +66,156 @@ window.addEventListener('scroll', () => { const t = tipEl(); if (t) t.hidden = t
 document.addEventListener('click', e => { const l = e.target.closest('a.gl'); if (!l) return; e.preventDefault(); tipEl().hidden = true; openPanel('term', +l.dataset.g); });
 // double-click any word -> dictionary
 document.addEventListener('dblclick', e => {
-  if (LOCK || !e.target.closest('#app .md, #app .content, #panel .pb .md')) return;
+  if (LOCK || !e.target.closest('#app .md, #app .content, .zpanel .pb .md')) return;
   const w = String(window.getSelection() || '').trim().replace(/[^A-Za-z'-]/g, '');
   if (w.length > 1) openPanel('dict', w);
 });
 
-/* ---------- side panel / popup ---------- */
-let panelTab = 'search', panelArg = null;
-/* The panel floats as a popup by default. Drag its top bar anywhere; drop it on the left or right edge to pin it there.
-   Pinned, drag its inner edge to make it as wide as you like. Floating, drag the corner to resize. All of it is remembered. */
-function panelGeo(){
-  if (prefs.panelV !== 2) { prefs.panel = 'pop'; prefs.panelV = 2; }
+/* ---------- the / panels ----------
+   A panel floats as a popup by default. Drag its top bar anywhere; drop it on the left or right edge to pin it there.
+   Pinned, drag its inner edge to make it as wide as you like. Floating, drag the corner to resize.
+   ＋ opens another panel, so you can have search, the dictionary and a Desmos graph open side by side.
+   The first panel remembers where it was; extra ones open as popups and go away when you close them. */
+let PANEL = null;                        // the panel you touched last: openPanel() with no target goes there
+let panelTab = 'search', panelArg = null; // mirrors PANEL's tab for older code
+let PZ = 60;
+const allPanels = () => $$('.zpanel');
+const openPanels = () => allPanels().filter(p => !p.hidden);
+function primaryPanel(){ const p = $('#panel'); if (!p._init) { p._init = true; p.classList.add('zpanel'); p._primary = true; } return p; }
+function newPanel(){
+  const p = document.createElement('aside'); p.className = 'zpanel'; p.hidden = true; document.body.appendChild(p);
+  const base = PANEL && !PANEL.hidden ? PANEL.getBoundingClientRect() : null, k = openPanels().length;
+  p._mode = 'pop'; p._g = base ? {x: base.left + 36, y: base.top + 36, w: Math.min(560, base.width), h: Math.min(560, base.height)} : null;
+  if (p._g && p._g.x + 200 > innerWidth) p._g.x = 30 + k * 30;
+  return p;
+}
+/* mid-drill the calculator has its own remembered spot: pinned beside the question, so it never covers it */
+function modeOf(p){ if (LOCK && p._primary) return prefs.drillPanel || (innerWidth > 900 ? 'right' : 'pop'); if (p._primary) { if (prefs.panelV !== 2) { prefs.panel = 'pop'; prefs.panelV = 2; } return prefs.panel || 'pop'; } return p._mode || 'pop'; }
+function dockPanel(p, m){
+  if (m !== 'pop') openPanels().forEach(o => { if (o !== p && modeOf(o) === m) dockRaw(o, 'pop'); });   // one panel per edge
+  dockRaw(p, m);
+}
+function dockRaw(p, m){ if (LOCK && p._primary) { prefs.drillPanel = m; savePrefs(); } else if (p._primary) { prefs.panel = m; savePrefs(); } else p._mode = m; placePanel(p); }
+function pw(p){ const W = innerWidth; const v = p._primary ? prefs.pw : p._pw; return Math.max(280, Math.min(v || 460, W - 240)); }
+function setPw(p, v){ if (p._primary) prefs.pw = v; else p._pw = v; }
+function panelGeo(p){
+  p = p || primaryPanel();
   const W = innerWidth, H = innerHeight;
-  prefs.pw = Math.max(280, Math.min(prefs.pw || 460, W - 240));
   const d = {w: Math.min(720, W - 40), h: Math.min(Math.round(H * .74), H - 90)};
-  const g = Object.assign({}, d, {x: Math.round((W - d.w) / 2), y: 70}, prefs.pop || {});
+  const saved = p._primary ? prefs.pop : p._g;
+  const g = Object.assign({}, d, {x: Math.round((W - d.w) / 2), y: 70}, saved || {});
   g.w = Math.max(320, Math.min(g.w, W - 16)); g.h = Math.max(240, Math.min(g.h, H - 70));
   g.x = Math.max(8 - g.w + 120, Math.min(g.x, W - 120)); g.y = Math.max(56, Math.min(g.y, H - 50));
-  prefs.pop = g; return g;
+  if (p._primary) prefs.pop = g; else p._g = g;
+  return g;
 }
-function placePanel(){
-  const p = $('#panel'); if (!p || p.hidden) return;
-  const mode = prefs.panel, g = panelGeo();
+function setGeo(p, g){ if (p._primary) prefs.pop = Object.assign(panelGeo(p), g); else p._g = Object.assign(panelGeo(p), g); }
+function bodyDock(){
+  let l = 0, r = 0;
+  openPanels().forEach(p => { const m = modeOf(p); if (m === 'left') l = pw(p); if (m === 'right') r = pw(p); });
+  document.body.classList.toggle('panel-left', !!l); document.body.classList.toggle('panel-right', !!r);
+  document.body.style.setProperty('--pwl', l + 'px'); document.body.style.setProperty('--pwr', r + 'px');
+}
+function placePanel(p){
+  if (!p) { openPanels().forEach(placePanel); bodyDock(); return; }
+  if (p.hidden) return bodyDock();
+  const mode = modeOf(p), g = panelGeo(p);
   p.classList.toggle('pop', mode === 'pop'); p.classList.toggle('dock-left', mode === 'left'); p.classList.toggle('dock-right', mode === 'right');
   if (mode === 'pop') Object.assign(p.style, {left: g.x + 'px', top: g.y + 'px', width: g.w + 'px', height: g.h + 'px', right: '', bottom: ''});
-  else Object.assign(p.style, {left: mode === 'left' ? '0px' : '', right: mode === 'right' ? '0px' : '', top: '', bottom: '0px', width: prefs.pw + 'px', height: ''});
-  document.body.classList.toggle('panel-left', mode === 'left'); document.body.classList.toggle('panel-right', mode === 'right');
-  document.body.style.setProperty('--pw', prefs.pw + 'px');
+  else Object.assign(p.style, {left: mode === 'left' ? '0px' : '', right: mode === 'right' ? '0px' : '', top: '', bottom: '0px', width: pw(p) + 'px', height: ''});
   $$('[data-pm]', p).forEach(b => b.classList.toggle('on', b.dataset.pm === mode));
   p.style.setProperty('--ph', p.getBoundingClientRect().height + 'px');
+  bodyDock();
   if (window.Dz) Dz.resize();
 }
-function openPanel(tab, arg){
-  if (LOCK && !(CALC_OK && CALC_TABS.some(t => t[0] === tab))) { toast('Nope. Search and side apps are off until you finish. No peeking.'); return; }
-  panelTab = tab || panelTab; panelArg = arg;
-  const p = $('#panel'); p.hidden = false;
-  renderPanel(); placePanel();
+function front(p){ if (!p) return; PANEL = p; p.style.zIndex = ++PZ; panelTab = p._tab; panelArg = p._arg; }
+function openPanel(tab, arg, opts){
+  if (locked(tab || 'search')) { toast('Nope. Search and side apps are off until you finish. No peeking.'); return; }
+  opts = opts || {};
+  let p = opts.panel;
+  if (!p && opts.fresh && openPanels().length) p = newPanel();
+  if (!p) p = (PANEL && !PANEL.hidden) ? PANEL : (openPanels().pop() || primaryPanel());
+  p._tab = tab || p._tab || 'search'; p._arg = arg; p.hidden = false; front(p);
+  renderPanel(p); placePanel(p);
+  return p;
 }
-function closePanel(){ const p = $('#panel'); if (!p) return; if (window.Dz) Dz.park(); p.hidden = true; document.body.classList.remove('panel-left', 'panel-right'); }
-function renderPanel(){
-  const p = $('#panel');
-  if (window.Dz) Dz.park();
-  const tabs = LOCK ? CALC_TABS : [['search','Search'],['dict','Dictionary'],['wiki','Wikipedia'],['graph','Graph'],['calc','Calculator']];
-  if (!LOCK && panelTab === 'ref') tabs.push(['ref','Reference']);
-  p.innerHTML = `<div class="ph" title="Drag to move. Drop on the left or right edge to pin."><div class="ptabs">${tabs.map(([k,n]) => `<button class="${panelTab===k?'on':''}" data-pt="${k}">${n}</button>`).join('')}${panelTab==='term'?'<button class="on">Term</button>':''}</div>
-    <span class="pmodes" role="group" aria-label="Where the panel sits"><button data-pm="left" title="Pin to the left">◧</button><button data-pm="pop" title="Float as a popup">❐</button><button data-pm="right" title="Pin to the right">◨</button></span><button class="btn sm ghost" data-pc title="Close (Esc)">✕</button></div><div class="pb"></div>
+/* the Desmos button in the top bar: bring a graph panel forward, or open one */
+function openGraph(spec){
+  if (locked('graph')) return toast('Desmos is off until you finish. The graph under the answer still works.');
+  const g = openPanels().find(p => p._tab === 'graph');
+  if (g) { front(g); if (spec) { g._arg = spec; renderPanel(g); } return g; }
+  return openPanel('graph', spec, {fresh: true});
+}
+function closePanel(p){
+  if (p === undefined) { if (!openPanels().length) return; p = openPanels().sort((a, b) => (+b.style.zIndex || 0) - (+a.style.zIndex || 0))[0]; }
+  if (p === 'all') { openPanels().forEach(x => closePanel(x)); return; }
+  if (!p || p.hidden) return;
+  if (window.Dz) Dz.park(p);
+  if (p._primary) p.hidden = true; else { if (window.Dz) Dz.drop(p); p.parentNode.removeChild(p); }
+  if (PANEL === p) PANEL = openPanels().sort((a, b) => (+b.style.zIndex || 0) - (+a.style.zIndex || 0))[0] || null;
+  bodyDock();
+}
+function renderPanel(p){
+  p = p || PANEL || primaryPanel();
+  if (window.Dz) Dz.park(p);
+  const tab = p._tab || 'search', arg = p._arg;
+  const tabs = LOCK ? CALC_TABS : [['search','Search'],['dict','Dictionary'],['wiki','Wikipedia'],['graph','Graph'],['calc','Calculator'], ...(tab === 'ref' ? [['ref','Reference']] : [])];
+  p.innerHTML = `<div class="ph" title="Drag to move. Drop on the left or right edge to pin."><div class="ptabs">${tabs.map(([k,n]) => `<button class="${tab===k?'on':''}" data-pt="${k}">${n}</button>`).join('')}${tab==='term'?'<button class="on">Term</button>':''}</div>
+    <span class="pmodes" role="group" aria-label="Where the panel sits"><button data-pm="left" title="Pin to the left">◧</button><button data-pm="pop" title="Float as a popup">❐</button><button data-pm="right" title="Pin to the right">◨</button></span>${LOCK ? '' : '<button class="btn sm ghost" data-pnew title="Open another panel">＋</button>'}<button class="btn sm ghost" data-pc title="Close (Esc)">✕</button></div><div class="pb"></div>
     <div class="pgrip" title="Drag to resize"></div><div class="pcorner" title="Drag to resize"></div>`;
-  const pb = $('.pb', p); p.dataset.tab = panelTab;
-  if (panelTab === 'term') termPage(pb, panelArg);
-  if (panelTab === 'search') searchPage(pb, panelArg);
-  if (panelTab === 'dict') dictPage(pb, panelArg);
-  if (panelTab === 'wiki') wikiPage(pb, panelArg);
-  if (panelTab === 'ref') refPage(pb);
-  if (panelTab === 'graph' || panelTab === 'calc') desmosPage(pb, panelTab, panelArg);
-  placePanel();
+  const pb = $('.pb', p); p.dataset.tab = tab;
+  if (PANEL === p) { panelTab = tab; panelArg = arg; }
+  if (tab === 'term') termPage(pb, arg);
+  if (tab === 'search') searchPage(pb, arg);
+  if (tab === 'dict') dictPage(pb, arg);
+  if (tab === 'wiki') wikiPage(pb, arg);
+  if (tab === 'ref') refPage(pb);
+  if (tab === 'graph' || tab === 'calc') desmosPage(pb, tab, arg);
+  placePanel(p);
 }
 /* drag to move / dock, drag edges to resize */
 (function(){
   let drag = null;
   const hint = () => { let h = $('#dockhint'); if (!h) { h = document.createElement('div'); h.id = 'dockhint'; document.body.appendChild(h); } return h; };
   document.addEventListener('pointerdown', e => {
-    const p = $('#panel'); if (!p || p.hidden || e.button !== 0) return;
-    const grip = e.target.closest('#panel .pgrip'), corner = e.target.closest('#panel .pcorner'), bar = e.target.closest('#panel .ph');
+    const p = e.target.closest && e.target.closest('.zpanel'); if (!p || p.hidden || e.button !== 0) return;
+    if (PANEL !== p) front(p);
+    const grip = e.target.closest('.pgrip'), corner = e.target.closest('.pcorner'), bar = e.target.closest('.ph');
     if (!grip && !corner && !(bar && !e.target.closest('button,input,a'))) return;
     e.preventDefault(); const r = p.getBoundingClientRect();
-    drag = {kind: grip ? 'grip' : corner ? 'corner' : 'move', sx: e.clientX, sy: e.clientY, r, ox: e.clientX - r.left, oy: e.clientY - r.top, moved: false};
+    drag = {p, kind: grip ? 'grip' : corner ? 'corner' : 'move', sx: e.clientX, sy: e.clientY, r, ox: e.clientX - r.left, oy: e.clientY - r.top, moved: false};
     document.body.classList.add('pdragging');
   });
   document.addEventListener('pointermove', e => {
-    if (!drag) return; const p = $('#panel'), W = innerWidth;
-    if (drag.kind === 'grip') { prefs.pw = prefs.panel === 'left' ? e.clientX : W - e.clientX; placePanel(); return; }
-    if (drag.kind === 'corner') { prefs.pop = Object.assign(prefs.pop, {w: drag.r.width + e.clientX - drag.sx, h: drag.r.height + e.clientY - drag.sy}); placePanel(); return; }
+    if (!drag) return; const p = drag.p, W = innerWidth;
+    if (drag.kind === 'grip') { setPw(p, modeOf(p) === 'left' ? e.clientX : W - e.clientX); placePanel(p); return; }
+    if (drag.kind === 'corner') { setGeo(p, {w: drag.r.width + e.clientX - drag.sx, h: drag.r.height + e.clientY - drag.sy}); placePanel(p); return; }
     if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
     drag.moved = true;
-    if (prefs.panel !== 'pop') {          // pull a pinned panel off its edge: it turns into a popup under the pointer
-      const g = panelGeo(); prefs.panel = 'pop'; drag.ox = Math.min(drag.ox, g.w - 60); drag.oy = 18;
+    if (modeOf(p) !== 'pop') {          // pull a pinned panel off its edge: it turns into a popup under the pointer
+      const g = panelGeo(p); dockRaw(p, 'pop'); drag.ox = Math.min(drag.ox, g.w - 60); drag.oy = 18;
     }
-    prefs.pop = Object.assign(panelGeo(), {x: e.clientX - drag.ox, y: e.clientY - drag.oy}); placePanel();
+    setGeo(p, {x: e.clientX - drag.ox, y: e.clientY - drag.oy}); placePanel(p);
     const side = e.clientX < 48 ? 'left' : e.clientX > W - 48 ? 'right' : null, h = hint();
-    h.className = side ? 'on ' + side : ''; h.style.width = Math.min(prefs.pw, W - 240) + 'px'; drag.side = side;
+    h.className = side ? 'on ' + side : ''; h.style.width = Math.min(pw(p), W - 240) + 'px'; drag.side = side;
   });
   const end = () => {
     if (!drag) return; document.body.classList.remove('pdragging');
-    if (drag.side) prefs.panel = drag.side;
-    hint().className = ''; drag = null; placePanel(); savePrefs();
+    const p = drag.p; if (drag.side) dockPanel(p, drag.side);
+    hint().className = ''; drag = null; placePanel(p); savePrefs();
   };
   document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
   addEventListener('resize', () => placePanel());
 })();
 document.addEventListener('click', e => {
-  // the panel re-renders on click (dictionary chips, search results), which detaches e.target, so check the original path
-  const inPanel = e.composedPath().some(n => n.id === 'panel');
-  if (!inPanel) return;
-  const t = e.target.closest('[data-pt]'); if (t) { panelTab = t.dataset.pt; panelArg = null; renderPanel(); return; }
-  const m = e.target.closest('[data-pm]'); if (m) { prefs.panel = m.dataset.pm; savePrefs(); placePanel(); return; }
-  if (e.target.closest('[data-pc]')) { closePanel(); return; }
-  const a = e.target.isConnected && e.target.closest('a[href^="#/"]'); if (a && prefs.panel === 'pop') closePanel();
+  // a panel re-renders on click (dictionary chips, search results), which detaches e.target, so check the original path
+  const p = e.composedPath().find(n => n.classList && n.classList.contains('zpanel'));
+  if (!p) return;
+  const t = e.target.closest('[data-pt]'); if (t) { p._tab = t.dataset.pt; p._arg = null; front(p); renderPanel(p); return; }
+  const m = e.target.closest('[data-pm]'); if (m) { dockPanel(p, m.dataset.pm); savePrefs(); return; }
+  if (e.target.closest('[data-pnew]')) { openPanel('search', null, {fresh: true}); return; }
+  if (e.target.closest('[data-pc]')) { closePanel(p); return; }
+  const a = e.target.isConnected && e.target.closest('a[href^="#/"]'); if (a && modeOf(p) === 'pop') closePanel(p);
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePanel(); const t = tipEl(); if (t) t.hidden = true; } });
 
@@ -235,6 +290,12 @@ function searchPage(pb, initial){
     if (filter) res = res.filter(r => r.type === filter);
     const groups = {}; res.forEach(r => (groups[r.type] = groups[r.type] || []).push(r));
     flat = []; let h = '';
+    // maths first: a sum gets its answer, an equation gets a Desmos button
+    if (/[+\-*/^%!(×÷]|\b(sqrt|sin|cos|tan|log|ln|pi|of)\b|π/i.test(q) && !filter) {
+      const cv = QC.evaluate(q);
+      if (cv != null) { flat.push({href: 'calc:' + QC.fmt(cv)}); h += `<div class="sgrp">Calculator</div><a class="sres qcalc" data-i="${flat.length-1}"><b>= ${esc(QC.fmt(cv))}</b><div class="small muted">${esc(q)} · Enter copies the answer</div></a>`; }
+      else { const lt = QC.plottable(q); if (lt) { flat.push({href: 'plot:' + lt}); h += `<div class="sgrp">Desmos</div><a class="sres qplot" data-i="${flat.length-1}"><b>📈 Plot it in Desmos</b><div class="small muted mono">${esc(q)}</div></a>`; } }
+    }
     // quick answers: dictionary + wikipedia
     const dw = q.split(/\s+/).length <= 2 && DICT ? dictLookup(q) : null;
     if (dw && !filter) { flat.push({href: 'dict:' + dw.word}); h += `<div class="sgrp">Dictionary</div><a class="sres" data-i="${flat.length-1}"><b>${esc(dw.word)}</b> <span class="dim">${esc(dw.senses[0].pos)}</span><div class="small muted">${esc(dw.senses[0].def)}</div></a>`; }
@@ -249,10 +310,12 @@ function searchPage(pb, initial){
   function go(i){
     const r = flat[i]; if (!r) return; const q = inp.value.trim();
     prefs.history = [q, ...prefs.history.filter(x => x !== q)].slice(0, 15); savePrefs();
+    if (r.href.startsWith('calc:')) { const v = r.href.slice(5); (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => toast('Copied ' + v), () => toast('= ' + v)); return; }
+    if (r.href.startsWith('plot:')) return Dz.plot(r.href.slice(5));
     if (r.href.startsWith('term:')) return openPanel('term', +r.href.slice(5));
     if (r.href.startsWith('dict:')) return openPanel('dict', r.href.slice(5));
     if (r.href.startsWith('wiki:')) return openPanel('wiki', {path: r.href.slice(5)});
-    location.hash = r.href; if (prefs.panel === 'pop') closePanel();
+    location.hash = r.href; const pp = pb.closest('.zpanel'); if (pp && modeOf(pp) === 'pop') closePanel(pp);
   }
   let tmr; inp.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(run, 120); });
   inp.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(flat.length - 1, sel + 1); mark(); } if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); mark(); } if (e.key === 'Enter') go(sel); });
@@ -327,10 +390,10 @@ async function zimFromHandle(ask){
   return p === 'granted' ? h.getFile() : null;
 }
 async function connectZim(f){
-  const pb = $('#panel .pb'); if (pb) pb.innerHTML = '<div class="muted">Waking up Wikipedia… big file, give it a sec.</div>';
+  const pb = PANEL && $('.pb', PANEL); if (pb) pb.innerHTML = '<div class="muted">Waking up Wikipedia… big file, give it a sec.</div>';
   try { const info = await Wiki.open(f); toast(`Wikipedia connected: ${info.title}${info.fulltext ? ' (full-text search on)' : ''}`); buildIndex(); }
   catch (e) { toast('That ZIM file did not open: ' + e.message, 5000); }
-  if ($('#panel') && !$('#panel').hidden && panelTab === 'wiki') renderPanel();
+  openPanels().filter(p => p._tab === 'wiki').forEach(p => renderPanel(p));
 }
 async function pickZim(){
   if (canPick) { try { const [h] = await window.showOpenFilePicker({types: [{description: 'Kiwix ZIM', accept: {'application/octet-stream': ['.zim']}}]}); await DB.set('zimHandle', h); return connectZim(await h.getFile()); } catch (e) { if (e.name === 'AbortError') return; } }
@@ -353,7 +416,7 @@ async function wikiPage(pb, arg){
   inp.addEventListener('keydown', async e => { if (e.key !== 'Enter') return; const r = await Wiki.search(inp.value.trim(), 15); sug.innerHTML = r.map(x => `<a class="sres" data-wp="${esc(x.path)}"><b>${esc(x.title)}</b>${x.snippet ? `<div class="small muted">${x.snippet.replace(/<(?!\/?b>)[^>]*>/g, '')}</div>` : ''}</a>`).join('') || '<div class="small muted">Nada.</div>'; });
   pb.onclick = e => { const a = e.target.closest('[data-wp]'); if (a) { sug.innerHTML = ''; showArticle(art, a.dataset.wp); }
     if (e.target.closest('[data-wb]') && wikiHist.length > 1) { wikiHist.pop(); showArticle(art, wikiHist.pop()); }
-    if (e.target.closest('[data-zx]')) { Wiki.close(); renderPanel(); } };
+    if (e.target.closest('[data-zx]')) { Wiki.close(); renderPanel(pb.closest(".zpanel")); } };
   if (arg && arg.path) showArticle(art, arg.path);
   else if (arg && arg.q) { inp.value = arg.q; inp.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'})); }
   else { const mp = await Wiki.main(); if (mp) showArticle(art, mp); }

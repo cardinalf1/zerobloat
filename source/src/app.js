@@ -287,21 +287,75 @@ function renderBlock(b, ctx){
   } catch (e) { d.innerHTML = `<div class="callout trap"><div class="lbl">Block error</div>${esc(e.message)}</div>`; }
   return d;
 }
+/* interactives get the app's theme: CSS variables, the theme's fonts and the zb kit (src/ifkit.js), refreshed live on theme changes */
+const IF_KEYS = ['bg','bg2','card','card2','line','line2','text','strong','muted','dim','acc','acc-t','on-acc','acc2','ok','bad','warn','c1','c2','c3','c4','c5','hl','font','display','mono','r'];
+const IF_FONTS = new Map();
+function ifTheme(){
+  const cs = getComputedStyle(document.documentElement), v = {};
+  IF_KEYS.forEach(k => v[k] = cs.getPropertyValue('--' + k).trim());
+  v.dark = document.documentElement.classList.contains('light') ? 0 : 1; return v;
+}
+function ifFonts(v){
+  const want = (v.font + ',' + v.display + ',' + v.mono).toLowerCase(), key = want;
+  if (IF_FONTS.has(key)) return IF_FONTS.get(key);
+  let out = '';
+  for (const sh of document.styleSheets) { let rules; try { rules = sh.cssRules; } catch(e) { continue; }
+    for (const r of rules) if (r.type === 5) { const fam = r.style.getPropertyValue('font-family').replace(/['"]/g, '').trim().toLowerCase(); if (fam && want.includes(fam)) out += r.cssText; } }
+  IF_FONTS.set(key, out); return out;
+}
+const IF_CSS = `html,body{margin:0}
+html.zb-base body{background:var(--card);color:var(--text);font:14.5px/1.5 var(--font);padding:12px 14px;box-sizing:border-box}
+html.zb-base *{box-sizing:border-box}
+html.zb-base h1,html.zb-base h2,html.zb-base h3{font-family:var(--display);letter-spacing:-.01em;margin:0 0 .4em;line-height:1.15}
+html.zb-base button,.zb-btn{font:600 13px var(--font);color:var(--text);background:var(--card2);border:1px solid var(--line2);border-radius:calc(var(--r)*.7);padding:7px 13px;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
+html.zb-base button:hover,.zb-btn:hover{border-color:var(--acc)}html.zb-base button:active,.zb-btn:active{transform:translateY(1px)}
+html.zb-base button.pri,.zb-btn.pri{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
+html.zb-base button.on,.zb-btn.on{background:var(--hl);border-color:var(--acc)}
+html.zb-base button:focus-visible,html.zb-base input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+html.zb-base input[type=range]{accent-color:var(--acc)}
+html.zb-base input[type=number],html.zb-base input[type=text],html.zb-base select{font:inherit;color:var(--text);background:var(--bg2);border:1px solid var(--line2);border-radius:calc(var(--r)*.6);padding:6px 9px}
+html.zb-base table{border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+html.zb-base th,html.zb-base td{border-bottom:1px solid var(--line);padding:5px 10px;text-align:right}html.zb-base th{color:var(--muted);font-weight:600}
+html.zb-base tr.on td{background:var(--hl);color:var(--strong)}
+.zb-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.zb-col{display:flex;flex-direction:column;gap:8px}
+.zb-grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;align-items:start}@media (max-width:560px){.zb-grid2{grid-template-columns:1fr}}
+.zb-card{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+.zb-big{font:800 26px/1.1 var(--display);color:var(--strong);font-variant-numeric:tabular-nums}
+.zb-muted{color:var(--muted)}.zb-ok{color:var(--ok)}.zb-bad{color:var(--bad)}.zb-acc{color:var(--acc-t)}
+.zb-tag{display:inline-block;font:600 12px var(--font);padding:3px 9px;border-radius:99px;background:var(--hl);color:var(--strong)}
+.zb-slider{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font:600 13px var(--font);color:var(--muted);margin:4px 0}
+.zb-slider input{width:100%;accent-color:var(--acc);margin:0}
+.zb-out{font:700 13px var(--mono);color:var(--strong);min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+.zb-plot{width:100%;display:block;font-family:var(--font);touch-action:none;user-select:none}
+.zb-grid line{stroke:var(--line);stroke-width:1}.zb-tick{font-size:11px;fill:var(--dim)}
+.zb-axis{stroke:var(--line2);stroke-width:1.5}.zb-axlab{font-size:12px;font-weight:600;fill:var(--muted)}
+.zb-clab{font-size:12.5px;font-weight:700}.zb-plab{font:700 12px var(--mono);fill:var(--strong)}
+.zb-ghost{fill:none;stroke:var(--dim);stroke-width:1.6;stroke-dasharray:3 5;opacity:.7}
+.zb-guide{stroke:var(--muted);stroke-dasharray:3 4;stroke-width:1}
+.zb-drag{cursor:grab}.zb-drag:active{cursor:grabbing}.zb-halo{pointer-events:none}
+.zb-curve{transition:d .25s ease}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}`;
+function ifDoc(html){
+  const v = ifTheme(), kit = (document.getElementById('zb-ifkit') || {}).textContent || '';
+  const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width"><style id="zb-fonts">${ifFonts(v)}</style><style>${IF_CSS}</style><script>window.__zbTheme=${JSON.stringify(v)}<\/script><script>${kit}<\/script>`;
+  if (!/<html|<body|<!doctype/i.test(html)) return `<!doctype html><html class="zb-base"><head>${head}</head><body>${html}</body></html>`;
+  return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + head) : html.replace(/<html[^>]*>/i, m => m + '<head>' + head + '</head>');
+}
+addEventListener('zb-theme', () => { const v = ifTheme(), fonts = ifFonts(v); $$('.ifr iframe').forEach(f => { try { f.contentWindow.postMessage({zbTheme: v, zbFonts: fonts}, '*'); } catch(e) {} }); });
 function interactive(b){
   const w = document.createElement('div'); w.className = 'ifr';
-  const h = b.height || 420;
+  const h = b.height || 420, html = b.html || '';
   w.innerHTML = `<div class="hd"><b>${esc(b.title||'Interactive')}</b><span class="spacer"></span><button class="btn sm ghost" data-a="reset">↺ Reset</button><button class="btn sm ghost" data-a="full">⤢ Expand</button></div>`;
   const f = document.createElement('iframe');
   f.setAttribute('sandbox', 'allow-scripts');
   f.style.height = h + 'px';
-  const full = /<html|<body|<!doctype/i.test(b.html||''), tc = (window.ZBT && window.ZBT.current().c) || {card:'#15171e', text:'#ecebe4'};
-  if (full) w.classList.add('dark');   // a full page brings its own colours, so it stays a dark screen in every theme
-  const doc = full ? b.html : `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:${tc.card};color:${tc.text};font:14px/1.5 system-ui,sans-serif}</style></head><body>${b.html||''}</body></html>`;
-  f.srcdoc = doc;
+  // an older full page with its own hard-coded colours stays a dark screen; anything using the theme variables or the kit follows the theme
+  if (/<html|<body|<!doctype/i.test(html) && !/var\(--|zb\.|zb-base/.test(html)) w.classList.add('dark');
+  f.srcdoc = ifDoc(html);
   w.appendChild(f);
   w.addEventListener('click', e => {
     const a = e.target.closest('[data-a]'); if (!a) return;
-    if (a.dataset.a === 'reset') { f.srcdoc = ''; setTimeout(() => f.srcdoc = doc, 30); }
+    if (a.dataset.a === 'reset') { f.srcdoc = ''; setTimeout(() => f.srcdoc = ifDoc(html), 30); }
     if (a.dataset.a === 'full') { w.classList.toggle('full'); a.textContent = w.classList.contains('full') ? '✕ Close' : '⤢ Expand'; }
   });
   return w;

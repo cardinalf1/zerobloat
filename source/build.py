@@ -57,6 +57,7 @@ if '--clean' in flags:   # classroom-clean voice line, so the file passes school
     fmt_text = re.sub(r'Soft profanity is fine when it lands;[^.]*\.', 'Keep it classroom-clean: no swear words, no slurs, nothing aimed at real groups.', fmt_text)
 parts = {
     '/*FONTS*/': fonts, '/*KATEXCSS*/': katex_css, '/*KATEX*/': open(os.path.join(kdir, 'katex.min.js'), encoding='utf-8').read(), '/*CSS*/': src('app.css'), '/*THEME*/': src('theme.js'),
+    '/*IFKIT*/': src('ifkit.js'),
     '/*SKILL*/': jsonsafe(open(asset('SKILL.md'), encoding='utf-8').read()),
     '/*FORMAT*/': jsonsafe(fmt_text),
     '/*VOICE*/': '""' if '--clean' in flags else jsonsafe(open(asset('voice-genz.md'), encoding='utf-8').read()),

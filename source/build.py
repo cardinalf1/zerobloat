@@ -46,7 +46,7 @@ kdir = os.path.join(here, 'assets', 'katex')
 import re
 katex_css = re.sub(r'src:url\(fonts/([\w-]+)\.woff2\) format\("woff2"\)[^;}]*', lambda mo: 'src:url(data:font/woff2;base64,%s) format("woff2")' % base64.b64encode(open(os.path.join(kdir, mo.group(1) + '.woff2'), 'rb').read()).decode(), open(os.path.join(kdir, 'katex.min.css'), encoding='utf-8').read())
 assert 'url(fonts' not in katex_css
-js = src('app.js').replace('/*FEATURES*/', src('rich.js') + '\n' + src('blackbook.js') + '\n' + open(asset('bb-coach.js'), encoding='utf-8').read() + '\n' + src('blocks.js') + '\n' + src('zim.js') + '\n' + src('wiki.js') + '\n' + src('features.js') + '\n' + src('desmos.js') + '\n' + src('home.js') + '\n' + src('maker.js'))
+js = src('app.js').replace('/*FEATURES*/', src('rich.js') + '\n' + src('blackbook.js') + '\n' + src('bbtest.js') + ''.join('\n' + open(asset(n), encoding='utf-8').read() for n in ('bb-engine.js', 'bb-coach.js')) + '\n' + src('blocks.js') + '\n' + src('zim.js') + '\n' + src('wiki.js') + '\n' + src('features.js') + '\n' + src('desmos.js') + '\n' + src('home.js') + '\n' + src('maker.js'))
 for chunk in (js, src('theme.js'), open(asset('fzstd.umd.js')).read()):
     assert '</script' not in chunk.lower()
 b64 = lambda p: base64.b64encode(open(p, 'rb').read()).decode()
@@ -54,11 +54,12 @@ fmt_text = open(os.path.join(root, 'MODULE_FORMAT.md') if os.path.exists(os.path
 if '--clean' in flags:   # classroom-clean voice line, so the file passes school and mail filters
     fmt_text = re.sub(r'Soft profanity is fine when it lands;[^.]*\.', 'Keep it classroom-clean: no swear words, no slurs, nothing aimed at real groups.', fmt_text)
 parts = {
-    '/*FONTS*/': fonts + katex_css, '/*KATEX*/': open(os.path.join(kdir, 'katex.min.js'), encoding='utf-8').read(), '/*CSS*/': src('app.css'), '/*THEME*/': src('theme.js'),
+    '/*FONTS*/': fonts, '/*KATEXCSS*/': katex_css, '/*KATEX*/': open(os.path.join(kdir, 'katex.min.js'), encoding='utf-8').read(), '/*CSS*/': src('app.css'), '/*THEME*/': src('theme.js'),
     '/*SKILL*/': jsonsafe(open(asset('SKILL.md'), encoding='utf-8').read()),
     '/*FORMAT*/': jsonsafe(fmt_text),
     '/*VOICE*/': '""' if '--clean' in flags else jsonsafe(open(asset('voice-genz.md'), encoding='utf-8').read()),
     '/*EXAMPLE*/': jsonsafe(open(asset('example-demand-supply.zbmod.json'), encoding='utf-8').read()),
+    '/*BBROOM*/': jsonsafe({k: open(asset('bb-room.' + k), encoding='utf-8').read() for k in ('js', 'css')}),
     '/*DICT*/': '' if '--no-dict' in flags else b64(asset('wordnet.zbdict')),
     '/*LIBZIMJS*/': '""' if '--no-wiki' in flags else jsonsafe(open(asset('libzim-wasm.js'), encoding='utf-8').read()),
     '/*LIBZIMWASM*/': '' if '--no-wiki' in flags else b64(asset('libzim-wasm.wasm')),

@@ -11,7 +11,7 @@
 - **Interactive diagrams everywhere.** If it can be a curve, it's a curve you can move: sliders, draggable points and live tables, sandboxed in iframes.
 - **Mug-up cards** for definitions and laws, in exam wording.
 - **Practice** (MCQ, numerical, short and long answer) with hesitation tracking. Answers that took too long count as shaky, even when right.
-- **Blackbook for the SAT**: SAT subjects get a drill builder (section, skill, difficulty, length, timer, answers after each question or at the end), Desmos and a reference sheet pinned beside Math questions, drills you can leave and pick up later, rules notes, and `.blackbook` import. No question bank ships here.
+- **Blackbook for the SAT**: SAT subjects get a drill builder (section, skill, difficulty, length, timer, answers after each question or at the end), Desmos and a reference sheet pinned beside Math questions, drills you can leave and pick up later, rules notes, and `.blackbook` import. **Test mode** runs one module, a section or the full adaptive test (with the break) in Blackbook's own plain test room, keeps the clock honest if you close the tab, and ends with a score range and every question reviewed. No question bank ships here.
 - **Analytics**: why you lose marks, an exam-weighted score, what's due for review, and a grind calendar.
 - **Glossary links**: hover a term for a quick definition, click it for its page.
 - **Side panel** (press `/`) with search, an offline dictionary (WordNet), offline Wikipedia from any `.zim` file you load, a Desmos graph and a Desmos calculator. It opens as a floating popup: drag its top bar anywhere, drop it on the left or right edge to pin it, and drag its edge or corner to resize. Press ＋ to open more than one. Type a sum (`4+5*2`, `15% of 80`) to get the answer, or an equation (`y = x^2 - 3x`) to plot it in Desmos. The graph button in the top bar opens Desmos from anywhere. Search and side apps lock during practice.
@@ -62,10 +62,10 @@ Past-paper questions (PYQs) are not in this repository. If you have a question b
 ### Layout
 
 ```
-source/            app source: src/ (app.js, rich.js, blackbook.js, blocks.js, features.js, desmos.js, home.js, maker.js, theme.js, zim.js, wiki.js, app.css, index.html),
+source/            app source: src/ (app.js, rich.js, blackbook.js, bbtest.js, blocks.js, features.js, desmos.js, home.js, maker.js, theme.js, zim.js, wiki.js, app.css, index.html),
                    assets/ (dictionary, libzim, example module, bundled skill), fonts/, build.py,
                    examples/ (browser tests), tools/, skill-tools/ (generates the module skill)
-source/blackbook/  the AI coach code from Blackbook, included but switched off (nothing in the app calls it)
+source/blackbook/  code taken from Blackbook: the test room and test builder, and its AI coach (switched off, nothing calls it)
 econ/              ISC Economics module source and built module
 modules/           ready-to-import modules
 teacher-skill/     the zerobloat-module skill (SKILL.md + zip)
@@ -82,7 +82,7 @@ pip install playwright
 python3 source/examples/smoke_test.py zeroBloat.html
 ```
 
-`blackbook_test.py` takes a build that has an SAT module and Desmos in it (see its header).
+`blackbook_test.py` and `test_mode_test.py` take a build that has an SAT module and Desmos in it (see its header).
 
 The other scripts (`blocks_test.py`, `feature_test.py`, `subject_test.py`, `wiki_test.py` and friends) are development checks with hard-coded paths at the top; edit those before running them.
 

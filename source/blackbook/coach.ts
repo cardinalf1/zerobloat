@@ -2,7 +2,7 @@
 // screen for it, and with AI_ENABLED false no request can leave the browser, whatever the caller passes.
 // Blackbook ran this on a local server with SQLite; here the caller hands over the data instead.
 //
-// To turn it on later: set AI_ENABLED to true, run build.sh, give the person a place to enter their key and
+// To turn it on later: set AI_ENABLED to true, run the build, give the person a place to enter their key and
 // a preview of what gets sent, and pass `key` in. Only ids, counts and skill names are sent unless the
 // caller also passes `questions` (question text), which needs the person's yes first.
 import { AI_MODEL } from './src/config/aiConfig';

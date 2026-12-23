@@ -1,0 +1,42 @@
+/* The room's look: plain, light and fixed. Blackbook's components are dark; build.mjs turns its palette over,
+   and these are the rules that Tailwind can't make from class names. */
+html { color-scheme: light; background: #fff; }
+body { margin: 0; background: #fff; color: #18181b; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+.bb-content { line-height: 1.6; overflow-wrap: anywhere; }
+.bb-content p + p, .bb-content p + figure, .bb-content figure + p, .bb-content table + p { margin-top: .75em; }
+.bb-content u { text-decoration: underline; text-underline-offset: 3px; }
+.bb-content em { font-style: italic; }
+.bb-content strong { font-weight: 700; }
+.bb-content ul { list-style: disc; padding-left: 1.5em; margin: .75em 0; }
+.bb-content ol { list-style: decimal; padding-left: 1.5em; margin: .75em 0; }
+.bb-content blockquote { margin: .75em 0 .75em 1.5em; }
+.bb-content table { border-collapse: collapse; margin: .75em 0; }
+.bb-content caption { font-weight: 600; padding-bottom: .4em; }
+.bb-content th, .bb-content td { border: 1px solid #a1a1aa; padding: .25em .6em; }
+.bb-content figure { margin: .75em 0; }
+.bb-content svg.fig { display: block; max-width: min(100%, 32rem); height: auto; margin: .75em auto; }
+.bb-content img { max-width: 100%; }
+.bb-content img.math-img { display: inline; vertical-align: middle; }
+.bb-content .katex { font-size: 1.05em; }
+html.calc-dragging { user-select: none; }
+mark[data-annotation] { color: inherit; border-radius: 1px; cursor: pointer; }
+mark[data-style='yellow'] { background: #fdeb8b; }
+mark[data-style='blue'] { background: #bfe3fb; }
+mark[data-style='pink'] { background: #fbcfe5; }
+mark[data-style='underline'] { background: transparent; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+mark[data-note='true'] { box-shadow: inset 0 -2px 0 #52525b; }
+.bb-figure-slot { display: block; margin: .75rem 0; }
+[data-bb-figure-frame] img:not(.math-img) { display: block; width: 100%; max-width: 34rem; height: auto; }
+[role="dialog"][aria-label="Figure, full screen"] img:not(.math-img) { max-width: 100%; }
+
+/* one plain typeface throughout; digits keep their width so the clock doesn't wobble */
+.font-mono { font-family: inherit !important; font-variant-numeric: tabular-nums; }
+
+/* phones: passage above the question, one scroll; the reference sheet covers the question */
+@media (max-width: 700px) {
+  .bb-panes:has(> [role='separator']) { display: block !important; overflow-y: auto !important; }
+  .bb-panes:has(> [role='separator']) > div:not([role='separator']) { width: 100% !important; height: auto !important; overflow: visible !important; padding: 16px !important; }
+  .bb-panes > [role='separator'] { display: none !important; }
+  .bb-side { position: absolute !important; inset: 0; z-index: 20; width: 100% !important; }
+  .bb-side > * { width: 100% !important; }
+}

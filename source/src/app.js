@@ -813,6 +813,7 @@ function mergeProgress(src){
   Object.entries(src.read||{}).forEach(([k,v]) => { P.read[k] = P.read[k] || v; });
   Object.entries(src.mug||{}).forEach(([k,v]) => { if (!P.mug[k] || (v.last||0) > (P.mug[k].last||0)) P.mug[k] = v; });
   Object.assign(P.flags, src.flags||{});
+  P.tests = P.tests || {}; Object.entries(src.tests||{}).forEach(([k,v]) => { const o = P.tests[k]; if (!o || (!o.report && (v.report || (v.rec.lastActivityAt||0) > (o.rec.lastActivityAt||0)))) P.tests[k] = v; });
   P.notes = P.notes || {}; Object.entries(src.notes||{}).forEach(([k,v]) => { if (!P.notes[k] || (v.ts||0) > (P.notes[k].ts||0)) P.notes[k] = v; });
   P.lx = P.lx || {}; Object.entries(src.lx||{}).forEach(([k,v]) => { if (!P.lx[k] || (v.last||0) > (P.lx[k].last||0)) P.lx[k] = v; });
   P.attempts.sort((a,b) => a.ts - b.ts);

@@ -7,7 +7,20 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.1.0
+## 2.2.0
+- Classes. An admin makes someone a teacher; the teacher makes classes and shares a class code or link. The admin can add students too. Either way nothing is shared until the student has read what the teacher will see and pressed Join. Leaving ends the teacher's view at once.
+- Homework: questions and lessons picked from your modules, written by hand, or pasted from a chatbot, with a due date and a note. Students can do it offline, and their first try counts.
+- Tests: opening and closing times, a time limit on the server's clock, extra time and second tries per student. Questions go out without their answers, the server marks them, and scores stay hidden until results are released.
+- Class page for teachers: averages, missing work, a topic by student table, what to teach next (weakness times exam weight), students to have a word with, wrong options several people picked, and answers people were sure of but got wrong. Averages use first tries; missing work is counted separately.
+- Catch-up: students get a lesson and ten questions on each topic they got under 60% in, and a teacher can set the same for everyone in one click.
+- Modules for a class, without the marketplace check. The class copy gets its own id, so a teacher sees practice in that copy only.
+- CSV files (a summary, and every answer), a prompt to paste into a chatbot with the class's numbers in it, follow-up questions pasted back in, and old files opened next to this month.
+- Marking queue for written answers with part marks and notes, a printable report for parents, and printable permission slips. A teacher sees a student's results only after confirming permission.
+- Class results stay 30 days for the teacher, with reminders to back up in the last week. Days 31 to 60 can be downloaded by an admin only, then they're deleted. Students' own history isn't touched.
+- Admin console: Teacher switch, Classes tab, class events in the log, and a warning when the free plan's space is 70% used.
+- The app notices it's back online as soon as the server answers.
+
+## 2.1.0 (PR 11, c659f3f)
 - The website asks people to sign in before anything else. Signed-out visitors get a front page that introduces zeroBloat and shows no modules, plus a proper sign-in page. The downloaded file still works with no account.
 - Everything follows the account: theme, custom themes, settings and removed modules as well as progress and modules. The device only keeps a copy for offline use. Signing out clears that copy, and warns first if something hasn't been saved yet.
 - The SAT lessons and their 222 original questions are kept once on the server for everyone signed in. The default file has the questions too.

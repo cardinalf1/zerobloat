@@ -28,6 +28,7 @@ const Cloud = (() => {
     h.Authorization = 'Bearer ' + (o.auth ? await token() : CLOUD.key);
     let r; try { r = await fetch(CLOUD.url + path, {method: o.method || (body === undefined ? 'GET' : 'POST'), headers: h, body, cache: 'no-store'}); }
     catch(e) { if (window.Net) Net.check(); throw new ApiError("Can't reach the server. Your work is safe on this device.", 0); }
+    if (window.Net) Net.up();   // the server answered, so the internet is there
     if (r.ok) return o.raw ? r : r.status === 204 ? null : r.text().then(t => t ? JSON.parse(t) : null);
     const j = await r.json().catch(() => ({}));
     const x = new ApiError(j.error_description || j.msg || j.message || (typeof j.error === 'string' && j.error) || 'The server said no (' + r.status + ').', r.status, j.error_code || j.code);
@@ -123,7 +124,7 @@ const Cloud = (() => {
 
   /* ---- modules ---- */
   const COLS = 'id,mid,title,subject,board,class,version,about,chapters,questions,bytes,hash,file,visibility,hidden,installs,updated_at,published_at';
-  const mine = () => modules.filter(m => !m._bundled && !m._from && !m._preview);
+  const mine = () => modules.filter(m => !m._bundled && !m._from && !m._preview && !m._cls);
   const isBank = q => bankQ(q);
   /* what goes to the server: no bookkeeping, and never a question bank */
   function outgoing(m){ const c = bareModule(m); c.chapters = c.chapters.map(ch => ({...ch, questions: (ch.questions || []).filter(q => !isBank(q))})); delete c.uid_aliases; return c; }
@@ -295,6 +296,7 @@ const Cloud = (() => {
     running = lock('zb-sync', async () => {
       const got = await syncProgress(me); let mods = 0;
       if (modsDirty && uid() === me) mods = await syncModules(me);
+      if (uid() === me) mods += await Cls.sync(me).catch(e => { console.warn('classes', e); return 0; });
       state = 'idle'; last = Date.now();
       return got + mods;
     }).catch(e => { console.warn('sync', e); if (!(e instanceof ApiError)) report('error', 'sync: ' + (e && e.message || e)); state = 'error'; err = e.message; return 0; })
@@ -302,7 +304,7 @@ const Cloud = (() => {
     return running;
   }
   // new data arrived: redraw only where nobody is in the middle of something
-  function redraw(){ if (LOCK || document.querySelector('.modal') || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return; if (/^#?\/?($|account$|market)/.test(location.hash)) route(); }
+  function redraw(){ if (LOCK || document.querySelector('.modal') || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return; if (/^#?\/?($|account$|market|class$)/.test(location.hash)) route(); }
   const soon = ms => { if (!uid()) return; clearTimeout(timer); timer = setTimeout(run, ms); };
 
   /* ---- signing in and out ---- */
@@ -332,7 +334,7 @@ const Cloud = (() => {
   }
   async function clearDevice(){
     const old = ACCT; clearTimeout(timer); clearTimeout(saveTimer); saveTimer = null; keep(null); ACCT = '';
-    for (const k of ['progress', 'modules', 'hiddenBundled', 'prefs']) await DB.del(k + '@' + old);
+    for (const k of ['progress', 'modules', 'hiddenBundled', 'prefs', 'classes', 'work', 'drafts']) await DB.del(k + '@' + old);
     for (const k of (await DB.get('wlIdx')) || []) await DB.del('wl:' + k);   // Wikipedia pages they read
     for (const k of ['wlIdx', 'prefs']) await DB.del(k);
     try { ['zb_theme', 'zb_custom_themes'].forEach(k => localStorage.removeItem(k)); } catch(e) {}
@@ -343,7 +345,7 @@ const Cloud = (() => {
   const password = async (name, pass) => { name = name.trim().toLowerCase(); let t; try { t = await send('/auth/v1/token?grant_type=password', {body: {email: mail(name), password: pass}}); } catch(e) { if (e.code === 'invalid_credentials') report('signin_failed', '', {who: name}); throw e; } return enter(t, name); };
   /* what the server says this person may do. It checks again every time, so this only decides which buttons show */
   let may = {};
-  async function access(){ may = {}; if (uid() && online() && !S.dead) try { may = await rpc('my_access'); } catch(e) {} const b = $('#adminbtn'); if (b) b.hidden = !may.admin; if (may.admin && /^#\/account$/.test(location.hash) && !document.querySelector('.modal')) route(); return may; }
+  async function access(){ may = {}; if (uid() && online() && !S.dead) try { may = await rpc('my_access'); } catch(e) {} const b = $('#adminbtn'); if (b) b.hidden = !may.admin; Cls.badge(); if (may.admin && /^#\/account$/.test(location.hash) && !document.querySelector('.modal')) route(); return may; }
 
   async function googleGo(){
     const v = b64url(crypto.getRandomValues(new Uint8Array(48))); sessionStorage.setItem('zb_pkce', v);
@@ -360,7 +362,7 @@ const Cloud = (() => {
   }
 
   return {
-    uid, status, show, run, soon, password, googleGo, guestStuff, takeGuest, upload, download, addLib, place, mine, bankCount, ownCount, submit, report, access, may: () => may, send, rpc, account, COLS, switchTo,
+    uid, status, show, run, soon, password, googleGo, guestStuff, takeGuest, upload, download, addLib, place, pack, putFile, dropFile, mine, bankCount, ownCount, submit, report, access, may: () => may, send, rpc, account, COLS, switchTo,
     me: () => S, google: () => google,
     touch: () => soon(3000), touchModules: () => { modsDirty = true; soon(3000); },
     signup: (u, p) => account({do: 'signup', username: u, password: p}),
@@ -368,7 +370,7 @@ const Cloud = (() => {
     async setPassword(p){ await send('/auth/v1/user', {auth: true, method: 'PUT', body: {password: p}}); },
     /* what would be lost if this device were cleared now */
     unsaved(){
-      const L = []; if (changes().length) L.push('your latest answers or settings');
+      const L = Cls.unsent(); if (changes().length) L.push('your latest answers or settings');
       mine().forEach(m => { const c = m._cloud || {}; if (!c.id || c.edited) L.push(`${c.edited ? 'changes to ' : ''}the module “${modTitle(m)}”`); });
       modules.forEach(m => { if (ownCount(m) && !m._bank) L.push(`the question bank for “${modTitle(m)}”`); });
       return L;
@@ -467,7 +469,7 @@ function askName(s){
   const m = modal(`<h2 style="margin-top:0">Pick a username</h2><p class="small muted">It's shown on modules you make public. Your Google name and email aren't.</p><form class="acf"><label>Username<input class="inp" name="u" autocomplete="off" maxlength="20" required></label><p class="acerr" role="alert"></p><button class="btn pri">Done</button></form>`);
   $('form', m).onsubmit = async e => { e.preventDefault(); const b = $('button', m); b.disabled = true; try { await Cloud.nameIt(s, e.target.u.value); m.remove(); await signedIn(); } catch(x) { $('.acerr', m).textContent = x.message; b.disabled = false; } };
 }
-const LOGNOTE = 'To keep the site running, the admin can see a 30-day log of sign-ins, syncs, modules you share and errors. Never your password, your answers or your notes.';
+const LOGNOTE = 'To keep the site running, the admin can see a 30-day log of sign-ins, syncs, modules you share and errors. Never your password, your answers or your notes. If you join a class, its teacher sees the work they set you and your practice in modules they gave the class.';
 function viewAccount(tab){
   if (!Cloud.uid()) return viewSignIn(tab);
   crumbs([['Library', '#/'], ['Account']]);
@@ -476,6 +478,7 @@ function viewAccount(tab){
     ${may.admin ? '<section class="setc" data-online><h2>Admin</h2><p class="small muted">People, modules waiting for you, reports, logs and storage.</p><a class="btn pri" href="#/admin">Open the admin console</a></section>' : ''}
     <section class="setc"><h2>Sync</h2><p id="syncline">${esc(Cloud.status())}</p><p class="small muted">Everything is saved to your account: answers, stats, lessons read, card ratings, notes, tests, your modules and question banks, your theme and all your settings. This device keeps a copy so the app works offline. Files you load for this device only, like a Wikipedia download or a Desmos copy, stay here.</p>
       ${me.dead ? '<button class="btn pri" data-ac="again">Sign in again</button>' : '<button class="btn" data-ac="sync" data-online>Sync now</button>'}</section>
+    <section class="setc" data-online><h2>Classes</h2><p class="small muted">${may.teacher ? 'You can make classes, set homework and tests, and see how everyone is doing.' : 'Got a code from your teacher? Join their class here.'}</p><a class="btn" href="#/class">${may.teacher ? 'Open your classes' : 'Join a class'}</a></section>
     <section class="setc"><h2>Your modules</h2><p>${n ? `${n} of your own.` : 'None of your own yet.'}${banks ? ` Question bank: ${banks.toLocaleString()} questions.` : ''}${may.full_sat && !may.admin ? ' You have the full SAT.' : ''} Only you can see them until one is approved for the marketplace.</p><div class="row"><a class="btn" href="#/market/mine">Manage my modules</a><a class="btn" href="#/market" data-online>Browse the marketplace</a></div></section>
     ${me.google ? '' : `<section class="setc" data-online><h2>Password</h2><form class="acf" id="acpw"><label>New password<input class="inp" type="password" name="p" autocomplete="new-password" minlength="8" maxlength="72" required></label><p class="acerr" role="alert"></p><button class="btn">Change password</button></form>
       <p class="small muted">Lost your recovery code? <button class="btn sm ghost" data-ac="code">Get a new one</button> The old one stops working.</p></section>`}

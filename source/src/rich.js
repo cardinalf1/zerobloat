@@ -15,20 +15,30 @@ function texHtml(x, display){
 }
 const RT_TAGS = new Set('p,br,hr,b,strong,i,em,u,s,sub,sup,ul,ol,li,span,div,table,caption,thead,tbody,tfoot,tr,td,th,colgroup,col,figure,figcaption,blockquote,cite,code,pre,img,h3,h4,svg,g,path,line,rect,circle,ellipse,polyline,polygon,text,tspan,defs,clippath,pattern,marker,use,title,desc,lineargradient,stop'.split(','));
 const RT_ATTR = /^(class|id|style|src|alt|width|height|colspan|rowspan|scope|start|type|viewbox|d|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|dx|dy|points|transform|fill|fill-opacity|fill-rule|clip-rule|stroke|stroke-.*|opacity|font-.*|text-anchor|dominant-baseline|alignment-baseline|letter-spacing|clip-path|clippathunits|pattern.*|marker.*|ref[xy]|orient|preserveaspectratio|offset|stop-.*|role|aria-label|href|xlink:href)$/i;
-function cleanHtml(s){
+function cleanHtml(s, tex){
   const doc = new DOMParser().parseFromString('<body>' + s + '</body>', 'text/html');
   const walk = el => { Array.from(el.children).forEach(c => {
     if (!RT_TAGS.has(c.localName.toLowerCase())) { c.remove(); return; }
     Array.from(c.attributes).forEach(a => {
       const n = a.name.toLowerCase(), v = a.value;
-      const bad = !RT_ATTR.test(n) || (n === 'src' && !/^data:image\/(png|jpeg|gif|webp);/i.test(v)) || (/href$/.test(n) && !/^#/.test(v)) || (/url\(/i.test(v) && !/url\(\s*["']?#/i.test(v)) || /expression\(|javascript:/i.test(v);
+      const bad = !RT_ATTR.test(n) || (n === 'src' && !/^data:image\/(png|jpeg|gif|webp);/i.test(v)) || (/href$/.test(n) && !/^#/.test(v)) || /url\((?!\s*["']?#)/i.test(v) || /expression\(|javascript:/i.test(v) || (n === 'style' && /\\|position\s*:\s*fixed/i.test(v));
       if (bad) c.removeAttribute(a.name);
     });
     walk(c); }); };
   walk(doc.body);
+  return tex ? texNodes(doc) : doc.body.innerHTML;
+}
+/* \( \) and \[ \] become maths in text only. Done on the page tree, not on the HTML string, so TeX inside an attribute stays an attribute */
+function texNodes(doc){
+  doc.body.normalize();
+  const it = doc.createTreeWalker(doc.body, 4), all = []; while (it.nextNode()) if (/\\[(\[]/.test(it.currentNode.nodeValue)) all.push(it.currentNode);
+  all.forEach(t => {
+    const h = esc(t.nodeValue).replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => texHtml(x, true)).replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => texHtml(x));
+    const box = doc.createElement('template'); box.innerHTML = h; t.replaceWith(box.content);
+  });
   return doc.body.innerHTML;
 }
-const richHtml = s => '<div class="rich">' + cleanHtml(s || '').replace(/\\\[([\s\S]+?)\\\]/g, (_, x) => texHtml(x, true)).replace(/\\\(([\s\S]+?)\\\)/g, (_, x) => texHtml(x)) + '</div>';
+const richHtml = s => '<div class="rich">' + cleanHtml(s || '', true) + '</div>';
 const qfmt = (q, s) => q.fmt === 'html' ? richHtml(s) : md(s);
 const qopt = (q, s) => q.fmt === 'html' ? richHtml(s) : mdi(s);
 // plain one-line text of a question, for lists and search

@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '2.0.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -34,7 +34,11 @@ const DB = (() => {
     const t = db.transaction('kv','readwrite'); t.objectStore('kv').put(v, k);
     t.oncomplete = () => res(); t.onerror = () => { console.warn('save failed', t.error); res(); };
   });
-  return {open, get, set, persistent: () => !!db};
+  const del = k => new Promise(res => {
+    if (!db) { delete mem[k]; return res(); }
+    const t = db.transaction('kv','readwrite'); t.objectStore('kv').delete(k); t.oncomplete = t.onerror = () => res();
+  });
+  return {open, get, set, del, persistent: () => !!db};
 })();
 
 /* ---------- state ---------- */
@@ -42,8 +46,12 @@ let modules = [];          // array of module objects
 let P = null;              // progress
 const blankProgress = () => ({attempts:[], sessions:[], read:{}, mug:{}, flags:{}, created:Date.now()});
 let saveTimer = null;
-function saveProgress(){ clearTimeout(saveTimer); saveTimer = setTimeout(() => DB.set('progress', P), 150); }
-function saveModules(){ return DB.set('modules', modules); }
+/* signed out, everything lives under the plain key; each account has its own copy on this device */
+let ACCT = '';
+const AK = k => ACCT ? k + '@' + ACCT : k;
+function writeProgress(){ clearTimeout(saveTimer); saveTimer = null; return DB.set(AK('progress'), P); }
+function saveProgress(){ clearTimeout(saveTimer); saveTimer = setTimeout(writeProgress, 150); Cloud.touch(); }
+function saveModules(){ Cloud.touchModules(); return DB.set(AK('modules'), modules); }
 const realMod = id => modules.find(m => m.id === id);
 /* subjects: every module with the same board + class + subject merges into one subject; its chapters sit side by side.
    Progress stays keyed by the real module id + chapter id (c._mid / c._cid), so merging never loses analytics. */
@@ -245,8 +253,8 @@ const mdi = s => { const h = md(s); return h.startsWith('<p>') && h.indexOf('<p>
 const MATHF = ['sin','cos','tan','asin','acos','atan','sqrt','abs','log','exp','min','max','pow','floor','ceil','round','sign'];
 function compileExpr(expr, vars){
   const src = String(expr).replace(/\^/g,'**').replace(/\bln\(/g,'log(');
-  const toks = src.match(/[A-Za-z_]\w*|\d*\.?\d+(?:e[+-]?\d+)?|\*\*|[-+*/%(),<>=?:!&|.]|\s+/g) || [];
-  if (toks.join('') !== src) throw new Error('bad characters in '+expr);
+  const toks = src.match(/[A-Za-z_]\w*|(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|\*\*|[-+*/%(),<>=?:!&|]|\s+/g) || [];   // no "." outside numbers, so no way to reach an object's properties
+  if (toks.join('') !== src || vars.some(v => !/^[A-Za-z_]\w*$/.test(v))) throw new Error('bad characters in '+expr);
   for (const t of toks) if (/^[A-Za-z_]/.test(t) && !vars.includes(t) && !MATHF.includes(t) && t !== 'PI' && t !== 'E') throw new Error('unknown name '+t+' in '+expr);
   const body = toks.map(t => (MATHF.includes(t) || t==='PI' || t==='E') ? 'Math.'+t : t).join('');
   return new Function(...vars, '"use strict";return ('+body+');');
@@ -280,7 +288,7 @@ function renderBlock(b, ctx){
       case 'steps': d.appendChild(stepsBlock(b)); break;
       case 'plot': { d.appendChild(gated(b, plotBlock(b), ctx)); const dz = b.desmos || plotToDesmos(b); if (dz && dz.expressions.length) { const r = document.createElement('div'); r.className = 'dzrow'; r.appendChild(desmosButton(dz, '📈 Open in Desmos')); d.appendChild(r); } break; }
       case 'desmos': d.appendChild(desmosBlock(b)); break;
-      case 'image': case 'svg': d.innerHTML = (b.svg ? b.svg.replace(/<script[\s\S]*?<\/script>/gi,'').replace(/\son\w+=/gi,' data-x=') : `<img src="${esc(b.src)}" alt="${esc(b.alt||'')}" style="max-width:100%;border-radius:10px">`) + (b.caption ? `<div class="small muted">${inline(b.caption)}</div>` : ''); break;
+      case 'image': case 'svg': d.innerHTML = (b.svg ? cleanHtml(b.svg) : `<img src="${esc(b.src)}" alt="${esc(b.alt||'')}" style="max-width:100%;border-radius:10px">`) + (b.caption ? `<div class="small muted">${inline(b.caption)}</div>` : ''); break;
       case 'mcq': case 'check': d.appendChild(inlineCheck(b, ctx)); break;
       default: d.innerHTML = `<div class="callout trap"><div class="lbl">Block type “${esc(b.type)}” is not a thing. Whoever wrote this module made it up.</div></div>`;
     }
@@ -374,7 +382,7 @@ function plotBlock(b){
   const W = 640, H = b.height ? Math.max(200, Math.min(600, b.height)) : 360, pad = 42;
   const [x0, x1] = b.x || [0,10], [y0, y1] = b.y || [0,10];
   const params = b.params || [];
-  const vals = {}; params.forEach(p => vals[p.id] = p.value != null ? p.value : p.min);
+  const vals = {}; params.forEach(p => vals[p.id] = +(p.value != null ? p.value : p.min));
   const vars = ['x', ...params.map(p => p.id)];
   const curves = (b.curves||[]).map(c => ({...c, f: compileExpr(c.expr, vars)}));
   const pts = (b.points||[]).map(p => ({...p, fx: compileExpr(p.x, vars.slice(1)), fy: compileExpr(p.y, vars.slice(1))}));
@@ -392,7 +400,7 @@ function plotBlock(b){
     if (b.xLabel) s += `<text x="${W-12}" y="${H-6}" style="fill:var(--muted)" text-anchor="end">${esc(b.xLabel)}</text>`;
     if (b.yLabel) s += `<text x="${pad}" y="10" style="fill:var(--muted)">${esc(b.yLabel)}</text>`;
     curves.forEach((c, ci) => {
-      const col = c.color || colors[ci % colors.length]; let d = '', pen = false, lx = 0, ly = 0;
+      const col = esc(c.color || colors[ci % colors.length]); let d = '', pen = false, lx = 0, ly = 0;
       for (let k=0;k<=300;k++){ const x = x0 + (x1-x0)*k/300; let y; try { y = c.f(x, ...pv); } catch(e){ y = NaN; }
         if (!isFinite(y) || y < y0-(y1-y0) || y > y1+(y1-y0)) { pen = false; continue; }
         const X = sx(x), Y = Math.max(-H, Math.min(2*H, sy(y))); d += (pen ? 'L' : 'M') + X.toFixed(1)+' '+Y.toFixed(1); pen = true; lx = X; ly = Y; }
@@ -401,7 +409,7 @@ function plotBlock(b){
     });
     pts.forEach(p => { let X, Y; try { X = p.fx(...pv); Y = p.fy(...pv); } catch(e){ return; } if (!isFinite(X)||!isFinite(Y)) return;
       s += `<line x1="${sx(X)}" y1="${sy(Y)}" x2="${sx(X)}" y2="${sy(y0)}" style="stroke:var(--muted)" stroke-dasharray="3 3"/><line x1="${sx(X)}" y1="${sy(Y)}" x2="${sx(x0)}" y2="${sy(Y)}" style="stroke:var(--muted)" stroke-dasharray="3 3"/>`;
-      s += `<circle cx="${sx(X)}" cy="${sy(Y)}" r="5" style="fill:${p.color||'var(--strong)'}"/><text x="${sx(X)+8}" y="${sy(Y)-8}" style="fill:var(--text)">${esc(p.label||'')} (${+X.toFixed(2)}, ${+Y.toFixed(2)})</text>`; });
+      s += `<circle cx="${sx(X)}" cy="${sy(Y)}" r="5" style="fill:${esc(p.color||'var(--strong)')}"/><text x="${sx(X)+8}" y="${sy(Y)-8}" style="fill:var(--text)">${esc(p.label||'')} (${+X.toFixed(2)}, ${+Y.toFixed(2)})</text>`; });
     s += '</svg>';
     $('.svg', w).innerHTML = s;
   }
@@ -872,7 +880,7 @@ function blockText(b){ return [b.title, b.md, b.text, b.caption, ...(b.steps||[]
 /* ---------- import / export ---------- */
 function download(name, text){ const b = new Blob([text], {type:'application/octet-stream'}); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
 function exportAll(){
-  const data = {zb: 1, kind: 'zerobloat-backup', app: APP_VERSION, exportedAt: new Date().toISOString(), modules: modules.map(m => { const c = {...m}; delete c._bundled; return c; }), progress: P};
+  const data = {zb: 1, kind: 'zerobloat-backup', app: APP_VERSION, exportedAt: new Date().toISOString(), modules: modules.map(bareModule), progress: {...P, _sync: undefined}};
   const d = new Date(), stamp = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   download(`zerobloat-${stamp}.zerobloat`, JSON.stringify(data));
   P.lastExport = Date.now(); saveProgress(); toast('Exported ' + modules.length + ' module(s) + all your stats. Keep that file safe, bestie.');
@@ -891,6 +899,7 @@ function mergeProgress(src){
   P.attempts.sort((a,b) => a.ts - b.ts);
   return added;
 }
+const bareModule = m => { const c = {...m}; delete c._bundled; delete c._cloud; delete c._from; return c; };
 function modulesChanged(){ SUBJ = null; buildGlossary(); SINDEX = null; }
 async function importText(text, name){
   let data;
@@ -898,13 +907,13 @@ async function importText(text, name){
   try {
     if (data.kind === 'zerobloat-backup' || (data.progress && data.modules)) {
       const ms = data.modules || []; let r = {added:0, updated:0};
-      ms.forEach(m => { const s = addModule(m, false); m._bundled = false; if (s === 'added') r.added++; else r.updated++; });
+      ms.forEach(m => { m = safeModule(m); const s = addModule(m, false); m._bundled = false; if (s === 'added') r.added++; else r.updated++; });
       const n = mergeProgress(data.progress || {});
       await saveModules(); saveProgress();
       toast(`Back in business: ${ms.length} module(s), ${n} new attempts merged`);
     } else if (await importBank(data)) { /* questions for the SAT module */ } else {
       const list = Array.isArray(data) ? data : [data];
-      list.forEach(m => { const s = addModule(m, false); m._bundled = false; toast(`Module “${modTitle(m)}” ${s}`); });
+      list.forEach(m => { m = safeModule(m); const s = addModule(m, false); m._bundled = false; toast(`Module “${modTitle(m)}” ${s}`); });
       await saveModules();
     }
   } catch (e) { toast(e.message, 4000); return; }
@@ -935,6 +944,8 @@ function route(){
     if (!parts.length) return viewHome();
     if (parts[0] === 'settings') return viewSettings();
     if (parts[0] === 'make') return viewMake();
+    if (parts[0] === 'account') return viewAccount(parts[1]);
+    if (parts[0] === 'market') return viewMarket(parts[1]);
     if (parts[0] === 'm') {
       const m = modById(parts[1]); if (!m) { location.hash = '#/'; return; }
       const sub = parts[2];
@@ -964,17 +975,22 @@ document.addEventListener('click', e => {
 });
 
 /* ---------- boot ---------- */
-async function boot(){
-  await DB.open();
-  modules = (await DB.get('modules')) || [];
-  P = (await DB.get('progress')) || blankProgress();
-  { let mixed = 0; modules.forEach(m => { if (m._mixed) return; normaliseModule(m); remapAttempts(m.id, mixModule(m)); mixed++; }); if (mixed) { await DB.set('modules', modules); await DB.set('progress', P); } }
-  const hidden = (await DB.get('hiddenBundled')) || [];
+/* modules and progress for whoever is signed in (or nobody), from this device */
+async function loadState(){
+  modules = (await DB.get(AK('modules'))) || [];
+  P = (await DB.get(AK('progress'))) || blankProgress();
+  { let mixed = 0; modules.forEach(m => { if (m._mixed) return; normaliseModule(m); remapAttempts(m.id, mixModule(m)); mixed++; }); if (mixed) { await DB.set(AK('modules'), modules); await DB.set(AK('progress'), P); } }
+  const hidden = (await DB.get(AK('hiddenBundled'))) || [];
   let bundled = [];
   try { const el = document.getElementById('zb-bundled'); if (el) bundled = JSON.parse(el.textContent); } catch(e) { console.error('bundled modules unreadable', e); }
   let changed = false;
   bundled.forEach(m => { if (hidden.includes(m.id)) return; try { const r = addModule(m, true); if (r === 'added' || r === 'updated') changed = true; } catch(e) { console.error(e); } });
-  if (changed) await saveModules();
+  if (changed) await DB.set(AK('modules'), modules);
+}
+async function boot(){
+  await DB.open();
+  ACCT = Cloud.uid();
+  await loadState();
   prefs = Object.assign(prefs, (await DB.get('prefs')) || {});
   if (window.ZBT && prefs.theme) window.ZBT.apply(prefs.theme, {cursor: prefs.cursor !== false});
   buildGlossary();
@@ -982,7 +998,8 @@ async function boot(){
   if (canPick) zimFromHandle(false).then(f => f && connectZim(f)).catch(() => {});
   window.addEventListener('hashchange', route);
   route();
-  window.__zb = {modules: () => modules, progress: () => P, md, importText, importFile, gloss: () => GLOSS, smartSearch, loadDict, dictLookup, Wiki, connectZim};
+  Cloud.start();
+  window.__zb = {modules: () => modules, progress: () => P, md, importText, importFile, gloss: () => GLOSS, smartSearch, loadDict, dictLookup, Wiki, connectZim, Cloud, safeModule};
 }
 boot();
 })();

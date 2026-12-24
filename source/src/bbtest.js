@@ -46,7 +46,7 @@ async function btOpen(m, open){
   btClose(); lock(true);
   const f = document.createElement('iframe'); f.id = 'bbroom'; f.title = 'Practice test';
   f.srcdoc = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Practice test</title></head><body><div id="root"></div></body></html>';
-  const write = () => { clearTimeout(saveTimer); return DB.set('progress', P); };
+  const write = () => { Cloud.touch(); return writeProgress(); };
   const host = {
     open: open.testId ? {testId: open.testId} : {kind: open.kind, allowRepeats: !!open.repeats},
     facets: () => facets, question: id => byId.has(id) ? btQuestion(byId.get(id)) : undefined, status: () => btStatus(m),

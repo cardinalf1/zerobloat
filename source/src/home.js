@@ -47,11 +47,12 @@ function viewHome(){
   crumbs([['Library']]);
   const subs = subjects().slice().sort((a,b) => String(a.class).localeCompare(String(b.class), undefined, {numeric: true}) || a.subject.localeCompare(b.subject));
   let h = `<section class="hello${subs.length ? '' : ' solo'}"><div class="hello-l">${LOGO}
-    <p class="tag">Learn it, skip the fluff. Drag the curves, mug up the exact words, and practise until you stop second-guessing. It all stays on this device, with no account.</p>
-    <div class="acts"><a class="btn pri" href="#/make">✎ Make a module</a><button class="btn" data-act="import">＋ Add a module file</button><button class="btn ghost" data-act="restore">↥ Restore backup</button><button class="btn ghost" data-act="export">↧ Export backup</button></div></div>
+    <p class="tag">Learn it, skip the fluff. Drag the curves, mug up the exact words, and practise until you stop second-guessing. It works offline with no account. Sign in if you want it on every device.</p>
+    <div class="acts"><a class="btn pri" href="#/make">✎ Make a module</a><button class="btn" data-act="import">＋ Add a module file</button><a class="btn" href="#/market" data-online>⌕ Browse modules</a><button class="btn ghost" data-act="restore">↥ Restore backup</button><button class="btn ghost" data-act="export">↧ Export backup</button></div></div>
     ${subs.length ? todayCard(subs) : ''}</section>`;
   if (!subs.length) h += `<section class="starter"><h2>Get your first subject in</h2><div class="starts">
       <a class="start" href="#/make"><b>Build one with AI</b><span>Answer a few questions about your class and subject. You get one prompt to paste into Claude, ChatGPT or Gemini.</span></a>
+      <a class="start" href="#/market" data-online><b>Browse the marketplace</b><span>Modules other people made and shared.</span></a>
       <button class="start" data-act="import"><b>I have a module file</b><span>A <code>.zbmod.json</code> from a friend or a teacher.</span></button>
       <button class="start" data-act="restore"><b>Restore a backup</b><span>A <code>.zerobloat</code> file, or a <code>.blackbook</code> save.</span></button></div></section>`;
   const byClass = {};
@@ -172,14 +173,14 @@ function viewSettings(){
     <section class="setc"><h2>Backup</h2><div class="row"><button class="btn pri" data-act="export">Export .zerobloat</button><button class="btn" data-act="restore">Restore or merge a .zerobloat</button></div>
       <p class="small muted">A .zerobloat file holds every module plus all your analytics, mug ratings and reading progress. Restoring merges, so nothing you already have is lost.${P.lastExport ? ' Last export: ' + new Date(P.lastExport).toLocaleString() + '.' : ''}</p></section>
     <section class="setc"><h2>Modules</h2>${modules.map(m => `<div class="row card block"><b>${esc(modTitle(m))}</b><span class="small muted">${esc(m.id)}, v${esc(m.version||'?')}${m._bundled?', built in':''}</span><span class="spacer"></span><button class="btn sm" data-dl="${esc(m.id)}">Download module</button><button class="btn sm bad" data-rm="${esc(m.id)}">Remove</button></div>`).join('') || '<div class="muted">None yet. <a href="#/make">Make one</a>.</div>'}</section>
-    <section class="setc danger"><h2>Danger zone</h2><p class="small muted">Deletes every answer, rating and reading mark on this device. Modules stay.</p><button class="btn bad" data-act="wipe">Delete all progress</button></section></div>`;
+    <section class="setc danger"><h2>Danger zone</h2><p class="small muted">Deletes every answer, rating and reading mark ${Cloud.uid() ? 'in your account and on every device signed in to it' : 'on this device'}. Modules stay.</p><button class="btn bad" data-act="wipe">Delete all progress</button></section></div>`;
   if (location.hash.endsWith('/theme')) setTimeout(() => themePicker(true), 50);
   if (location.hash.endsWith('/desmos')) setTimeout(() => $('#desmos').scrollIntoView({block: 'start'}), 50);
   desmosSettings($('#dzset'));
   app().onclick = async e => {
-    const dl = e.target.closest('[data-dl]'); if (dl) { const m = realMod(dl.dataset.dl), c = {...m}; delete c._bundled; download(m.id + '.zbmod.json', JSON.stringify(c, null, 1)); }
-    const rm = e.target.closest('[data-rm]'); if (rm && confirm('Remove this module? Your stats for it stay safe in the backup.')) { const i = modules.findIndex(m => m.id === rm.dataset.rm); const m = modules[i]; modules.splice(i,1); await saveModules(); modulesChanged(); if (m._bundled) { const hidden = (await DB.get('hiddenBundled')) || []; hidden.push(m.id); await DB.set('hiddenBundled', hidden); } route(); }
-    if (e.target.closest('[data-act=wipe]') && confirm('Delete ALL progress and analytics? Export a backup first if you might want it back.')) { P = blankProgress(); saveProgress(); toast('Progress deleted. Fresh start.'); route(); }
+    const dl = e.target.closest('[data-dl]'); if (dl) { const m = realMod(dl.dataset.dl); download(m.id + '.zbmod.json', JSON.stringify(bareModule(m), null, 1)); }
+    const rm = e.target.closest('[data-rm]'); if (rm && confirm(Cloud.removeText(realMod(rm.dataset.rm)))) { Cloud.forget(realMod(rm.dataset.rm)); const i = modules.findIndex(m => m.id === rm.dataset.rm); const m = modules[i]; modules.splice(i,1); await saveModules(); modulesChanged(); if (m._bundled) { const hidden = (await DB.get(AK('hiddenBundled'))) || []; hidden.push(m.id); await DB.set(AK('hiddenBundled'), hidden); } route(); }
+    if (e.target.closest('[data-act=wipe]') && confirm('Delete ALL progress and analytics? Export a backup first if you might want it back.')) { if (!await Cloud.wipe()) return; P = Object.assign(blankProgress(), {_sync: P._sync}); saveProgress(); toast('Progress deleted. Fresh start.'); route(); }
   };
 }
 

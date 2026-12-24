@@ -7,7 +7,15 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 1.8.0
+## 2.0.0
+- Accounts: a username and a password, no email. A recovery code gets you back in if you forget the password. Google sign-in appears on the website once it's set up in Supabase.
+- Synced data: answers, stats, lessons read, card ratings, flags, notes, tests and your own modules follow your account. Two devices merge instead of overwriting each other.
+- Marketplace: browse and add other people's public modules, get their updates, report bad ones. Your own modules are private until you make them public. Question banks are never uploaded.
+- Works exactly as before with no account and with no internet. When the connection drops, online features step aside and changes sync later.
+- Website build: `build.py --web DIR`, published to GitHub Pages, and it opens offline after the first visit.
+- Module files from other people are cleaned before they're drawn, so a module can't run code outside its sandboxed interactives. This also fixes three ways one could before: SVG images, formulas inside image descriptions, and plot sliders.
+
+## 1.8.0 (PR 7, 0d911b7)
 - The `/` popup closes when you click outside it, and `/` (or Esc, then `/`) brings it back exactly as it was. Panels pinned to an edge stay put.
 - Wikipedia works online with no setup: live Simple English Wikipedia, in the zeroBloat article view and with school mode. The last 80 articles stay on the device, so they also open offline.
 - Shared Wikipedia copy: a `.zim` file on a web server (for example Cloudflare R2) is read in small ranges, so nobody downloads the whole file. Set its address in the Wikipedia tab, or build it in with `build.py --wiki-url URL`.

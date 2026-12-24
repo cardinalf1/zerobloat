@@ -23,6 +23,11 @@
 
 ![Subject page](screens/subject.png)
 
+### Online, if you want it (2.0)
+- **Accounts:** a username and a password, no email. Progress, stats, notes and your own modules follow you to every device.
+- **Marketplace:** add other people's public modules. Yours stay private until you make them public.
+- **No internet, no account:** everything else works exactly the same. See [docs/HOSTING.md](docs/HOSTING.md).
+
 ## Get it
 
 Download [`dist/zeroBloat.html`](dist/zeroBloat.html) (SAT lessons built in) or [`dist/zeroBloat_with_economics.html`](dist/zeroBloat_with_economics.html) (ISC Class XII Economics instead), and open it in Chrome, Edge, Firefox or Safari. That's it. On the file page, use the download button ("Download raw file").

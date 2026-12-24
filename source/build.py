@@ -10,6 +10,7 @@ usage:
   --desmos PATH  embed a Desmos calculator.js you have (PRIVATE builds only: never share or commit a file built this way;
                  by default no Desmos copy or key is in the file and each person adds their own key in Settings)
   --clean     leave out the "Make it funny" voice file (soft swearing), for copies sent by email or shared with a class
+  --web DIR   the website version: DIR/index.html, the dictionary as its own file, and a service worker so it opens with no internet
   --wiki-url URL  the shared Wikipedia copy (a .zim on a server that answers Range requests with CORS) used when online
   --no-wiki   leave out the libzim WASM engine (assets/libzim-wasm.*, ~3 MB); the pure-JS ZIM reader stays
 Bundled modules load on first open; users can still import more.
@@ -23,8 +24,14 @@ if '--wiki-url' in argv:
     i = argv.index('--wiki-url'); wiki_url = argv[i + 1]; del argv[i:i + 2]
 if '--desmos' in argv:
     i = argv.index('--desmos'); desmos_path = argv[i + 1]; del argv[i:i + 2]
+web = None
+if '--web' in argv:
+    i = argv.index('--web'); web = argv[i + 1]; del argv[i:i + 2]
 flags = {a for a in argv if a.startswith('--')}
 args = [a for a in argv if not a.startswith('--')]
+if web:
+    assert not desmos_path, 'the website never carries a Desmos copy'
+    os.makedirs(web, exist_ok=True); args.insert(0, os.path.join(web, 'index.html')); flags |= {'--no-dict', '--no-wiki'}
 bundle = '--bundle' in flags
 root = os.path.dirname(here)
 out = args[0] if args else os.path.join(root, 'zeroBloat_with_modules.html' if bundle else 'zeroBloat.html')
@@ -52,7 +59,7 @@ kdir = os.path.join(here, 'assets', 'katex')
 import re
 katex_css = re.sub(r'src:url\(fonts/([\w-]+)\.woff2\) format\("woff2"\)[^;}]*', lambda mo: 'src:url(data:font/woff2;base64,%s) format("woff2")' % base64.b64encode(open(os.path.join(kdir, mo.group(1) + '.woff2'), 'rb').read()).decode(), open(os.path.join(kdir, 'katex.min.css'), encoding='utf-8').read())
 assert 'url(fonts' not in katex_css
-js = src('app.js').replace('/*FEATURES*/', src('net.js') + '\n' + src('rich.js') + '\n' + src('blackbook.js') + '\n' + src('bbtest.js') + '\n' + src('bbloop.js') + '\n' + src('bbbank.js') + ''.join('\n' + open(asset(n), encoding='utf-8').read() for n in ('bb-engine.js', 'bb-coach.js')) + '\n' + src('blocks.js') + '\n' + src('zim.js') + '\n' + src('wiki.js') + '\n' + src('features.js') + '\n' + src('desmos.js') + '\n' + src('home.js') + '\n' + src('maker.js'))
+js = src('app.js').replace('/*FEATURES*/', src('net.js') + '\n' + src('rich.js') + '\n' + src('safe.js') + '\n' + src('cloud.js') + '\n' + src('market.js') + '\n' + src('blackbook.js') + '\n' + src('bbtest.js') + '\n' + src('bbloop.js') + '\n' + src('bbbank.js') + ''.join('\n' + open(asset(n), encoding='utf-8').read() for n in ('bb-engine.js', 'bb-coach.js')) + '\n' + src('blocks.js') + '\n' + src('zim.js') + '\n' + src('wiki.js') + '\n' + src('features.js') + '\n' + src('desmos.js') + '\n' + src('home.js') + '\n' + src('maker.js'))
 for chunk in (js, src('theme.js'), open(asset('fzstd.umd.js')).read()):
     assert '</script' not in chunk.lower()
 b64 = lambda p: base64.b64encode(open(p, 'rb').read()).decode()
@@ -80,6 +87,18 @@ html = src('index.html')
 # one pass, so text inside one part can never be mistaken for another placeholder
 import re
 html = re.sub('|'.join(re.escape(k) for k in parts), lambda mo: parts[mo.group(0)], html)
+if web:
+    import hashlib, shutil
+    # a second wall behind safe.js: even if something slipped through, the page (and every lesson frame inside it) can only talk to these places
+    CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://www.desmos.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; " \
+          "img-src 'self' data: blob: https://*.wikimedia.org https://*.wikipedia.org; media-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob: data:; " \
+          "connect-src 'self' data: blob: https://rtohgtwswxurjtdwarqy.supabase.co https://*.wikipedia.org https://*.wikimedia.org https://www.desmos.com https://*.r2.dev%s; object-src 'none'; base-uri 'none'; form-action 'none'" % (' ' + '/'.join(wiki_url.split('/')[:3]) if wiki_url else '')
+    html = html.replace('<html lang="en">', '<html lang="en" data-web="1">', 1).replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="%s"><link rel="manifest" href="app.webmanifest">' % CSP, 1)
+    ver = hashlib.sha256(html.encode()).hexdigest()[:12]
+    open(os.path.join(web, 'sw.js'), 'w').write(open(os.path.join(here, 'web', 'sw.js')).read().replace('__VER__', ver))
+    for f in ('app.webmanifest', 'icon.svg'): shutil.copy(os.path.join(here, 'web', f), web)
+    shutil.copy(asset('wordnet.zbdict'), os.path.join(web, 'dict.zbdict'))
+    open(os.path.join(web, '.nojekyll'), 'w').close()
 open(out, 'w', encoding='utf-8').write(html)
 if desmos_path: print('WARNING: this file has Desmos built in. Keep it private.')
 print('wrote', out, round(len(html.encode()) / 1024), 'KB')

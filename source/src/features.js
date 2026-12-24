@@ -367,7 +367,7 @@ function loadDict(){
   dictLoading = (async () => {
     let bytes = null; const el = document.getElementById('zb-dict');
     if (el && el.textContent.trim().length > 100) { const s = atob(el.textContent.trim()); bytes = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i); }
-    else bytes = await DB.get('dictpack');
+    else { bytes = await DB.get('dictpack'); if (!bytes && ONWEB) bytes = await fetch('dict.zbdict').then(r => r.ok ? r.arrayBuffer() : null).then(b => b && new Uint8Array(b)).catch(() => null); }
     if (!bytes) return null;
     const d = JSON.parse(await gunzip(bytes));
     DICT = d; DICT_KEYS = Object.keys(d.words).sort(); return DICT;

@@ -12,13 +12,15 @@ const Net = (() => {
     if (navigator.onLine === false) { set(false); return false; }
     try {
       const c = new AbortController(), t = setTimeout(() => c.abort(), 5000);
-      await fetch('https://simple.wikipedia.org/api/rest_v1/', {method: 'HEAD', mode: 'no-cors', cache: 'no-store', signal: c.signal});
+      // either one answering counts: schools block some sites, and one of them being down isn't the internet being down
+      await Promise.any(['https://rtohgtwswxurjtdwarqy.supabase.co/auth/v1/health', 'https://simple.wikipedia.org/api/rest_v1/'].map(u => fetch(u, {method: 'HEAD', mode: 'no-cors', cache: 'no-store', signal: c.signal})));
       clearTimeout(t); set(true); return true;
     } catch(e) { set(false); return false; }
     finally { setTimeout(() => pending = null, 0); }
   })());
   addEventListener('online', () => N.check());
   addEventListener('offline', () => set(false));
+  setInterval(() => { if (!N.online && navigator.onLine !== false && !document.hidden) N.check(); }, 30000);   // the connection can come back without an event
   return N;
 })();
 window.Net = Net;

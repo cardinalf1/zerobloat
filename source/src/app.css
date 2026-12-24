@@ -992,3 +992,22 @@ html{scroll-behavior:smooth;scroll-padding-top:80px}
 .zw-load{padding:20px 0}
 .zw-noimg{display:block;font-size:12px;color:var(--dim);border:1px dashed var(--line2);border-radius:calc(var(--r)*.6);padding:14px;text-align:center}
 .bbbare{max-width:720px}.bbbare h2{margin:6px 0 10px;border:0;padding:0}.bbbare .row{margin:16px 0}
+
+/* ---------- accounts and marketplace ---------- */
+html.offline [data-online]{display:none!important}
+#netchip{font:600 12px var(--font);color:var(--muted);border:1px solid var(--line2);border-radius:var(--pill,99px);padding:4px 10px;white-space:nowrap}
+#acctbtn{position:relative;color:inherit;text-decoration:none}
+#acctbtn i{position:absolute;right:4px;top:4px;width:8px;height:8px;border-radius:50%;display:none;border:1.5px solid var(--bg)}
+#acctbtn[data-s=ok] i{display:block;background:var(--ok)}#acctbtn[data-s=busy] i{display:block;background:var(--warn)}
+#acctbtn[data-s=bad] i{display:block;background:var(--bad)}#acctbtn[data-s=off] i{display:block;background:var(--dim)}
+.acf{display:grid;gap:14px;max-width:420px}.acf label:not(.toggle){display:grid;gap:6px;font-weight:600;font-size:14px}
+.acf .inp,.mkbar .inp{font:inherit;font-weight:400;color:var(--text);background:var(--bg2);border:1px solid var(--line2);border-radius:calc(var(--r)*.6);padding:10px 12px;width:100%;box-sizing:border-box}
+.acf .inp:focus-visible,.mkbar .inp:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.acf textarea{resize:vertical}.acf p{margin:0}.acerr{color:var(--bad);font-size:14px}.acerr:empty{display:none}
+.acbox{max-width:420px}.acbox .btn.wide{width:100%;justify-content:center;text-align:center}.acor{text-align:center;margin:10px 0}
+.mkbar{margin:0 0 18px}.mkbar .inp{width:auto}.mkbar #mkq{flex:1;min-width:min(260px,100%)}
+.mkc{display:flex;flex-direction:column;gap:8px}.mkc h3{margin:0;font-size:18px;overflow-wrap:anywhere}.mkc .row{margin-top:6px}
+.mkabout{margin:0;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.mkm{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.mkm>div{min-width:0;overflow-wrap:anywhere}
+.mkc .kick{overflow-wrap:anywhere}@media (max-width:640px){#netchip{padding:3px 8px}.mkbar .inp{width:100%}}
+@media (max-width:480px){#top [data-act=mode],#top .dzh{display:none}#top #netchip{display:inline-block}#top #netchip[hidden]{display:none!important}}

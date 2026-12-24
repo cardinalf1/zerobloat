@@ -1,6 +1,6 @@
 # zeroBloat
 
-**Learn it. Skip the fluff.** zeroBloat is an offline study app that lives in one HTML file. Drag the curves until they make sense, mug up the exact words the examiner wants, and grind questions until you stop second-guessing. No account, no wifi, no server. Everything stays on your device.
+**Learn it. Skip the fluff.** zeroBloat is an offline study app that lives in one HTML file. Drag the curves until they make sense, mug up the exact words the examiner wants, and grind questions until you stop second-guessing. The file needs no account, no wifi and no server. The website adds an account, so your work follows you.
 
 ![zeroBloat home screen](screens/home.png)
 
@@ -19,14 +19,13 @@
 - **Backups**: export everything (modules and progress) as one `.zerobloat` file and restore it on any device. Restores merge by id.
 - **Make a module**: eight quick questions (board, class, subject, chapters, depth, voice, what you can attach, which AI) turn into one prompt with the whole module-making skill inside it. Paste it into Claude, ChatGPT or Gemini, then add the file it gives back, or paste its JSON straight into the app.
 - **Themes** that change the logo, buttons, cards, headings and type, not just the colours: Bubblegum (default, light), Chalkboard, Notebook, Grape soda, Midnight, Synthwave, Brutal mono and Night graph, plus the Linux favourites (Catppuccin Mocha, Macchiato, Frappé and Latte, Gruvbox, Nord, Dracula, Tokyo Night, Rosé Pine, Everforest, One Dark, Solarized) in a terminal layout. Every theme has a dark and a light version (the ☾/☀ button). Build your own in Settings, and copy or paste it as code. Shooting stars cross the background now and then (off in Settings).
-- See `docs/HOSTING.md` for whether a GitHub Pages + Supabase version with accounts and a marketplace holds up.
 
 ![Subject page](screens/subject.png)
 
 ### Online, if you want it (2.0)
-- **Accounts:** a username and a password, no email. Progress, stats, notes and your own modules follow you to every device.
-- **Marketplace:** add other people's public modules. Yours stay private until you make them public.
-- **No internet, no account:** everything else works exactly the same. See [docs/HOSTING.md](docs/HOSTING.md).
+- **Accounts:** a username and a password, no email. Progress, stats, notes, themes, settings, question banks and your own modules follow you to every device. The website needs one; the downloaded file doesn't.
+- **Marketplace:** add modules other people made. Send yours in and it goes up once an admin has checked it. Until then it's private.
+- **No internet:** everything else keeps working, and changes are saved to your account when you're back. See [docs/HOSTING.md](docs/HOSTING.md).
 
 ## Get it
 
@@ -34,13 +33,13 @@ Download [`dist/zeroBloat.html`](dist/zeroBloat.html) (SAT lessons built in) or 
 
 To add another module, go to Library, then **+ Add module**, and pick a `.zbmod.json` file such as [`modules/isc-xii-economics.zbmod.json`](modules/isc-xii-economics.zbmod.json).
 
-The SAT module comes with 228 lessons and no practice questions. Drills, timed tests and the ten questions after a lesson open once you add a question bank of your own: Blackbook tab, then **Add a question bank**. It takes a `.blackbook` file with questions in it, or a JSON file you write ([format](MODULE_FORMAT.md#question-banks)). It stays in your browser.
+The SAT module comes with 228 lessons and 222 original questions for drills and the end of lessons. Timed tests open once you add a question bank of your own: Blackbook tab, then **Add a question bank**. It takes a `.blackbook` file with questions in it, or a JSON file you write ([format](MODULE_FORMAT.md#question-banks)). It is saved privately to your account, or only in your browser if you're using the file.
 
 ## Modules
 
 | Module | Covers |
 |---|---|
-| [Digital SAT](modules/sat-digital.zbmod.json) | Every skill on the test, in 32 chapters: 228 short lessons with built-in checks, 134 mug cards, glossary, and what to study first. Lessons only; add your own question bank for drills and tests. |
+| [Digital SAT](modules/sat-digital.zbmod.json) | Every skill on the test, in 32 chapters: 228 short lessons with built-in checks, 134 mug cards, glossary, 222 original questions, and what to study first. Add your own question bank for timed tests. |
 | [ISC Class XII Economics](modules/isc-xii-economics.zbmod.json) | Paper I units (iv) to (vii): Laws of Returns, Cost and Revenue, Producer's Equilibrium, Forms of Market, Equilibrium under Perfect Competition. 141 original ISC-style questions, 101 mug cards, 106 glossary terms, interactive diagrams for every curve. |
 
 Want to write one? Read [`MODULE_FORMAT.md`](MODULE_FORMAT.md). The [`teacher-skill/`](teacher-skill/) folder has a Claude skill that builds and validates modules for you.

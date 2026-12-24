@@ -97,7 +97,7 @@ function btWhere(t){
 function viewBBTest(m){
   crumbs([['Library', '#/'], [modTitle(m), '#/m/' + m.id], ['Blackbook', `#/m/${m.id}/bb`], ['Test']]);
   const live = btLive(m), done = btTests(m).filter(t => t.report), items = btItems(m), status = btStatus(m);
-  if (!items.length && !btTests(m).length) return viewBBBare(m, 'test');   // the lessons' own questions are for drills; tests need a bank
+  if (!items.length && !btTests(m).length && !m.chapters.some(c => c.questions.some(bankQ))) return viewBBBare(m, 'test');   // the lessons' own questions are for drills; tests need a bank
   let kind = prefs.bbkind || 'full', act = false, rep = false;
   app().innerHTML = modHeader(m) + moduleTabs(m, 'practice') + bbNav(m, 'test') +
     (live ? `<section class="card bbnext"><div><div class="kick">Unfinished</div><h3>${esc(btKind(live.rec.test.kind))}</h3><div class="small muted">${esc(btWhere(live))}</div></div><button class="btn ghost" data-act="btdrop">Discard</button><button class="btn pri" data-act="btgo">Continue ▸</button></section>` : '') +

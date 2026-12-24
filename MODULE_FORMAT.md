@@ -214,7 +214,7 @@ All optional. Use them for maths-heavy or passage-based exams (the SAT module do
 
 ## Question banks
 
-The SAT module that ships with the app has lessons and no practice questions. Add your own bank with **Add a bank** in the Blackbook tab, or drop the file on the Library page. It is saved in that browser and kept when the lessons update. Three files work: a `.blackbook` save that has questions in it, Blackbook's `question_bank.json`, or a bank you write yourself:
+The SAT module that ships with the app has lessons and 222 original questions. Add your own bank with **Add a bank** in the Blackbook tab, or drop the file on the Library page. It is saved privately to your account (or in that browser, if you use the downloaded file) and kept when the lessons update. Three files work: a `.blackbook` save that has questions in it, Blackbook's `question_bank.json`, or a bank you write yourself:
 
 ```json
 {"kind": "zerobloat-bank", "questions": [

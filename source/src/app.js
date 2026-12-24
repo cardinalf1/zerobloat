@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.0.1';
+const APP_VERSION = '2.0.2';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -992,7 +992,7 @@ async function boot(){
   ACCT = Cloud.uid();
   await loadState();
   prefs = Object.assign(prefs, (await DB.get('prefs')) || {});
-  if (window.ZBT && prefs.theme) window.ZBT.apply(prefs.theme, {cursor: prefs.cursor !== false});
+  if (window.ZBT && prefs.theme) window.ZBT.apply(prefs.theme, {cursor: prefs.cursor !== false, picked: true});
   buildGlossary();
   $('#search').addEventListener('focus', e => { e.target.blur(); if (LOCK) return toast('Search is off mid-session. You got this.'); openSearch(); });
   if (canPick) zimFromHandle(false).then(f => f && connectZim(f)).catch(() => {});

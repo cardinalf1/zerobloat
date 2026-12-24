@@ -7,7 +7,11 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.0.1
+## 2.0.2
+- Bubblegum, in light mode, is the default theme for anyone who hasn't picked one, on the website and in the downloaded app. It ignores the device's dark setting. A theme you've picked stays as it is.
+- The saved theme now records whether you picked it. Copies saved before 2.0.2 on Chalkboard, the old default, move to Bubblegum. Any other saved theme, or Chalkboard picked in the theme menu, stays.
+
+## 2.0.1 (PR 9, e89c3f7)
 - Wikipedia pictures load again. Live articles asked Wikimedia for every picture with no Referer, and Wikimedia turns those requests away, so each picture failed and was dropped. Pictures now go out with the browser's normal referrer and get one retry.
 - Pictures written in lazy markup (`data-src`, `srcset`, placeholder spans) show up instead of being dropped, in live articles and in `.zim` files.
 - `.zim` pictures are also looked up under the older namespace spellings (`A/`, `I/`, `-/`), so files that split pictures from articles find them in both readers.

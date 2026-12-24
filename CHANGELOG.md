@@ -7,6 +7,13 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
+## 2.0.1
+- Wikipedia pictures load again. Live articles asked Wikimedia for every picture with no Referer, and Wikimedia turns those requests away, so each picture failed and was dropped. Pictures now go out with the browser's normal referrer and get one retry.
+- Pictures written in lazy markup (`data-src`, `srcset`, placeholder spans) show up instead of being dropped, in live articles and in `.zim` files.
+- `.zim` pictures are also looked up under the older namespace spellings (`A/`, `I/`, `-/`), so files that split pictures from articles find them in both readers.
+- Live articles no longer trip the website's `base-uri` security rule.
+- New test: `source/examples/wiki_img_test.py` (website build, its CSP, real Parsoid picture markup, a Wikimedia mock that refuses picture requests with no Referer).
+
 ## 2.0.0
 - Accounts: a username and a password, no email. A recovery code gets you back in if you forget the password. Google sign-in appears on the website once it's set up in Supabase.
 - Synced data: answers, stats, lessons read, card ratings, flags, notes, tests and your own modules follow your account. Two devices merge instead of overwriting each other.

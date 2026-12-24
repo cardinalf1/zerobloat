@@ -48,7 +48,9 @@ const Wiki = (() => {
     for (const p of cands) {
       if (mode === 'wasm') {
         let r = await call({action: 'getEntryByPath', path: p, follow: true});
-        if ((!r.content || !r.content.length) && !/^[A-Z\-]\//.test(p)) r = await call({action: 'getEntryByPath', path: 'A/' + p, follow: true});
+        // old files split namespaces (A articles, I pictures, - styles), new ones keep one: try the other spellings of the same path
+        const ns = /^[A-Z\-]\//.test(p), alts = ns ? [p.slice(2)] : ['A/' + p, 'I/' + p, '-/' + p];
+        for (const a of alts) { if (r.content && r.content.length) break; r = await call({action: 'getEntryByPath', path: a, follow: true}); }
         if (r.content && r.content.length) return {path: p, mime: r.mimetype, data: r.content};
         continue;
       }
@@ -56,6 +58,7 @@ const Wiki = (() => {
       let e = await js.find(pfx(), p);
       const m = !e && /^([A-Z\-])\/(.+)$/.exec(p);
       if (m) e = await js.find(m[1], m[2]);
+      if (!e && !m) for (const n of ['A', 'I', '-']) { if (n === pfx()) continue; e = await js.find(n, p); if (e) break; }
       if (!e) continue;
       e = await js.resolve(e);
       return {path: e.url, mime: e.mimeType, data: await js.data(e)};

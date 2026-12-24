@@ -1,6 +1,6 @@
 /* ================= v1.0.2 features: side panel, glossary links, smart search, dictionary, Wikipedia, lock mode ================= */
-let prefs = {panel: 'pop', history: []};
-function savePrefs(){ DB.set('prefs', prefs); }
+let prefs = prefsBase();
+function savePrefs(){ DB.set(AK('prefs'), prefs); noteSettings(); }
 let LOCK = false;                       // true during practice sessions and flashcard drills
 let CALC_OK = false;                    // true while an SAT Math question is up: the calculator and reference tabs still open
 const CALC_TABS = [['graph','Graph'],['calc','Calculator'],['ref','Reference']];

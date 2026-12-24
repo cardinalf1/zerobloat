@@ -7,7 +7,16 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.0.2
+## 2.1.0
+- The website asks people to sign in before anything else. Signed-out visitors get a front page that introduces zeroBloat and shows no modules, plus a proper sign-in page. The downloaded file still works with no account.
+- Everything follows the account: theme, custom themes, settings and removed modules as well as progress and modules. The device only keeps a copy for offline use. Signing out clears that copy, and warns first if something hasn't been saved yet.
+- The SAT lessons and their 222 original questions are kept once on the server for everyone signed in. The default file has the questions too.
+- Question banks are saved to the account of whoever added them, privately. An admin can lend their own SAT bank to chosen people ("full SAT") and take it back; the server checks every request.
+- The marketplace is checked. People send a module in, an admin previews it, then approves it or rejects it with a reason. Updates go the same way while the approved version stays up. Unsent private modules can't be opened by anyone else, admins included.
+- Admin console: people (search, full SAT, suspend, delete, one-use reset code for a lost login), modules waiting and listed, reports, storage use and the activity log.
+- Activity log: sign-ins, syncs, marketplace and admin actions and errors, kept for 30 days, admins only. No passwords, codes, tokens, IP addresses, answers or notes.
+
+## 2.0.2 (PR 10, a3792de)
 - Bubblegum, in light mode, is the default theme for anyone who hasn't picked one, on the website and in the downloaded app. It ignores the device's dark setting. A theme you've picked stays as it is.
 - The saved theme now records whether you picked it. Copies saved before 2.0.2 on Chalkboard, the old default, move to Bubblegum. Any other saved theme, or Chalkboard picked in the theme menu, stays.
 

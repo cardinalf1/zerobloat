@@ -2,12 +2,15 @@
    The SAT module can come with lessons only. Questions are added from a .blackbook file, a Blackbook question_bank.json,
    or a "zerobloat-bank" JSON file (MODULE_FORMAT.md). They live inside the module, marked bank: 1, and addModule keeps
    them when a newer copy of the lessons arrives. */
+/* a question that came from a bank: private to whoever added it. full = lent by an admin, so it never goes into this person's own files */
+const bankQ = q => !!(q.bank || q.full || /^cb-/.test(q.id));
 const bbHasQ = m => m.chapters.some(c => c.questions.length && bbSec(c));
 const BK_LV = {E: 'easy', M: 'medium', H: 'hard'};
 /* carry a bank (and anything else a lessons-only copy lacks) over to the new version of the module */
 function keepBank(old, m){
   if (!bbOn(m)) return; const bare = !bbHasQ(m), at = new Map(old.chapters.map(c => [c.id, c]));
-  m.chapters.forEach(c => { const o = at.get(c.id); if (!o) return; const have = new Set(c.questions.map(q => q.id)); c.questions.push(...o.questions.filter(q => (bare || q.bank) && !have.has(q.id))); });
+  m.chapters.forEach(c => { const o = at.get(c.id); if (!o) return; const have = new Set(c.questions.map(q => q.id)); c.questions.push(...o.questions.filter(q => (bare || bankQ(q)) && !have.has(q.id))); });
+  ['_bank', '_full'].forEach(k => { if (old[k]) m[k] = old[k]; });
   if (old.uid_aliases) m.uid_aliases = {...old.uid_aliases, ...m.uid_aliases};
 }
 /* one piece of Blackbook HTML → the app's own rich HTML. It is cleaned again (cleanHtml) every time it's shown */
@@ -74,7 +77,7 @@ const bkSay = r => (r.added ? `${r.added.toLocaleString()} questions added. Dril
 async function importBank(data){
   const L = data && data.questions; if (!Array.isArray(L) || data.chapters || !(data.kind === 'zerobloat-bank' || (L[0] && L[0].skillCode))) return false;
   const m = modules.find(bbOn); if (!m) { toast('Add the SAT module first. The questions need lessons to hang on to.', 5000); return true; }
-  const t = toast('Reading your question bank…', 60000); try { toast(bkSay(await addBank(m, L)), 6000); } finally { t.remove(); } return true;
+  const t = toast('Reading your question bank…', 60000); try { toast(bkSay((data.uid_aliases && (m.uid_aliases = {...data.uid_aliases, ...m.uid_aliases}), await addBank(m, L))), 6000); } finally { t.remove(); } return true;
 }
 /* the Blackbook tab when there are no questions yet */
 function viewBBBare(m, sub){
@@ -82,6 +85,6 @@ function viewBBBare(m, sub){
   app().innerHTML = modHeader(m) + moduleTabs(m, 'practice') + bbNav(m, sub) + `<section class="card bbbare"><div class="kick">Bring your own questions</div><h2>${sub === 'test' ? 'Tests need a question bank' : 'Drills and tests need a question bank'}</h2>
     <p>The lessons, their quick checks and the mug cards all work without one. A bank adds drills, timed tests, and ten questions after every lesson.</p>
     <div class="row"><button class="btn pri" data-act="import">＋ Add a question bank</button><a class="btn" href="#/m/${esc(m.id)}">Go to the lessons</a></div>
-    <p class="small muted">It takes a <code>.blackbook</code> file with questions in it, or a <code>.json</code> bank you made. It stays on this device. The JSON layout is in <a href="https://github.com/cardinalf1/zerobloat/blob/main/MODULE_FORMAT.md#question-banks" target="_blank" rel="noopener">MODULE_FORMAT.md</a>.</p></section>`;
+    <p class="small muted">It takes a <code>.blackbook</code> file with questions in it, or a <code>.json</code> bank you made. ${Cloud.uid() ? 'It\'s saved to your account and only you can open it.' : 'It stays on this device.'} The JSON layout is in <a href="https://github.com/cardinalf1/zerobloat/blob/main/MODULE_FORMAT.md#question-banks" target="_blank" rel="noopener">MODULE_FORMAT.md</a>.</p></section>`;
   app().onclick = null; app().onchange = null;
 }

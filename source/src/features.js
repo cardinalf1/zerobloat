@@ -518,6 +518,13 @@ function wikiBuild(doc, path, live){
     s.setAttribute('data-tex', tex.replace(/^\s*\{\\(display|text)style\s*/, '').replace(/\}\s*$/, '')); m.replaceWith(s);
   });
   root.querySelectorAll(W_KILL).forEach(n => n.remove());
+  // lazy markup (Wikipedia's mobile HTML and some .zim builds): a placeholder span or an <img> whose real address sits in data-src or srcset
+  root.querySelectorAll('span.pcs-lazy-load-placeholder[data-src], span.lazy-image-placeholder[data-src]').forEach(sp => { const im = doc.createElement('img');
+    im.setAttribute('src', sp.getAttribute('data-src')); ['width', 'height'].forEach(k => { const v = sp.getAttribute('data-' + k) || sp.getAttribute(k); if (v) im.setAttribute(k, v); }); sp.replaceWith(im); });
+  root.querySelectorAll('img').forEach(im => { const src = im.getAttribute('src') || '';
+    if (src && !/^data:/.test(src)) return;
+    const alt = im.getAttribute('data-src') || im.getAttribute('data-original') || (im.getAttribute('srcset') || im.getAttribute('data-srcset') || '').split(',')[0].trim().split(/\s+/)[0];
+    if (alt) im.setAttribute('src', alt); });
   // infobox: a card beside the text
   root.querySelectorAll('table.infobox').forEach(t => {
     t.className = 'zw-ibt';
@@ -627,7 +634,7 @@ async function showArticle(box, path){
   if (!html) { box.innerHTML = '<div class="muted">Couldn\'t find that page.</div>'; return; }
   if (wikiHist[wikiHist.length - 1] !== path) wikiHist.push(path);
   const zp = box.closest('.zpanel'); if (zp) zp._arg = {path};
-  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const doc = new DOMParser().parseFromString(html.replace(/<base\b[^>]*>/gi, ''), 'text/html');
   const {title, body} = wikiBuild(doc, path, live);
   const score = wSafe() ? wScore((doc.body || doc.documentElement).textContent || '') : 0;
   if (wSafe() && (wTitleBad(title) || score >= 8)) {
@@ -646,7 +653,11 @@ async function showArticle(box, path){
   const load = async im => { const p = im.getAttribute('data-wimg'); im.removeAttribute('data-wimg');
     try { const g = await Wiki.get(p); if (!g || g.data.length > 4e6) { im.remove(); return; } const u = URL.createObjectURL(new Blob([g.data], {type: g.mime || 'image/webp'})); wikiUrls.push(u); im.src = u; } catch(e) { im.remove(); } };
   if (score >= 2) art.querySelectorAll('img[data-wimg],img[data-wurl]').forEach(im => { const n = document.createElement('span'); n.className = 'zw-noimg'; n.textContent = 'Picture hidden in school mode'; im.replaceWith(n); });
-  art.querySelectorAll('img[data-wurl]').forEach(im => { im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; im.src = im.getAttribute('data-wurl'); im.removeAttribute('data-wurl'); im.onerror = () => im.remove(); });
+  // live pictures come straight from Wikimedia. No referrer policy of our own: Wikimedia turns away picture requests that carry no Referer (they came back 429),
+  // and the browser's default sends only our site's address. One quiet retry, then the picture is dropped and its caption stays.
+  art.querySelectorAll('img[data-wurl]').forEach(im => { const u = im.getAttribute('data-wurl'); im.removeAttribute('data-wurl'); im.decoding = 'async'; im.loading = 'lazy';
+    let tries = 0; im.onerror = () => { if (++tries > 1) { const f = im.closest('figure'); im.remove(); if (f && !f.querySelector('img,figcaption')) f.remove(); return; } setTimeout(() => { im.src = u + (u.includes('?') ? '&' : '?') + 'zb=1'; }, 1200); };
+    im.src = u; });
   const imgs = [...art.querySelectorAll('img[data-wimg]')];
   if ('IntersectionObserver' in window) { wikiObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { wikiObs.unobserve(e.target); load(e.target); } }), {root: panel === box ? null : panel, rootMargin: '600px'}); imgs.forEach(im => wikiObs.observe(im)); }
   else imgs.forEach(load);

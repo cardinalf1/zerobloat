@@ -25,10 +25,10 @@ const Wiki = (() => {
   }
   async function open(f){
     close(); file = f;
-    try { await startWasm(f); }
+    try { if (f._remote) throw new Error('remote file: JS reader'); await startWasm(f); }
     catch (e) { console.warn('libzim wasm failed, using JS reader', e); if (worker) worker.terminate(); worker = null; js = await new ZimReader(f).open(); mode = 'js'; }
     if (!js) { try { js = await new ZimReader(f).open(); } catch (e) { js = null; } }
-    info = {name: f.name, size: f.size, mode, title: js && js.meta.Title || f.name.replace(/\.zim$/, ''), fulltext: false};
+    info = {name: f.name, size: f.size, mode, remote: !!f._remote, title: js && js.meta.Title || f.name.replace(/\.zim$/, ''), fulltext: false};
     if (mode === 'wasm') { try { const r = await call({action: 'search', text: 'the', numResults: 1}); info.fulltext = !!(r.results && r.results.length); } catch(e) {} }
     return info;
   }
@@ -67,4 +67,64 @@ const Wiki = (() => {
     return null;
   }
   return {open, close, suggest, search, get, main, info: () => info, ready: () => !!mode};
+})();
+
+/* A .zim file on a web server (Cloudflare R2 or any host that answers Range requests with CORS):
+   looks like a Blob to ZimReader, and fetches only the byte ranges it reads, in cached 64 KB blocks. */
+class RemoteZim {
+  constructor(url, size){ this.url = url; this.size = size; this.name = decodeURIComponent(url.split('/').pop().split('?')[0]) || 'shared.zim'; this._remote = true; this.blocks = new Map(); }
+  static async open(url){
+    const r = await fetch(url, {headers: {Range: 'bytes=0-0'}});
+    if (r.status !== 206) throw new Error(r.ok ? 'the server ignores Range requests' : 'the server said ' + r.status);
+    const m = /\/(\d+)\s*$/.exec(r.headers.get('Content-Range') || '');
+    if (!m) throw new Error('no Content-Range (expose it in the bucket CORS settings)');
+    return new RemoteZim(url, +m[1]);
+  }
+  async range(a, b){   // [a, b)
+    const r = await fetch(this.url, {headers: {Range: `bytes=${a}-${b - 1}`}});
+    if (r.status !== 206 && r.status !== 200) throw new Error('shared Wikipedia: ' + r.status);
+    const buf = new Uint8Array(await r.arrayBuffer());
+    return r.status === 200 ? buf.slice(a, b) : buf;
+  }
+  async read(a, b){
+    b = Math.min(b, this.size); if (b <= a) return new ArrayBuffer(0);
+    const B = 65536;
+    if (b - a > 4 * B) return (await this.range(a, b)).buffer;
+    const first = Math.floor(a / B), last = Math.floor((b - 1) / B), out = new Uint8Array(b - a);
+    const need = []; for (let i = first; i <= last; i++) if (!this.blocks.has(i)) need.push(i);
+    if (need.length) { const lo = need[0] * B, hi = Math.min(this.size, (need[need.length - 1] + 1) * B), d = await this.range(lo, hi);
+      for (let i = need[0]; i <= need[need.length - 1]; i++) { this.blocks.set(i, d.subarray((i - need[0]) * B, (i - need[0] + 1) * B)); }
+      while (this.blocks.size > 512) this.blocks.delete(this.blocks.keys().next().value); }
+    for (let i = first; i <= last; i++) { const blk = this.blocks.get(i), s0 = i * B, from = Math.max(a, s0), to = Math.min(b, s0 + blk.length); out.set(blk.subarray(from - s0, to - s0), from - a); }
+    return out.buffer;
+  }
+  slice(a, b){ return {arrayBuffer: () => this.read(a, b == null ? this.size : b)}; }
+}
+
+/* Live Wikipedia (Simple English by default) through the public Wikimedia REST APIs. No key. Browsers that aren't
+   logged in get about 200 requests a minute per IP address, so articles are kept on the device (the last 80) and
+   come back from there first, even offline. */
+const WikiLive = (() => {
+  const host = () => 'https://' + ((typeof prefs !== 'undefined' && prefs.wikiLang) || 'simple') + '.wikipedia.org';
+  const H = {'Api-User-Agent': 'zeroBloat (https://github.com/cardinalf1/zerobloat)'};
+  const key = t => String(t).replace(/ /g, '_');
+  async function json(u){ const r = await fetch(u, {headers: H}); if (!r.ok) throw new Error('Wikipedia said ' + r.status); return r.json(); }
+  async function suggest(q, n){ const d = await json(host() + '/w/rest.php/v1/search/title?q=' + encodeURIComponent(q) + '&limit=' + (n || 10)); return (d.pages || []).map(p => ({path: '@' + p.key, title: p.title, desc: p.description})); }
+  async function search(q, n){ const d = await json(host() + '/w/rest.php/v1/search/page?q=' + encodeURIComponent(q) + '&limit=' + (n || 20)); return (d.pages || []).map(p => ({path: '@' + p.key, title: p.title, snippet: (p.excerpt || '').replace(/<span class="searchmatch">(.*?)<\/span>/g, '<b>$1</b>')})); }
+  async function cached(t){ try { const c = await DB.get('wl:' + key(t)); return c && c.html ? c : null; } catch(e) { return null; } }
+  async function remember(t, html){
+    try { await DB.set('wl:' + key(t), {html, at: Date.now()}); const idx = (await DB.get('wlIdx') || []).filter(x => x !== key(t)); idx.push(key(t));
+      while (idx.length > 80) await DB.set('wl:' + idx.shift(), null); await DB.set('wlIdx', idx); } catch(e) {}
+  }
+  async function get(t){
+    const c = await cached(t);
+    if (c && (Date.now() - c.at < 7 * 864e5 || !Net.online)) return {html: c.html, cached: true};
+    try {
+      const r = await fetch(host() + '/api/rest_v1/page/html/' + encodeURIComponent(key(t)), {headers: H});
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error('Wikipedia said ' + r.status + (r.status === 429 ? ' (too many requests from this network, try again in a minute)' : ''));
+      const html = await r.text(); remember(t, html); return {html};
+    } catch(e) { if (c) return {html: c.html, cached: true}; throw e; }
+  }
+  return {suggest, search, get, main: () => '@Main_Page', title: () => host().replace('https://', '').replace('.wikipedia.org', '') === 'simple' ? 'Simple English Wikipedia' : 'Wikipedia (' + host().slice(8) + ')'};
 })();

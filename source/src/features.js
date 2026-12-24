@@ -135,6 +135,7 @@ function openPanel(tab, arg, opts){
   let p = opts.panel;
   if (!p && opts.fresh && openPanels().length) p = newPanel();
   if (!p) p = (PANEL && !PANEL.hidden) ? PANEL : (openPanels().pop() || primaryPanel());
+  STASH = STASH.filter(x => x !== p);
   p._tab = tab || p._tab || 'search'; p._arg = arg; p.hidden = false; front(p);
   renderPanel(p); placePanel(p);
   return p;
@@ -217,7 +218,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-pc]')) { closePanel(p); return; }
   const a = e.target.isConnected && e.target.closest('a[href^="#/"]'); if (a && modeOf(p) === 'pop') closePanel(p);
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePanel(); const t = tipEl(); if (t) t.hidden = true; } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const top = openPanels().sort((a, b) => (+b.style.zIndex || 0) - (+a.style.zIndex || 0))[0]; if (top) stashPanel(top); const t = tipEl(); if (t) t.hidden = true; } });
 
 function termPage(pb, gi){
   const g = GLOSS[gi]; if (!g) { pb.innerHTML = '<div class="muted">That term ghosted us. Rude.</div>'; return; }
@@ -327,7 +328,35 @@ function searchPage(pb, initial){
   };
   inp.focus(); setTimeout(() => document.activeElement !== inp && inp.focus(), 30); run();
 }
-function openSearch(initial){ openPanel('search', initial); }
+/* a click outside a popup (or Esc) puts it away as it is; / brings back exactly what was there */
+let STASH = [];
+function stashPanel(p){
+  if (!p || p.hidden) return;
+  const pb = p.querySelector('.pb'); p._scroll = pb ? pb.scrollTop : 0;
+  p.hidden = true; STASH = STASH.filter(x => x !== p && x.isConnected); STASH.push(p);
+  if (PANEL === p) PANEL = openPanels().sort((a, b) => (+b.style.zIndex || 0) - (+a.style.zIndex || 0))[0] || null;
+  bodyDock();
+}
+function openSearch(initial){
+  const back = STASH.filter(p => p.isConnected && p.hidden);
+  if (initial == null && back.length && !openPanels().length && !locked(back[back.length - 1]._tab || 'search')) {
+    STASH = [];
+    back.forEach(p => { p.hidden = false; front(p); placePanel(p); const pb = p.querySelector('.pb'); if (pb && p._scroll) { pb.scrollTop = p._scroll; requestAnimationFrame(() => pb.scrollTop = p._scroll); } });
+    const top = back[back.length - 1], inp = top.querySelector('.pb input:not([type=checkbox])');
+    if (window.Dz) Dz.resize();
+    if (inp && top._tab !== 'graph' && top._tab !== 'calc') inp.focus();
+    return;
+  }
+  openPanel('search', initial);
+}
+document.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  const path = e.composedPath();
+  if (path.some(n => n.classList && (n.classList.contains('zpanel') || n.classList.contains('modal') || n.classList.contains('toast')) || n.id === 'tip' || n.id === 'dockhint')) return;
+  // things that open or change a panel keep it, so their own click can reuse it
+  if (e.target.closest && e.target.closest('#search,[data-act=desmos],a.gl,[data-look],[data-wiki],[data-term]')) return;
+  openPanels().filter(p => modeOf(p) === 'pop').forEach(stashPanel);
+}, true);
 
 /* ---------- dictionary (WordNet) ---------- */
 let DICT = null, DICT_KEYS = null, dictLoading = null;
@@ -400,27 +429,58 @@ async function pickZim(){
   const i = document.createElement('input'); i.type = 'file'; i.accept = '.zim'; i.onchange = () => i.files[0] && connectZim(i.files[0]); i.click();
 }
 let wikiHist = [];
+/* Where Wikipedia comes from, best first: your own .zim file; online, the shared copy (a .zim on a web server, read in
+   small ranges) and then live Wikipedia; offline with no file, the setup steps. prefs.wikiSrc can pin one. */
+const WIKI_URL_DEFAULT = (() => { try { return JSON.parse((document.getElementById('zb-wikiurl') || {}).textContent || '""'); } catch(e) { return ''; } })();
+let wikiRemoteTried = '';
+async function wikiSource(){
+  const pick = prefs.wikiSrc || 'auto', inf = Wiki.ready() && Wiki.info();
+  if (inf && !inf.remote && pick !== 'live') return 'file';
+  if (pick === 'file') return null;
+  if (!Net.online) return inf && inf.remote ? null : null;
+  const url = prefs.wikiUrl || WIKI_URL_DEFAULT;
+  if (pick !== 'live' && url) {
+    if (inf && inf.remote) return 'shared';
+    if (wikiRemoteTried !== url) { wikiRemoteTried = url; try { await Wiki.open(await RemoteZim.open(url)); return 'shared'; } catch(e) { console.warn('shared Wikipedia copy failed', e); toast('The shared Wikipedia copy didn\'t open (' + e.message + '). Using live Wikipedia.', 4000); } }
+  }
+  return 'live';
+}
+const wikiApi = src => src === 'live' ? WikiLive : Wiki;
+Net.on(() => openPanels().filter(p => p._tab === 'wiki').forEach(p => renderPanel(p)));
 async function wikiPage(pb, arg){
-  if (!Wiki.ready()) {
+  pb.innerHTML = '<div class="muted small zw-load">Finding Wikipedia…</div>';
+  const src = await wikiSource();
+  if (!src) {
     const h = canPick ? await DB.get('zimHandle') : null;
-    pb.innerHTML = `<h2 class="pt">Offline Wikipedia</h2><div class="md"><p>Grab a Wikipedia file from Kiwix once, then search it here with zero internet.</p><ol><li>Download <code>wikipedia_en_simple_all_maxi</code> (or any <code>.zim</code>) from <b>download.kiwix.org/zim/wikipedia</b> or the Kiwix app library.</li><li>Click <b>Connect</b> and pick the file. It stays on your disk; nothing gets copied or uploaded.</li></ol><p class="small muted">Chrome and Edge remember the file, so next time it's one click. Other browsers ask you to pick it each visit.</p></div>
-      <div class="row">${h ? `<button class="btn pri" data-zr>Reconnect ${esc(h.name)}</button>` : ''}<button class="btn ${h ? '' : 'pri'}" data-zp>${h ? 'Pick a different file' : 'Connect a .zim file'}</button></div>`;
-    pb.onclick = async e => { if (e.target.closest('[data-zp]')) pickZim(); if (e.target.closest('[data-zr]')) { const f = await zimFromHandle(true); if (f) connectZim(f); else toast('Browser said no to reading the file. Pick it again.'); } };
+    pb.innerHTML = `<h2 class="pt">${Net.online ? 'Wikipedia' : 'Offline Wikipedia'}</h2><div class="md">${Net.online ? '' : '<p><b>You\'re offline.</b> Online, this tab reads Wikipedia straight away. Offline it needs a Wikipedia file on this device.</p>'}<p>Grab a Wikipedia file from Kiwix once, then search it here with zero internet.</p><ol><li>Download <code>wikipedia_en_simple_all_maxi</code> (or any <code>.zim</code>) from <b>download.kiwix.org/zim/wikipedia</b> or the Kiwix app library.</li><li>Click <b>Connect</b> and pick the file. It stays on your disk; nothing gets copied or uploaded.</li></ol><p class="small muted">Chrome and Edge remember the file, so next time it's one click. Other browsers ask you to pick it each visit. Articles you opened online are kept on this device too.</p></div>
+      <div class="row">${h ? `<button class="btn pri" data-zr>Reconnect ${esc(h.name)}</button>` : ''}<button class="btn ${h ? '' : 'pri'}" data-zp>${h ? 'Pick a different file' : 'Connect a .zim file'}</button>${(prefs.wikiSrc || 'auto') !== 'auto' ? '<button class="btn ghost" data-wsrc="auto">Use the best source</button>' : ''}</div>`;
+    pb.onclick = async e => { if (e.target.closest('[data-zp]')) pickZim(); if (e.target.closest('[data-zr]')) { const f = await zimFromHandle(true); if (f) connectZim(f); else toast('Browser said no to reading the file. Pick it again.'); }
+      const w = e.target.closest('[data-wsrc]'); if (w) { prefs.wikiSrc = w.dataset.wsrc; savePrefs(); renderPanel(pb.closest('.zpanel')); } };
     return;
   }
-  const inf = Wiki.info();
-  pb.innerHTML = `<div class="row"><input id="wq" class="sq" style="flex:1" placeholder="Search ${esc(inf.title)}" autocomplete="off"><button class="btn sm ghost" data-wb title="Back">◂</button></div><div id="wsug"></div><div id="wart"></div>
-    <p class="small dim">${esc(inf.title)} · ${(inf.size/1e9).toFixed(2)} GB · ${inf.fulltext ? 'full-text search' : 'title search'} <button class="btn sm ghost" data-zx>disconnect</button> <button class="btn sm ghost" data-zs title="Hides adult articles, pictures and slurs. The file isn't changed.">School mode: ${wSafe() ? 'on' : 'off'}</button></p>`;
+  const api = wikiApi(src), inf = src === 'live' ? null : Wiki.info();
+  const name = src === 'live' ? WikiLive.title() : inf.title;
+  const about = src === 'live' ? 'live, online' : src === 'shared' ? 'shared copy, online' : `${(inf.size/1e9).toFixed(2)} GB on this device · ${inf.fulltext ? 'full-text search' : 'title search'}`;
+  const pick = prefs.wikiSrc || 'auto';
+  pb.innerHTML = `<div class="row"><input id="wq" class="sq" style="flex:1" placeholder="Search ${esc(name)}" autocomplete="off"><button class="btn sm ghost" data-wb title="Back">◂</button></div><div id="wsug"></div><div id="wart"></div>
+    <p class="small dim">${esc(name)} · ${esc(about)} <button class="btn sm ghost" data-zs title="Hides adult articles, pictures and slurs. The file isn't changed.">School mode: ${wSafe() ? 'on' : 'off'}</button></p>
+    <details class="small dim zw-src"><summary>Wikipedia source</summary><div class="chips" style="margin:8px 0">${[['auto','Best available'],['file','My file'],['shared','Shared copy'],['live','Live Wikipedia']].map(([k, l]) => `<button class="chip${pick === k ? ' on' : ''}" data-wsrc="${k}">${l}</button>`).join('')}</div>
+      <label class="f"><span>Shared copy address (a .zim on a server that allows Range requests)</span><input data-wurl value="${esc(prefs.wikiUrl || WIKI_URL_DEFAULT)}" placeholder="https://…/wikipedia_en_simple_all_maxi.zim"></label>
+      <div class="row" style="margin-top:6px">${src === 'file' ? '<button class="btn sm ghost" data-zx>Disconnect my file</button>' : '<button class="btn sm ghost" data-zp>Connect my own .zim file</button>'}</div></details>`;
   const inp = $('#wq', pb), sug = $('#wsug', pb), art = $('#wart', pb);
-  let tmr; inp.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(async () => { const q = inp.value.trim(); if (q.length < 2) { sug.innerHTML = ''; return; } const r = wSafeList(await Wiki.suggest(q, 12)).slice(0, 8); sug.innerHTML = r.map(x => `<a class="sres" data-wp="${esc(x.path)}"><b>${esc(x.title)}</b></a>`).join('') || '<div class="small muted">No title matches. Press Enter for full-text.</div>'; }, 150); });
-  inp.addEventListener('keydown', async e => { if (e.key !== 'Enter') return; const r = wSafeList(await Wiki.search(inp.value.trim(), 25)).slice(0, 15); sug.innerHTML = r.map(x => `<a class="sres" data-wp="${esc(x.path)}"><b>${esc(x.title)}</b>${x.snippet ? `<div class="small muted">${x.snippet.replace(/<(?!\/?b>)[^>]*>/g, '')}</div>` : ''}</a>`).join('') || '<div class="small muted">Nada.</div>'; });
+  const fail = e => { sug.innerHTML = `<div class="small muted">${esc(e.message || 'Wikipedia didn\'t answer.')}</div>`; };
+  let tmr; inp.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(async () => { const q = inp.value.trim(); if (q.length < 2) { sug.innerHTML = ''; return; } try { const r = wSafeList(await api.suggest(q, 12)).slice(0, 8); if (inp.value.trim() !== q) return; sug.innerHTML = r.map(x => `<a class="sres" data-wp="${esc(x.path)}"><b>${esc(x.title)}</b>${x.desc ? `<div class="small muted">${esc(x.desc)}</div>` : ''}</a>`).join('') || '<div class="small muted">No title matches. Press Enter for full-text.</div>'; } catch(e) { fail(e); } }, src === 'live' ? 250 : 150); });
+  inp.addEventListener('keydown', async e => { if (e.key !== 'Enter') return; try { const r = wSafeList(await api.search(inp.value.trim(), 25)).slice(0, 15); sug.innerHTML = r.map(x => `<a class="sres" data-wp="${esc(x.path)}"><b>${esc(x.title)}</b>${x.snippet ? `<div class="small muted">${x.snippet.replace(/<(?!\/?b>)[^>]*>/g, '')}</div>` : ''}</a>`).join('') || '<div class="small muted">Nada.</div>'; } catch(err) { fail(err); } });
+  pb.onchange = e => { if (e.target.matches('[data-wurl]')) { prefs.wikiUrl = e.target.value.trim(); wikiRemoteTried = ''; savePrefs(); if (Wiki.ready() && Wiki.info().remote) Wiki.close(); renderPanel(pb.closest('.zpanel')); } };
   pb.onclick = e => { const a = e.target.closest('[data-wp]'); if (a) { sug.innerHTML = ''; showArticle(art, a.dataset.wp); }
     if (e.target.closest('[data-wb]') && wikiHist.length > 1) { wikiHist.pop(); showArticle(art, wikiHist.pop()); }
     if (e.target.closest('[data-zs]')) { prefs.wikiSafe = !wSafe(); savePrefs(); toast(wSafe() ? 'School mode on: adult articles and pictures stay hidden.' : 'School mode off.'); renderPanel(pb.closest('.zpanel')); return; }
+    const w = e.target.closest('[data-wsrc]'); if (w) { prefs.wikiSrc = w.dataset.wsrc; wikiRemoteTried = ''; if (w.dataset.wsrc !== 'shared' && Wiki.ready() && Wiki.info().remote) Wiki.close(); savePrefs(); renderPanel(pb.closest('.zpanel')); return; }
+    if (e.target.closest('[data-zp]')) pickZim();
     if (e.target.closest('[data-zx]')) { Wiki.close(); renderPanel(pb.closest(".zpanel")); } };
   if (arg && arg.path) showArticle(art, arg.path);
   else if (arg && arg.q) { inp.value = arg.q; inp.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'})); }
-  else { const mp = await Wiki.main(); if (mp) showArticle(art, mp); }
+  else { const mp = await api.main(); if (mp) showArticle(art, mp); }
 }
 /* Wikipedia articles, rebuilt as zeroBloat pages. Wikipedia's own stylesheets and scripts are dropped;
    the article is cut down to a safe set of tags, its parts (infobox, figures, tables, notes) are given
@@ -442,7 +502,8 @@ const wTitleBad = t => wSafe() && W_TITLE.test(String(t || '').replace(/_/g, ' '
 const wSafeList = r => !wSafe() ? r : r.filter(x => !W_TITLE.test(String(x.title || x.path).replace(/_/g, ' ')) && !(x.snippet && W_TITLE.test(x.snippet.replace(/<[^>]+>/g, ''))));
 function wScore(text){ const m = text.match(W_WORDS); return m ? m.length : 0; }
 let wikiUrls = [], wikiObs = null;
-function wikiBuild(doc, path){
+function wikiBuild(doc, path, live){
+  const cur = live ? decodeURIComponent(path.slice(1)).replace(/ /g, '_') : '';
   const root = doc.querySelector('#mw-content-text') || doc.querySelector('.mw-parser-output') || doc.body;
   const h1 = doc.querySelector('h1'); const title = ((h1 && h1.textContent) || doc.title || path.split('/').pop().replace(/_/g, ' ')).trim();
   if (h1) h1.remove();
@@ -504,34 +565,45 @@ function wikiBuild(doc, path){
     const sec = mk('section'); if (sum) { if (h) sec.appendChild(h); sum.remove(); }
     while (d.firstChild) sec.appendChild(d.firstChild); d.replaceWith(sec);
   });
+  root.querySelectorAll('section').forEach(sec => { const h = sec.querySelector(':scope > h2, :scope > .mw-heading > h2'); if (!h || !W_MORE.test(h.textContent.trim())) return;
+    const det = mk('details', 'zw-more'), sm = mk('summary'); sm.textContent = h.textContent.trim(); if (h.id) sm.id = h.id; det.appendChild(sm);
+    (h.parentNode === sec ? h : h.parentNode).remove(); while (sec.firstChild) det.appendChild(sec.firstChild); sec.replaceWith(det); });
   // links: articles in the file open here, outside links open a new tab, red links are plain text
   root.querySelectorAll('a').forEach(a => {
     const h = a.getAttribute('href');
     if (!a.childNodes.length) { a.remove(); return; }
     if (!h || a.classList.contains('new')) { a.replaceWith(...a.childNodes); return; }
     if (h.startsWith('#')) { a.setAttribute('href', '#w-' + h.slice(1)); return; }
+    if (live && h.startsWith('./')) { let [t, hash] = h.slice(2).split('#'); try { t = decodeURIComponent(t); } catch(e) {}
+      if (hash && t.replace(/ /g, '_') === cur) { a.setAttribute('href', '#w-' + hash); return; }
+      if (/^(File|Special|Category|Template|Help|Wikipedia|Portal|Talk|User)(_talk)?:/i.test(t) || wTitleBad(t)) { a.replaceWith(...a.childNodes); return; }
+      a.removeAttribute('href'); a.setAttribute('data-wp', '@' + t); a.setAttribute('tabindex', '0'); return; }
     if (/^(https?:)?\/\//.test(h)) { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener noreferrer'); a.className = 'zw-ext'; return; }
     const p = wikiResolve(path, h); if (p && wTitleBad(p.split('/').pop())) { a.replaceWith(...a.childNodes); return; }
     if (p) { a.removeAttribute('href'); a.setAttribute('data-wp', p); a.setAttribute('tabindex', '0'); } else a.replaceWith(...a.childNodes);
   });
   // images: remember the path, load later; drawings get a light card so dark lines stay visible
-  root.querySelectorAll('img').forEach(im => { const p = wikiResolve(path, im.getAttribute('src') || ''); if (!p) { im.remove(); return; }
+  if (live) root.querySelectorAll('img').forEach(im => { let u = im.getAttribute('src') || ''; if (u.startsWith('//')) u = 'https:' + u;
+    if (!/^https:\/\/upload\.wikimedia\.org\//.test(u)) { im.remove(); return; }
+    const w = +im.getAttribute('width'), hh = +im.getAttribute('height'), draw = /\.svg/i.test(u);
+    [...im.attributes].forEach(x => im.removeAttribute(x.name)); im.setAttribute('data-wurl', u); im.setAttribute('alt', ''); if (w && hh) { im.setAttribute('width', w); im.setAttribute('height', hh); } if (draw) im.className = 'zw-draw'; });
+  else root.querySelectorAll('img').forEach(im => { const p = wikiResolve(path, im.getAttribute('src') || ''); if (!p) { im.remove(); return; }
     const w = +im.getAttribute('width'), hh = +im.getAttribute('height'), draw = im.getAttribute('data-file-type') === 'drawing' || /\.(svg|png)(\.webp)?$/i.test(p) && im.getAttribute('data-file-type') !== 'bitmap';
     [...im.attributes].forEach(x => im.removeAttribute(x.name));
     im.setAttribute('data-wimg', p); im.setAttribute('alt', ''); if (w && hh) { im.setAttribute('width', w); im.setAttribute('height', hh); }
     if (draw) im.className = 'zw-draw'; });
   // the whitelist: anything not listed is unwrapped, only our own classes and safe attributes survive
-  const ATTR = /^(id|colspan|rowspan|scope|alt|width|height|href|target|rel|data-wp|data-wimg|data-tex|open|title|start|reversed|type|tabindex|class)$/;
+  const ATTR = /^(id|colspan|rowspan|scope|alt|width|height|href|target|rel|data-wp|data-wimg|data-wurl|data-tex|open|title|start|reversed|type|tabindex|class)$/;
   const walk = el => { [...el.children].forEach(c => {
     walk(c);
     if (!W_TAGS.has(c.localName)) { c.replaceWith(...c.childNodes); return; }
     [...c.attributes].forEach(a => { const n = a.name, v = a.value;
-      if (!ATTR.test(n) || /javascript:|data:/i.test(v) && n !== 'data-tex' || n === 'href' && !/^(#w-|https?:\/\/|\/\/)/.test(v)) c.removeAttribute(n);
+      if (!ATTR.test(n) || /javascript:|data:/i.test(v) && n !== 'data-tex' || n === 'data-wurl' && !/^https:\/\/upload\.wikimedia\.org\//.test(v) || n === 'href' && !/^(#w-|https?:\/\/|\/\/)/.test(v)) c.removeAttribute(n);
       else if (n === 'id') c.id = 'w-' + v;
       else if (n === 'class') { const k = v.split(/\s+/).filter(x => /^zw-/.test(x)).join(' '); if (k) c.className = k; else c.removeAttribute('class'); } });
   }); };
   walk(root);
-  root.querySelectorAll('p,span,div,section').forEach(x => { if (!x.textContent.trim() && !x.querySelector('img,[data-tex],br,table')) x.remove(); });
+  root.querySelectorAll('p,span,div,section').forEach(x => { if (!x.textContent.trim() && !x.matches('[data-tex]') && !x.querySelector('img,[data-tex],br,table')) x.remove(); });
   let body = root.innerHTML;
   // a home page that's just a list of article links becomes a tidy grid of links
   if (doc.body && /article-list-home/.test(doc.body.className)) body = body.replace(/<ul/, '<ul class="zw-list"');
@@ -545,10 +617,18 @@ function wikiResolve(from, u){
 async function showArticle(box, path){
   const panel = box.closest('.pb') || box;
   box.innerHTML = '<div class="muted small zw-load">Loading…</div>';
-  const r = await Wiki.get(path); if (!r) { box.innerHTML = '<div class="muted">Couldn\'t find that page in the file.</div>'; return; }
+  let html = null, live = path.startsWith('@');
+  try {
+    if (!live) { const r = Wiki.ready() ? await Wiki.get(path) : null;
+      if (r) html = new TextDecoder().decode(r.data);
+      else if (Net.online || !Wiki.ready()) { live = true; path = '@' + path.split('/').pop(); } }   // not in the file: try live Wikipedia (or what's kept on the device)
+    if (live) { const r = await WikiLive.get(path.slice(1)); if (r) html = r.html; }
+  } catch(e) { box.innerHTML = `<div class="muted">${esc(e.message)}${Net.online ? '' : ' You\'re offline, and this article isn\'t kept on the device.'}</div>`; return; }
+  if (!html) { box.innerHTML = '<div class="muted">Couldn\'t find that page.</div>'; return; }
   if (wikiHist[wikiHist.length - 1] !== path) wikiHist.push(path);
-  const doc = new DOMParser().parseFromString(new TextDecoder().decode(r.data), 'text/html');
-  const {title, body} = wikiBuild(doc, path);
+  const zp = box.closest('.zpanel'); if (zp) zp._arg = {path};
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const {title, body} = wikiBuild(doc, path, live);
   const score = wSafe() ? wScore((doc.body || doc.documentElement).textContent || '') : 0;
   if (wSafe() && (wTitleBad(title) || score >= 8)) {
     box.innerHTML = `<div class="wart zw-hidden"><h1 class="zw-title">Hidden in school mode</h1><p class="muted">This article is mostly adult content, so school mode keeps it out. The file itself isn't changed. You can turn school mode off at the bottom of this panel.</p></div>`; return;
@@ -558,14 +638,15 @@ async function showArticle(box, path){
   const art = box.firstElementChild;
   art.querySelectorAll('[data-tex]').forEach(s => { s.innerHTML = texHtml(esc(s.getAttribute('data-tex')), s.classList.contains('zw-texd')); });
   // contents: a row of chips to jump between sections
-  const hs = [...art.querySelectorAll('.zw-body > section > h2, .zw-body > h2, .zw-more > summary')].filter(h => h.id);
+  const hs = [...art.querySelectorAll('.zw-body h2, .zw-more > summary')].filter(h => h.id);
   if (hs.length > 2) { const toc = art.querySelector('.zw-toc'); toc.hidden = false;
     toc.innerHTML = hs.map(h => `<button class="chip" data-wj="${esc(h.id)}">${esc(h.textContent.trim())}</button>`).join(''); }
   // a first paragraph, so the lead reads like our intros
   const lead = art.querySelector('.zw-body > p, .zw-body > section > p'); if (lead) lead.classList.add('zw-lead');
   const load = async im => { const p = im.getAttribute('data-wimg'); im.removeAttribute('data-wimg');
     try { const g = await Wiki.get(p); if (!g || g.data.length > 4e6) { im.remove(); return; } const u = URL.createObjectURL(new Blob([g.data], {type: g.mime || 'image/webp'})); wikiUrls.push(u); im.src = u; } catch(e) { im.remove(); } };
-  if (score >= 2) art.querySelectorAll('img[data-wimg]').forEach(im => { const n = document.createElement('span'); n.className = 'zw-noimg'; n.textContent = 'Picture hidden in school mode'; im.replaceWith(n); });
+  if (score >= 2) art.querySelectorAll('img[data-wimg],img[data-wurl]').forEach(im => { const n = document.createElement('span'); n.className = 'zw-noimg'; n.textContent = 'Picture hidden in school mode'; im.replaceWith(n); });
+  art.querySelectorAll('img[data-wurl]').forEach(im => { im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; im.src = im.getAttribute('data-wurl'); im.removeAttribute('data-wurl'); im.onerror = () => im.remove(); });
   const imgs = [...art.querySelectorAll('img[data-wimg]')];
   if ('IntersectionObserver' in window) { wikiObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { wikiObs.unobserve(e.target); load(e.target); } }), {root: panel === box ? null : panel, rootMargin: '600px'}); imgs.forEach(im => wikiObs.observe(im)); }
   else imgs.forEach(load);

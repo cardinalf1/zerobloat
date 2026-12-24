@@ -49,9 +49,9 @@ let saveTimer = null;
 /* signed out, everything lives under the plain key; each account has its own copy on this device */
 let ACCT = '';
 const AK = k => ACCT ? k + '@' + ACCT : k;
-function writeProgress(){ clearTimeout(saveTimer); saveTimer = null; if (gated()) return Promise.resolve(); return DB.set(AK('progress'), P); }
+function writeProgress(){ clearTimeout(saveTimer); saveTimer = null; if (needsLogin()) return Promise.resolve(); return DB.set(AK('progress'), P); }
 function saveProgress(){ clearTimeout(saveTimer); saveTimer = setTimeout(writeProgress, 150); Cloud.touch(); }
-function saveModules(){ if (gated()) return Promise.resolve(); Cloud.touchModules(); return DB.set(AK('modules'), modules); }
+function saveModules(){ if (needsLogin()) return Promise.resolve(); Cloud.touchModules(); return DB.set(AK('modules'), modules); }
 const realMod = id => modules.find(m => m.id === id);
 /* subjects: every module with the same board + class + subject merges into one subject; its chapters sit side by side.
    Progress stays keyed by the real module id + chapter id (c._mid / c._cid), so merging never loses analytics. */
@@ -941,7 +941,7 @@ function route(){
   document.onkeydown = globalKeys; app().onclick = app().oninput = app().onchange = app().onkeydown = null; if (LOCK) lock(false);
   const parts = location.hash.replace(/^#\/?/,'').split('/').filter(Boolean).map(decodeURIComponent);
   try {
-    if (gated()) return parts[0] === 'account' ? viewSignIn(parts[1]) : viewFront();
+    if (needsLogin()) return parts[0] === 'account' ? viewSignIn(parts[1]) : viewFront();
     if (parts[0] === 'admin') return viewAdmin(parts[1]);
     if (!parts.length) return viewHome();
     if (parts[0] === 'settings') return viewSettings();
@@ -965,7 +965,7 @@ function route(){
   window.scrollTo(0, 0);
 }
 function globalKeys(e){
-  if (gated()) return;
+  if (needsLogin()) return;
   if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !e.target.closest('input,textarea'))) { e.preventDefault(); if (LOCK) return toast('Search is off mid-session. You got this.'); openSearch(); }
   const art = $('#art'); if (art && art._screenKeys && !e.target.closest('input,textarea,iframe') && !e.metaKey && !e.ctrlKey && !e.altKey) art._screenKeys(e);
 }
@@ -980,8 +980,8 @@ document.addEventListener('click', e => {
 /* ---------- boot ---------- */
 /* modules and progress for whoever is signed in (or nobody), from this device */
 async function loadState(){
-  document.documentElement.classList.toggle('gated', gated());
-  if (gated()) { modules = []; P = blankProgress(); return; }   // nothing is loaded, and nothing saved here before is touched, until someone signs in
+  document.documentElement.classList.toggle('gated', needsLogin());
+  if (needsLogin()) { modules = []; P = blankProgress(); return; }   // nothing is loaded, and nothing saved here before is touched, until someone signs in
   modules = ((await DB.get(AK('modules'))) || []).filter(m => !m._preview);
   P = (await DB.get(AK('progress'))) || blankProgress();
   { let mixed = 0; modules.forEach(m => { if (m._mixed) return; normaliseModule(m); remapAttempts(m.id, mixModule(m)); mixed++; }); if (mixed) { await DB.set(AK('modules'), modules); await DB.set(AK('progress'), P); } }

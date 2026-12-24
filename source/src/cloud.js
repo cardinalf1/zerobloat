@@ -124,7 +124,7 @@ const Cloud = (() => {
   /* ---- modules ---- */
   const COLS = 'id,mid,title,subject,board,class,version,about,chapters,questions,bytes,hash,file,visibility,hidden,installs,updated_at,published_at';
   const mine = () => modules.filter(m => !m._bundled && !m._from && !m._preview);
-  const isBank = bankQ;
+  const isBank = q => bankQ(q);
   /* what goes to the server: no bookkeeping, and never a question bank */
   function outgoing(m){ const c = bareModule(m); c.chapters = c.chapters.map(ch => ({...ch, questions: (ch.questions || []).filter(q => !isBank(q))})); delete c.uid_aliases; return c; }
   const bankCount = m => m.chapters.reduce((s, c) => s + (c.questions || []).filter(isBank).length, 0);
@@ -412,7 +412,7 @@ const Cloud = (() => {
    prefs, the theme and custom themes each become one synced item in P.set: {key: {v, ts}}. The newest change to a key wins.
    What the browser keeps (prefs@account, zb_theme) is a copy, so the right theme is there on the first frame and offline. */
 const prefsBase = () => ({panel: 'pop', history: []});
-const gated = () => ONWEB && !Cloud.uid();   // the website needs an account; the downloaded file doesn't
+const needsLogin = () => ONWEB && !Cloud.uid();   // the website needs an account; the downloaded file doesn't
 function noteSettings(ts){
   if (!ACCT || !P) return; const S = P.set = P.set || {}; let n = 0;
   const put = (k, v) => { v = v === undefined ? null : JSON.parse(JSON.stringify(v)); const o = S[k]; if (o ? canon(o.v) === canon(v) : v === null) return; S[k] = {v, ts: ts || Date.now()}; n++; };
@@ -447,7 +447,10 @@ async function signedIn(){
     const m = modal(`<h2 style="margin-top:0">Bring this device's stuff with you?</h2><p>There ${g.ms.length === 1 && !g.n ? 'is' : 'are'} ${bits} here from before you signed in. If they're yours, move them into <b>${esc(Cloud.me().name)}</b>. If this is a shared computer and they're someone else's, leave them.</p>
       <div class="row"><button class="btn pri" data-g="1">Move them in</button><button class="btn" data-g="0">Leave them</button></div>`);
     m.addEventListener('click', async e => { const b = e.target.closest('[data-g]'); if (!b) return; m.remove(); if (b.dataset.g === '1') { await Cloud.takeGuest(g); toast('Moved into your account.'); } Cloud.run(); route(); });
+  } else if (ONWEB && P._sync === undefined && online()) {   // first time on this device: wait for their things rather than show an empty library
+    app().innerHTML = '<div class="empty" role="status"><b>Getting your things…</b></div>'; await Promise.race([Cloud.run(), new Promise(r => setTimeout(r, 15000))]);
   } else Cloud.run();
+  if (ONWEB && /^#\/account/.test(location.hash)) { history.replaceState(null, '', '#/'); lastHash = location.hash; }
   route();
 }
 function showCode(code, then){
@@ -464,49 +467,28 @@ function askName(s){
   const m = modal(`<h2 style="margin-top:0">Pick a username</h2><p class="small muted">It's shown on modules you make public. Your Google name and email aren't.</p><form class="acf"><label>Username<input class="inp" name="u" autocomplete="off" maxlength="20" required></label><p class="acerr" role="alert"></p><button class="btn pri">Done</button></form>`);
   $('form', m).onsubmit = async e => { e.preventDefault(); const b = $('button', m); b.disabled = true; try { await Cloud.nameIt(s, e.target.u.value); m.remove(); await signedIn(); } catch(x) { $('.acerr', m).textContent = x.message; b.disabled = false; } };
 }
+const LOGNOTE = 'To keep the site running, the admin can see a 30-day log of sign-ins, syncs, modules you share and errors. Never your password, your answers or your notes.';
 function viewAccount(tab){
-  crumbs([['Library', '#/'], ['Account']]);
   if (!Cloud.uid()) return viewSignIn(tab);
-  const me = Cloud.me(), n = Cloud.mine().length;
+  crumbs([['Library', '#/'], ['Account']]);
+  const me = Cloud.me(), n = Cloud.mine().length, may = Cloud.may(), banks = modules.reduce((s, m) => s + Cloud.ownCount(m), 0);
   app().innerHTML = `<div class="settings"><h1>${esc(me.name)}</h1>
-    <section class="setc"><h2>Sync</h2><p id="syncline">${esc(Cloud.status())}</p><p class="small muted">Answers, stats, lessons read, card ratings, notes and your modules are saved to your account and merge across devices. Themes, Desmos, Wikipedia files and question banks stay on each device.</p>
+    ${may.admin ? '<section class="setc" data-online><h2>Admin</h2><p class="small muted">People, modules waiting for you, reports, logs and storage.</p><a class="btn pri" href="#/admin">Open the admin console</a></section>' : ''}
+    <section class="setc"><h2>Sync</h2><p id="syncline">${esc(Cloud.status())}</p><p class="small muted">Everything is saved to your account: answers, stats, lessons read, card ratings, notes, tests, your modules and question banks, your theme and all your settings. This device keeps a copy so the app works offline. Files you load for this device only, like a Wikipedia download or a Desmos copy, stay here.</p>
       ${me.dead ? '<button class="btn pri" data-ac="again">Sign in again</button>' : '<button class="btn" data-ac="sync" data-online>Sync now</button>'}</section>
-    <section class="setc"><h2>Your modules</h2><p>${n ? `${n} of your own.` : 'None of your own yet.'} They're private unless you make them public.</p><div class="row"><a class="btn" href="#/market/mine">Manage my modules</a><a class="btn" href="#/market" data-online>Browse the marketplace</a></div></section>
+    <section class="setc"><h2>Your modules</h2><p>${n ? `${n} of your own.` : 'None of your own yet.'}${banks ? ` Question bank: ${banks.toLocaleString()} questions.` : ''}${may.full_sat && !may.admin ? ' You have the full SAT.' : ''} Only you can see them until one is approved for the marketplace.</p><div class="row"><a class="btn" href="#/market/mine">Manage my modules</a><a class="btn" href="#/market" data-online>Browse the marketplace</a></div></section>
     ${me.google ? '' : `<section class="setc" data-online><h2>Password</h2><form class="acf" id="acpw"><label>New password<input class="inp" type="password" name="p" autocomplete="new-password" minlength="8" maxlength="72" required></label><p class="acerr" role="alert"></p><button class="btn">Change password</button></form>
       <p class="small muted">Lost your recovery code? <button class="btn sm ghost" data-ac="code">Get a new one</button> The old one stops working.</p></section>`}
-    <section class="setc"><h2>Sign out</h2><div class="row"><button class="btn" data-ac="out">Sign out, keep my stuff on this device</button><button class="btn" data-ac="outrm">Sign out and remove it</button></div><p class="small muted">On a shared computer, remove it. You get it back when you sign in again.${modules.some(Cloud.bankCount) ? ' A question bank you added is only on this device, so keep its file.' : ''}</p></section>
-    <section class="setc danger" data-online><h2>Delete account</h2><p class="small muted">Deletes your account, synced progress and modules from the server, including public ones. It can't be undone. Export a backup first if you want to keep anything.</p><button class="btn bad" data-ac="del">Delete my account</button></section></div>`;
+    <section class="setc"><h2>Sign out</h2><button class="btn" data-ac="out">Sign out</button><p class="small muted">Your things come off this device and are there when you sign in again. It checks first that everything has been saved.</p></section>
+    <section class="setc"><h2>Privacy</h2><p class="small muted">${LOGNOTE}</p></section>
+    <section class="setc danger" data-online><h2>Delete account</h2><p class="small muted">Deletes your account and everything in it from the server, including modules on the marketplace. It can't be undone. Export a backup first if you want to keep anything. Log entries go within 30 days.</p><button class="btn bad" data-ac="del">Delete my account</button></section></div>`;
   const pw = $('#acpw'); if (pw) pw.onsubmit = async e => { e.preventDefault(); const msg = $('.acerr', pw); msg.textContent = ''; try { await Cloud.setPassword(pw.p.value); pw.reset(); toast('Password changed.'); } catch(x) { msg.textContent = x.message; } };
   app().onclick = async e => {
     const b = e.target.closest('[data-ac]'); if (!b) return; const k = b.dataset.ac;
     if (k === 'sync') { Cloud.touchModules(); Cloud.run(); }
     if (k === 'again') viewSignIn('in', me.name);
     if (k === 'code') { b.disabled = true; try { showCode((await Cloud.account({do: 'code'}, true)).code); } catch(x) { toast(x.message, 4500); } b.disabled = false; }
-    if (k === 'out' || k === 'outrm') { b.disabled = true; if (await Cloud.signOut(k === 'outrm')) { toast('Signed out.'); location.hash = '#/'; } route(); }
-    if (k === 'del') { if (prompt(`This can't be undone. Type your username (${me.name}) to delete the account.`) !== me.name) return; b.disabled = true; try { await Cloud.deleteAccount(); toast('Account deleted.'); location.hash = '#/'; route(); } catch(x) { toast(x.message, 5000); b.disabled = false; } }
-  };
-}
-function viewSignIn(tab, name){
-  tab = ['new', 'forgot'].includes(tab) ? tab : 'in';
-  const pass = (label, ac) => `<label>${label}<input class="inp" type="password" name="p" autocomplete="${ac}" minlength="8" maxlength="72" required></label>`;
-  const T = {in: ['Sign in', 'Sign in', pass('Password', 'current-password')], new: ['Make an account', 'Make my account', pass('Password, 8 characters or more', 'new-password')],
-    forgot: ['Forgot password', 'Set the new password', `<label>Recovery code<input class="inp mono" name="c" autocomplete="off" required></label>` + pass('New password', 'new-password')]}[tab];
-  app().innerHTML = `<div class="settings acbox"><h1>${T[0]}</h1><p class="muted">Your progress and modules on every device. ${tab === 'new' ? "All it needs is a username and a password. No email." : 'zeroBloat still works without an account.'}</p>
-    ${online() ? `${tab !== 'forgot' && Cloud.google() && ONWEB ? '<button class="btn wide" data-goog>Continue with Google</button><p class="small muted acor">or</p>' : ''}
-    <form class="acf"><label>Username<input class="inp" name="u" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" value="${esc(name || '')}" required></label>${T[2]}
-      ${tab === 'new' ? '<p class="small muted">Your username is shown on modules you make public. Under 18? Check with a parent first.</p>' : ''}<p class="acerr" role="alert"></p><button class="btn pri wide">${T[1]}</button></form>
-    <p class="small">${tab === 'in' ? '<a href="#/account/new">Make an account</a> · <a href="#/account/forgot">Forgot password?</a>' : '<a href="#/account">I have an account</a>'}</p>` : offNote('Signing in needs the internet.')}</div>`;
-  const f = $('form', app()); if (!f) return;
-  const g = $('[data-goog]', app()); if (g) g.onclick = () => Cloud.googleGo();
-  f.onsubmit = async e => {
-    e.preventDefault(); const b = $('button', f), msg = $('.acerr', f), u = f.u.value.trim().toLowerCase(), p = f.p.value; msg.textContent = ''; b.disabled = true;
-    try {
-      let code = '';
-      if (tab === 'new') code = (await Cloud.signup(u, p)).code;
-      if (tab === 'forgot') code = (await Cloud.account({do: 'recover', username: u, code: f.c.value, password: p})).code;
-      const enter = async () => { await Cloud.password(u, p); history.replaceState(null, '', '#/account'); lastHash = location.hash; };
-      if (code) { let e2 = null; try { await enter(); } catch(x) { e2 = x; } route(); showCode(code, () => e2 ? toast(e2.message, 5000) : signedIn()); }   // the code is shown even if signing in fails
-      else { await enter(); await signedIn(); }
-    } catch(x) { msg.textContent = x.code === 'invalid_credentials' ? "That username and password don't match." : x.message; b.disabled = false; }
+    if (k === 'out') { b.disabled = true; b.textContent = 'Saving everything first…'; if (!await Cloud.signOut()) route(); }
+    if (k === 'del') { if (prompt(`This can't be undone. Type your username (${me.name}) to delete the account.`) !== me.name) return; b.disabled = true; try { await Cloud.deleteAccount(); } catch(x) { toast(x.message, 5000); b.disabled = false; } }
   };
 }

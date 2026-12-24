@@ -86,12 +86,12 @@ function make(t, mode){
 const P = (bg, bg2, card, card2, line, line2, text, muted, dim, acc, acc2, ok, bad, warn, cs, extra) => Object.assign({bg, bg2, card, card2, line, line2, text, muted, dim, acc, acc2, ok, bad, warn, cs}, extra || {});
 const T = [
   /* zeroBloat originals */
-  {id:'chalk', name:'Chalkboard', group:'zeroBloat', style:'chalk', blurb:'Green board, yellow chalk, dusty headings. The default.',
+  {id:'chalk', name:'Chalkboard', group:'zeroBloat', style:'chalk', blurb:'Green board, yellow chalk, dusty headings.',
    p: P('#12291F','#0E2219','#18352A','#1F4033','#2B4C3F','#3C6152','#E8EFE2','#A3BBAB','#6F8C7C','#F7C948','#8FD3F4','#93E2A9','#FF8F85','#F7C948',['#8FD3F4','#F59DB5','#F7C948','#A9E58C','#C9A8FF'],{strong:'#FFFFFF','on-acc':'#12291F'}), stretch:'78%'},
   {id:'notebook', name:'Notebook', group:'zeroBloat', style:'paper', blurb:'Ruled paper, a blue pen and a wavy underline.',
    p: P('#FAF8F1','#F1EEE3','#FFFFFF','#F5F2E8','#E3DDCA','#CEC6AE','#1F2A44','#56607A','#8A90A0','#2F5BD3','#D9443A','#1E7F4A','#C9372C','#A86500',['#2F5BD3','#D9443A','#1E7F4A','#A86500','#7A47C2'],{strong:'#0E1630',hl:'rgba(255,214,0,.40)'}),
    paper:'linear-gradient(90deg,transparent 63px,rgba(217,68,58,.28) 63px,rgba(217,68,58,.28) 65px,transparent 65px),linear-gradient(rgba(47,91,211,.09) 1px,transparent 1px)', size:'100% 32px', stretch:'84%'},
-  {id:'bubblegum', name:'Bubblegum', group:'zeroBloat', style:'pop', blurb:'Loud pink, chunky shadows, buttons that squish.',
+  {id:'bubblegum', name:'Bubblegum', group:'zeroBloat', style:'pop', blurb:'Loud pink, chunky shadows, buttons that squish. The default.',
    p: P('#FFF5F8','#FDE8EF','#FFFFFF','#FFF0F5','#F3D3DF','#2B1530','#2B1530','#7A5A72','#A88AA0','#E52E6E','#2E6FE0','#13865A','#D3343D','#B45F06',['#C81E5B','#2E6FE0','#13865A','#B45F06','#7C3AED'],{accT:'#C81E5B',strong:'#170A1C'})},
   {id:'grape', name:'Grape soda', group:'zeroBloat', style:'pop', blurb:'Purple fizz with orange pop-art shadows.',
    p: P('#1B1022','#150B1B','#26162F','#311D3C','#42284F','#FFB547','#F3E6F5','#BCA2C6','#866E91','#FFB547','#7FE0D0','#7FE0B0','#FF8A9B','#FFB547',['#7FE0D0','#FF8A9B','#FFB547','#B6E37A','#C8A6FF'],{'on-acc':'#1B1022'})},
@@ -143,7 +143,8 @@ function cursors(t, on){
   st.setProperty('--cur', `${svgCur(18, dot(18, 5, c.acc))} 9 9, auto`);
   st.setProperty('--cur-hand', `${svgCur(24, dot(24, 7, c.acc2) + (sq ? '' : `<circle cx='12' cy='12' r='2' fill='${c.bg}'/>`))} 12 12, pointer`);
 }
-let current = null, cursorOn = true;
+let current = null, cursorOn = true, picked = false;
+const DEFAULT = 'bubblegum';   /* Bubblegum (light) for anyone who hasn't picked a theme (Raghav, 2.0.2) */
 function paint(t){
   const root = document.documentElement, st = root.style;
   for (const k of K) st.setProperty('--' + k, t.c[k]);
@@ -162,33 +163,36 @@ function apply(id, opts){
   if (opts && opts.mode) mode = opts.mode;
   const list = all(), t = list.find(x => x.id === id) || list[0]; current = t;
   if (opts && 'cursor' in opts) cursorOn = !!opts.cursor;
+  if (opts && opts.picked) picked = true;
   paint(t);
-  try { localStorage.setItem('zb_theme', JSON.stringify({id: t.id, cursor: cursorOn, mode})); } catch(e) {}
+  try { localStorage.setItem('zb_theme', JSON.stringify({id: t.id, cursor: cursorOn, mode, picked})); } catch(e) {}
   changed(); return t;
 }
 /* preview a theme that isn't saved yet (the builder) */
 function preview(def){ const t = make(Object.assign({id: 'preview', name: 'Preview'}, def), 'auto'); paint(t); return t; }
 /* the moon/sun button: flip the theme you're on, and keep that mode for every theme after */
-function setMode(m){ return apply(current ? current.id : 'chalk', {mode: m}); }
+function setMode(m){ return apply(current ? current.id : DEFAULT, {mode: m}); }
 function toggleMode(){ return setMode(current && current.dark ? 'light' : 'dark'); }
 function saveCustom(def){
   const list = customs().filter(x => x.id !== def.id); list.push(def);
   try { localStorage.setItem('zb_custom_themes', JSON.stringify(list)); } catch(e) {}
-  return apply(def.id);
+  return apply(def.id, {picked: true});
 }
 function changed(){ if (window.ZBT && window.ZBT.onchange) window.ZBT.onchange(); }
 /* settings that came from the account: put them in place without reporting them back as a change */
 function restore(list, look){
   const f = window.ZBT.onchange; window.ZBT.onchange = null;
   if (list) try { localStorage.setItem('zb_custom_themes', JSON.stringify(list)); } catch(e) {}
-  if (look && look.id) apply(look.id, {mode: look.mode || 'auto', cursor: look.cursor !== false});
+  if (look) { picked = !!look.id; apply(look.id || DEFAULT, {mode: look.mode || 'auto', cursor: look.cursor !== false}); }
   window.ZBT.onchange = f;
 }
-function removeCustom(id){ try { localStorage.setItem('zb_custom_themes', JSON.stringify(customs().filter(x => x.id !== id))); } catch(e) {} if (current && current.id === id) apply('chalk'); changed(); }
+function removeCustom(id){ try { localStorage.setItem('zb_custom_themes', JSON.stringify(customs().filter(x => x.id !== id))); } catch(e) {} if (current && current.id === id) { picked = false; apply(DEFAULT); } changed(); }
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('zb_theme') || '{}') || {}; } catch(e) {}
 if (typeof saved.cursor === 'boolean') cursorOn = saved.cursor;
 if (saved.mode === 'dark' || saved.mode === 'light') mode = saved.mode;
-apply(saved.id || 'chalk');
-window.ZBT = {onchange: null, restore, saved: () => ({id: current.id, cursor: cursorOn, mode}), get themes(){ return all(); }, apply, preview, saveCustom, removeCustom, customs, styles: Object.keys(STYLE), fonts: Object.keys(FONTS), textures: Object.keys(TEX), tokens, current: () => current, cursor: () => cursorOn, mode: () => mode, setMode, toggleMode};
+/* files saved before 2.0.2 have no picked flag: Chalkboard was the old default, so any other theme there was picked */
+picked = saved.picked === true || (saved.picked === undefined && !!saved.id && saved.id !== 'chalk');
+apply(picked ? saved.id : DEFAULT);
+window.ZBT = {onchange: null, restore, saved: () => ({id: picked ? current.id : null, cursor: cursorOn, mode}), get themes(){ return all(); }, apply, preview, saveCustom, removeCustom, customs, styles: Object.keys(STYLE), fonts: Object.keys(FONTS), textures: Object.keys(TEX), tokens, current: () => current, cursor: () => cursorOn, mode: () => mode, picked: () => picked, DEFAULT, setMode, toggleMode};
 })();

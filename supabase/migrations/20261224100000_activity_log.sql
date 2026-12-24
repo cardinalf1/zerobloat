@@ -26,7 +26,7 @@ revoke all on private.logs from public, anon, authenticated;
 create function private.scrub(t text) returns text language sql immutable set search_path = '' as $$
   select left(regexp_replace(regexp_replace(regexp_replace(regexp_replace(left(coalesce(t, ''), 2000),
     '[^\s@"''<>]+@[^\s@"''<>]+', '[email]', 'g'),
-    '((code|token|key|secret|password|passwd|authorization|bearer)["'']?\s*[=: ]\s*["'']?)[^\s&"'']+', '\1[removed]', 'gi'),
+    '((code|token|key|secret|password|passwd|authorization)["'']?\s*[=:]\s*["'']?(bearer\s+)?|bearer\s+)[^\s&"'']+', '\1[removed]', 'gi'),
     '\m[0-9A-Za-z]{5}([- ][0-9A-Za-z]{5}){3}\M', '[removed]', 'g'),
     '[A-Za-z0-9_\-.]{20,}', '[removed]', 'g'), 300) $$;
 

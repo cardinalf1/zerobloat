@@ -97,7 +97,7 @@ function themeGrid(){
   return Object.entries(groups).map(([g, ts]) => `<div class="tgroup"><div class="tgh">${esc(g)}</div><div class="themes">${ts.map(t => themeCard(t, cur)).join('')}</div></div>`).join('');
 }
 function setTheme(id){
-  const t = window.ZBT.apply(id, {cursor: prefs.cursor !== false});
+  const t = window.ZBT.apply(id, {cursor: prefs.cursor !== false, picked: true});
   prefs.theme = t.id; savePrefs();
   $$('.theme').forEach(b => b.setAttribute('aria-pressed', b.dataset.theme === t.id));
 }
@@ -115,7 +115,7 @@ function themePicker(build){
   m.querySelector('#setStars').onchange = e => { prefs.stars = e.target.checked; savePrefs(); if (prefs.stars && window.zbShootStar) zbShootStar(); };
   m.querySelector('#setCursor').onchange = e => { prefs.cursor = e.target.checked; savePrefs(); window.ZBT.apply(window.ZBT.current().id, {cursor: prefs.cursor}); };
   m.addEventListener('click', e => {
-    if ((e.target === m || e.target.closest('[data-close]')) && window.ZBT.current().id === 'preview') { window.ZBT.apply(prefs.theme || 'chalk'); return; }
+    if ((e.target === m || e.target.closest('[data-close]')) && window.ZBT.current().id === 'preview') { window.ZBT.apply(prefs.theme || window.ZBT.DEFAULT); return; }
     const t = e.target.closest('[data-tm]'); if (t) return tab(t.dataset.tm);
     const d = e.target.closest('[data-deltheme]'); if (d) { e.stopPropagation(); delTheme(d.dataset.deltheme); m.querySelector('.tscroll').innerHTML = themeGrid(); return; }
     const md = e.target.closest('[data-mode]'); if (md) return setMode(md.dataset.mode, m);
@@ -157,7 +157,7 @@ function bindBuilder(root, onSaved){
   root.addEventListener('click', e => {
     const b = e.target.closest('[data-tb]'); if (!b) return;
     if (b.dataset.tb === 'save') { const t = window.ZBT.saveCustom(read()); prefs.theme = t.id; savePrefs(); if (onSaved) onSaved(t); else route(); toast(`Saved “${t.name}”. It's in the theme picker now.`); }
-    if (b.dataset.tb === 'reset') { window.ZBT.apply(prefs.theme || 'chalk'); msg('Back to your saved theme.'); }
+    if (b.dataset.tb === 'reset') { window.ZBT.apply(prefs.theme || window.ZBT.DEFAULT); msg('Back to your saved theme.'); }
     if (b.dataset.tb === 'copy') { const code = JSON.stringify(read()); (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(() => msg('Copied. Send it to a friend, they paste it here.'), () => prompt('Copy this:', code)); }
     if (b.dataset.tb === 'paste') { const code = prompt('Paste a theme code:'); if (!code) return; try { const d = JSON.parse(code); if (!d.p || !d.p.bg) throw 0; root._id = 'my-' + Date.now().toString(36); first.value = d.name || 'Pasted theme';
       ['style', 'font', 'tex'].forEach(k => { if (d[k]) root.querySelector(`[data-f="${k}"]`).value = d[k]; }); if (d.r) root.querySelector('[data-f="r"]').value = parseInt(d.r);

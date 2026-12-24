@@ -47,7 +47,7 @@ function viewHome(){
   crumbs([['Library']]);
   const subs = subjects().slice().sort((a,b) => String(a.class).localeCompare(String(b.class), undefined, {numeric: true}) || a.subject.localeCompare(b.subject));
   let h = `<section class="hello${subs.length ? '' : ' solo'}"><div class="hello-l">${LOGO}
-    <p class="tag">Learn it, skip the fluff. Drag the curves, mug up the exact words, and practise until you stop second-guessing. It works offline with no account. Sign in if you want it on every device.</p>
+    <p class="tag">Learn it, skip the fluff. Drag the curves, mug up the exact words, and practise until you stop second-guessing. ${Cloud.uid() ? 'Everything you do is saved to your account, and it still works when the internet doesn\'t.' : 'It works offline with no account. Sign in if you want it on every device.'}</p>
     <div class="acts"><a class="btn pri" href="#/make">✎ Make a module</a><button class="btn" data-act="import">＋ Add a module file</button><a class="btn" href="#/market" data-online>⌕ Browse modules</a><button class="btn ghost" data-act="restore">↥ Restore backup</button><button class="btn ghost" data-act="export">↧ Export backup</button></div></div>
     ${subs.length ? todayCard(subs) : ''}</section>`;
   if (!subs.length) h += `<section class="starter"><h2>Get your first subject in</h2><div class="starts">
@@ -68,7 +68,7 @@ function viewHome(){
     }).join('') + '</div></div>';
   });
   h += `<div class="drop" id="drop">Drop a module, backup, dictionary or .zim file here, or click to pick one</div>
-    <p class="small dim foot">zeroBloat ${APP_VERSION}. ${DB.persistent() ? 'Saved in this browser. Export a backup now and then, because clearing browser data wipes it.' : 'Storage is blocked here, so progress is lost when you close this tab. Export a backup before closing.'}</p>`;
+    <p class="small dim foot">zeroBloat ${APP_VERSION}. ${Cloud.uid() ? 'Saved to your account.' : DB.persistent() ? 'Saved in this browser. Export a backup now and then, because clearing browser data wipes it.' : 'Storage is blocked here, so progress is lost when you close this tab. Export a backup before closing.'}</p>`;
   app().innerHTML = h;
   bindDrop($('#drop'));
 }
@@ -179,8 +179,8 @@ function viewSettings(){
   desmosSettings($('#dzset'));
   app().onclick = async e => {
     const dl = e.target.closest('[data-dl]'); if (dl) { const m = realMod(dl.dataset.dl); download(m.id + '.zbmod.json', JSON.stringify(bareModule(m), null, 1)); }
-    const rm = e.target.closest('[data-rm]'); if (rm && confirm(Cloud.removeText(realMod(rm.dataset.rm)))) { Cloud.forget(realMod(rm.dataset.rm)); const i = modules.findIndex(m => m.id === rm.dataset.rm); const m = modules[i]; modules.splice(i,1); await saveModules(); modulesChanged(); if (m._bundled) { const hidden = (await DB.get(AK('hiddenBundled'))) || []; hidden.push(m.id); await DB.set(AK('hiddenBundled'), hidden); } route(); }
-    if (e.target.closest('[data-act=wipe]') && confirm('Delete ALL progress and analytics? Export a backup first if you might want it back.')) { if (!await Cloud.wipe()) return; P = Object.assign(blankProgress(), {_sync: P._sync}); saveProgress(); toast('Progress deleted. Fresh start.'); route(); }
+    const rm = e.target.closest('[data-rm]'); if (rm && confirm(Cloud.removeText(realMod(rm.dataset.rm)))) { Cloud.forget(realMod(rm.dataset.rm)); const i = modules.findIndex(m => m.id === rm.dataset.rm); const m = modules[i]; modules.splice(i,1); await saveModules(); modulesChanged(); if (m._bundled) { if (Cloud.uid()) setHidden([...hiddenMods(), m.id]); else { const hidden = (await DB.get(AK('hiddenBundled'))) || []; hidden.push(m.id); await DB.set(AK('hiddenBundled'), hidden); } } route(); }
+    if (e.target.closest('[data-act=wipe]') && confirm('Delete ALL progress and analytics? Export a backup first if you might want it back.')) { if (!await Cloud.wipe()) return; P = Object.assign(blankProgress(), {set: P.set, _sync: P._sync}); saveProgress(); toast('Progress deleted. Fresh start.'); route(); }
   };
 }
 

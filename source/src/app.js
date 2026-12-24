@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.0.1';
+const APP_VERSION = '2.1.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -49,9 +49,9 @@ let saveTimer = null;
 /* signed out, everything lives under the plain key; each account has its own copy on this device */
 let ACCT = '';
 const AK = k => ACCT ? k + '@' + ACCT : k;
-function writeProgress(){ clearTimeout(saveTimer); saveTimer = null; return DB.set(AK('progress'), P); }
+function writeProgress(){ clearTimeout(saveTimer); saveTimer = null; if (gated()) return Promise.resolve(); return DB.set(AK('progress'), P); }
 function saveProgress(){ clearTimeout(saveTimer); saveTimer = setTimeout(writeProgress, 150); Cloud.touch(); }
-function saveModules(){ Cloud.touchModules(); return DB.set(AK('modules'), modules); }
+function saveModules(){ if (gated()) return Promise.resolve(); Cloud.touchModules(); return DB.set(AK('modules'), modules); }
 const realMod = id => modules.find(m => m.id === id);
 /* subjects: every module with the same board + class + subject merges into one subject; its chapters sit side by side.
    Progress stays keyed by the real module id + chapter id (c._mid / c._cid), so merging never loses analytics. */
@@ -880,7 +880,7 @@ function blockText(b){ return [b.title, b.md, b.text, b.caption, ...(b.steps||[]
 /* ---------- import / export ---------- */
 function download(name, text){ const b = new Blob([text], {type:'application/octet-stream'}); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
 function exportAll(){
-  const data = {zb: 1, kind: 'zerobloat-backup', app: APP_VERSION, exportedAt: new Date().toISOString(), modules: modules.map(bareModule), progress: {...P, _sync: undefined}};
+  const data = {zb: 1, kind: 'zerobloat-backup', app: APP_VERSION, exportedAt: new Date().toISOString(), modules: modules.filter(m => !m._preview).map(m => { const c = bareModule(m); if (m._full) c.chapters = c.chapters.map(x => ({...x, questions: x.questions.filter(q => !q.full)})); return c; }), progress: {...P, _sync: undefined, set: undefined}};
   const d = new Date(), stamp = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   download(`zerobloat-${stamp}.zerobloat`, JSON.stringify(data));
   P.lastExport = Date.now(); saveProgress(); toast('Exported ' + modules.length + ' module(s) + all your stats. Keep that file safe, bestie.');
@@ -899,7 +899,7 @@ function mergeProgress(src){
   P.attempts.sort((a,b) => a.ts - b.ts);
   return added;
 }
-const bareModule = m => { const c = {...m}; delete c._bundled; delete c._cloud; delete c._from; return c; };
+const bareModule = m => { const c = {...m}; delete c._bundled; delete c._cloud; delete c._from; ['_shared', '_bank', '_full', '_preview'].forEach(k => delete c[k]); return c; };
 function modulesChanged(){ SUBJ = null; buildGlossary(); SINDEX = null; }
 async function importText(text, name){
   let data;
@@ -941,6 +941,8 @@ function route(){
   document.onkeydown = globalKeys; app().onclick = app().oninput = app().onchange = app().onkeydown = null; if (LOCK) lock(false);
   const parts = location.hash.replace(/^#\/?/,'').split('/').filter(Boolean).map(decodeURIComponent);
   try {
+    if (gated()) return parts[0] === 'account' ? viewSignIn(parts[1]) : viewFront();
+    if (parts[0] === 'admin') return viewAdmin(parts[1]);
     if (!parts.length) return viewHome();
     if (parts[0] === 'settings') return viewSettings();
     if (parts[0] === 'make') return viewMake();
@@ -963,6 +965,7 @@ function route(){
   window.scrollTo(0, 0);
 }
 function globalKeys(e){
+  if (gated()) return;
   if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !e.target.closest('input,textarea'))) { e.preventDefault(); if (LOCK) return toast('Search is off mid-session. You got this.'); openSearch(); }
   const art = $('#art'); if (art && art._screenKeys && !e.target.closest('input,textarea,iframe') && !e.metaKey && !e.ctrlKey && !e.altKey) art._screenKeys(e);
 }
@@ -977,10 +980,12 @@ document.addEventListener('click', e => {
 /* ---------- boot ---------- */
 /* modules and progress for whoever is signed in (or nobody), from this device */
 async function loadState(){
-  modules = (await DB.get(AK('modules'))) || [];
+  document.documentElement.classList.toggle('gated', gated());
+  if (gated()) { modules = []; P = blankProgress(); return; }   // nothing is loaded, and nothing saved here before is touched, until someone signs in
+  modules = ((await DB.get(AK('modules'))) || []).filter(m => !m._preview);
   P = (await DB.get(AK('progress'))) || blankProgress();
   { let mixed = 0; modules.forEach(m => { if (m._mixed) return; normaliseModule(m); remapAttempts(m.id, mixModule(m)); mixed++; }); if (mixed) { await DB.set(AK('modules'), modules); await DB.set(AK('progress'), P); } }
-  const hidden = (await DB.get(AK('hiddenBundled'))) || [];
+  const hidden = P.set ? hiddenMods() : (await DB.get(AK('hiddenBundled'))) || [];
   let bundled = [];
   try { const el = document.getElementById('zb-bundled'); if (el) bundled = JSON.parse(el.textContent); } catch(e) { console.error('bundled modules unreadable', e); }
   let changed = false;
@@ -991,8 +996,7 @@ async function boot(){
   await DB.open();
   ACCT = Cloud.uid();
   await loadState();
-  prefs = Object.assign(prefs, (await DB.get('prefs')) || {});
-  if (window.ZBT && prefs.theme) window.ZBT.apply(prefs.theme, {cursor: prefs.cursor !== false});
+  await loadPrefs(); window.ZBT.onchange = () => noteSettings();
   buildGlossary();
   $('#search').addEventListener('focus', e => { e.target.blur(); if (LOCK) return toast('Search is off mid-session. You got this.'); openSearch(); });
   if (canPick) zimFromHandle(false).then(f => f && connectZim(f)).catch(() => {});

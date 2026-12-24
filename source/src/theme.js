@@ -164,7 +164,7 @@ function apply(id, opts){
   if (opts && 'cursor' in opts) cursorOn = !!opts.cursor;
   paint(t);
   try { localStorage.setItem('zb_theme', JSON.stringify({id: t.id, cursor: cursorOn, mode})); } catch(e) {}
-  return t;
+  changed(); return t;
 }
 /* preview a theme that isn't saved yet (the builder) */
 function preview(def){ const t = make(Object.assign({id: 'preview', name: 'Preview'}, def), 'auto'); paint(t); return t; }
@@ -176,11 +176,19 @@ function saveCustom(def){
   try { localStorage.setItem('zb_custom_themes', JSON.stringify(list)); } catch(e) {}
   return apply(def.id);
 }
-function removeCustom(id){ try { localStorage.setItem('zb_custom_themes', JSON.stringify(customs().filter(x => x.id !== id))); } catch(e) {} if (current && current.id === id) apply('chalk'); }
+function changed(){ if (window.ZBT && window.ZBT.onchange) window.ZBT.onchange(); }
+/* settings that came from the account: put them in place without reporting them back as a change */
+function restore(list, look){
+  const f = window.ZBT.onchange; window.ZBT.onchange = null;
+  if (list) try { localStorage.setItem('zb_custom_themes', JSON.stringify(list)); } catch(e) {}
+  if (look && look.id) apply(look.id, {mode: look.mode || 'auto', cursor: look.cursor !== false});
+  window.ZBT.onchange = f;
+}
+function removeCustom(id){ try { localStorage.setItem('zb_custom_themes', JSON.stringify(customs().filter(x => x.id !== id))); } catch(e) {} if (current && current.id === id) apply('chalk'); changed(); }
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('zb_theme') || '{}') || {}; } catch(e) {}
 if (typeof saved.cursor === 'boolean') cursorOn = saved.cursor;
 if (saved.mode === 'dark' || saved.mode === 'light') mode = saved.mode;
 apply(saved.id || 'chalk');
-window.ZBT = {get themes(){ return all(); }, apply, preview, saveCustom, removeCustom, customs, styles: Object.keys(STYLE), fonts: Object.keys(FONTS), textures: Object.keys(TEX), tokens, current: () => current, cursor: () => cursorOn, mode: () => mode, setMode, toggleMode};
+window.ZBT = {onchange: null, restore, saved: () => ({id: current.id, cursor: cursorOn, mode}), get themes(){ return all(); }, apply, preview, saveCustom, removeCustom, customs, styles: Object.keys(STYLE), fonts: Object.keys(FONTS), textures: Object.keys(TEX), tokens, current: () => current, cursor: () => cursorOn, mode: () => mode, setMode, toggleMode};
 })();

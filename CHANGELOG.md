@@ -1,0 +1,51 @@
+# Changelog
+
+zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
+- **MINOR** goes up with every merged pull request that adds features.
+- **PATCH** goes up for a release that only fixes things.
+- **MAJOR** goes up when the app changes what it is, or when an old module or backup file stops working.
+
+The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
+
+## 2.0.0
+- Accounts: a username and a password, no email. A recovery code gets you back in if you forget the password. Google sign-in appears on the website once it's set up in Supabase.
+- Synced data: answers, stats, lessons read, card ratings, flags, notes, tests and your own modules follow your account. Two devices merge instead of overwriting each other.
+- Marketplace: browse and add other people's public modules, get their updates, report bad ones. Your own modules are private until you make them public. Question banks are never uploaded.
+- Works exactly as before with no account and with no internet. When the connection drops, online features step aside and changes sync later.
+- Website build: `build.py --web DIR`, published to GitHub Pages, and it opens offline after the first visit.
+- Module files from other people are cleaned before they're drawn, so a module can't run code outside its sandboxed interactives. This also fixes three ways one could before: SVG images, formulas inside image descriptions, and plot sliders.
+
+## 1.8.0 (PR 7, 0d911b7)
+- The `/` popup closes when you click outside it, and `/` (or Esc, then `/`) brings it back exactly as it was. Panels pinned to an edge stay put.
+- Wikipedia works online with no setup: live Simple English Wikipedia, in the zeroBloat article view and with school mode. The last 80 articles stay on the device, so they also open offline.
+- Shared Wikipedia copy: a `.zim` file on a web server (for example Cloudflare R2) is read in small ranges, so nobody downloads the whole file. Set its address in the Wikipedia tab, or build it in with `build.py --wiki-url URL`.
+- The source is picked automatically: your own `.zim` file first, then the shared copy, then live Wikipedia. When you're offline it falls back to your file. You can also pin a source.
+- `window.Net` is a shared online/offline check.
+- Maths in Wikipedia articles is typeset again.
+
+## 1.7.0 (PR 5, 281a771)
+- The SAT lessons are built into the default app, and you bring your own question bank. `build.py --empty` builds the app with no modules.
+
+## 1.6.0 (PR 6, 15120ab)
+- Interactives follow the student's theme (colours and fonts, live when it changes) and come with the zb kit: themed graphs with draggable points, sliders and layout pieces.
+- The rules in the module-making prompt, format guide and skills now ask for better, more varied interactives.
+
+## 1.5.0 (PR 4, e1990af)
+- Learning loop for SAT: Learn this, mistake reasons, ten questions after a lesson, Up next, pacing and test history.
+- Wikipedia articles are rebuilt as zeroBloat pages, with a school mode.
+- Make a module: beginner steps for copying and pasting, a "research first" step, and modules sent in parts that join themselves.
+
+## 1.4.0 (PR 3, 1954531)
+- SAT test mode: one module, one section or the full adaptive test in Blackbook's test room, with resume, a break and a results page.
+
+## 1.3.0 (PR 2, bfa76fe)
+- Desmos built in and themed, several `/` panels at once, sums and plots from the search box, the zb logo, smooth scrolling, a theme menu, ASCII meteors and a fix for removing modules.
+- A Blackbook tab for SAT subjects, with a drill builder, the calculator next to Math questions and `.blackbook` import.
+- Answer positions are shuffled when a module is imported.
+- Also includes the unreleased 1.2 work: themes with dark and light versions, Desmos blocks, a movable panel, KaTeX maths, HTML questions, grid-ins and difficulty levels.
+
+## 1.1.0 (PR 1, a54e420)
+- Themes, a new home page and the guided module maker.
+
+## 1.0.2 (ea5d17d)
+- First public version: the offline study app, the module format and the ISC Class XII Economics module.

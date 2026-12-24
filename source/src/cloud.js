@@ -300,7 +300,7 @@ const Cloud = (() => {
       setInterval(() => { if (!document.hidden) run(); }, 300000);
       // another tab signed in or out: start clean rather than save one person's work under another's name
       addEventListener('storage', e => { if (e.key !== SK) return; const was = ACCT; read(); if (uid() !== was) location.reload(); });
-      if (online()) send('/auth/v1/settings').then(s => { google = !!(s.external && s.external.google); if (/^#\/account/.test(location.hash) && !uid()) route(); }).catch(() => {});
+      if (ONWEB && online()) send('/auth/v1/settings').then(s => { google = !!(s.external && s.external.google); if (/^#\/account/.test(location.hash) && !uid()) route(); }).catch(() => {});
       await googleBack();
     },
   };

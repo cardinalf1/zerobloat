@@ -1009,3 +1009,5 @@ html.offline [data-online]{display:none!important}
 .mkc{display:flex;flex-direction:column;gap:8px}.mkc h3{margin:0;font-size:18px;overflow-wrap:anywhere}.mkc .row{margin-top:6px}
 .mkabout{margin:0;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .mkm{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.mkm>div{min-width:0;overflow-wrap:anywhere}
+.mkc .kick{overflow-wrap:anywhere}@media (max-width:640px){#netchip{padding:3px 8px}.mkbar .inp{width:100%}}
+@media (max-width:480px){#top [data-act=mode],#top .dzh{display:none}#top #netchip{display:inline-block}#top #netchip[hidden]{display:none!important}}

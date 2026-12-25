@@ -7,7 +7,14 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.2.0 (PR 12)
+## 2.3.0 (PR 13)
+- Analytics tab for teachers: averages and change over 30, 14 or 7 days, for homework, tests or practice. It charts each piece of work, answers each day, where the class sits, and how often "sure" was right.
+- What stands out: students who are rushing, slipping, going up, gone quiet, leaving blanks, sure but wrong, or doing far better at homework than in tests. Questions that stronger students got wrong more often are listed too, since the answer may be wrong.
+- Tables for topics, students and questions that sort and save as CSV.
+- A student's page shows them against the class, and a piece of work shows its spread of scores and the usual time for each question.
+- Teachers see results as soon as a student joins. The parent permission tick and the printed slips are gone. Students still read what the teacher will see before they join.
+
+## 2.2.0 (PR 12, 0c2d913)
 - Classes. An admin makes someone a teacher; the teacher makes classes and shares a class code or link. The admin can add students too. Either way nothing is shared until the student has read what the teacher will see and pressed Join. Leaving ends the teacher's view at once.
 - Homework: questions and lessons picked from your modules, written by hand, or pasted from a chatbot, with a due date and a note. Students can do it offline, and their first try counts.
 - Tests: opening and closing times, a time limit on the server's clock, extra time and second tries per student. Questions go out without their answers, the server marks them, and scores stay hidden until results are released.

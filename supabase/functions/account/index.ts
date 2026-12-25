@@ -121,35 +121,13 @@ async function admin(req: Request, b: Record<string, unknown>) {
   }
   return no(400, "Unknown request.");
 }
-// lessons everyone gets, kept once. Only ever copies these fixed files from the public repository, and only when they changed.
-const SHARED = ["https://raw.githubusercontent.com/cardinalf1/zerobloat/main/modules/sat-digital.zbmod.json"];
-async function seed(req: Request) {
-  if (!await rate(req, "seed", 20, 200)) return no(429, "Too many tries. Wait an hour.");
-  const done = [];
-  for (const url of SHARED) {
-    const res = await fetch(url); if (!res.ok) throw new Error("lessons: " + res.status);
-    const text = await res.text(), m = JSON.parse(text), hash = (await sha(text)).slice(0, 40);
-    if (!m.id || !Array.isArray(m.chapters)) throw new Error("lessons: not a module");
-    const old = await db.from("shared_modules").select("hash,file").eq("mid", m.id).maybeSingle(); if (old.error) throw old.error;
-    if (old.data?.hash !== hash) {
-      const gz = await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer(), file = `shared/${m.id}-${hash}.gz`;
-      const up = await db.storage.from("modules").upload(file, gz, { contentType: "application/gzip", upsert: true }); if (up.error) throw up.error;
-      const row = await db.from("shared_modules").upsert({ mid: m.id, title: m.title || m.id, version: String(m.version || ""), hash, file, bytes: gz.byteLength, updated_at: new Date().toISOString() }); if (row.error) throw row.error;
-      if (old.data) await db.storage.from("modules").remove([old.data.file]);
-      await note("admin.shared_lessons_updated", { p_detail: { title: m.title || m.id, version: String(m.version || "") } });
-    }
-    done.push({ mid: m.id, version: m.version, changed: old.data?.hash !== hash });
-  }
-  return send(200, { done });
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return no(405, "POST only.");
   let doing = "";
   try {
     const b = await req.json().catch(() => ({}));
-    doing = ["signup", "name", "recover", "code", "delete", "admin", "seed"].includes(b && b.do) ? b.do : "";
+    doing = ["signup", "name", "recover", "code", "delete", "admin"].includes(b && b.do) ? b.do : "";
     switch (doing) {
       case "signup": return await signup(req, b);
       case "name": return await pickName(req, b);
@@ -157,7 +135,6 @@ Deno.serve(async (req) => {
       case "code": return await freshCode(req);
       case "delete": return await remove(req);
       case "admin": return await admin(req, b);
-      case "seed": return await seed(req);
     }
     return no(400, "Unknown request.");
   } catch (e) { console.error(e); await note("error.server", { p_detail: { doing, message: String((e as Error)?.message || e) } }).catch(() => {}); return no(500, "Something broke on our side. Try again in a minute."); }

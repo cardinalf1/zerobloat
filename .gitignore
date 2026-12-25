@@ -23,3 +23,6 @@ node_modules/
 source/s_*.jpg
 _libs/
 _langs/
+
+# the SAT module is private
+modules/sat-*

@@ -75,7 +75,7 @@ function bbUpNext(m){
   if (due.length) out.push({go: () => bbStart(m, shuffle(due.slice(0, 20)), 'review'), t: `Review ${Math.min(20, due.length)} question${due.length > 1 ? 's' : ''}`, s: `${due.length} due: wrong, shaky, or about to be forgotten.`, b: 'Start'});
   // a skill under 60% with a lesson you haven't read
   const gap = weak.find(w => w.k / w.n < .6 && w.c.submodules.some(s => !P.read[ck(m, w.c) + '/' + s.id]));
-  if (gap) { const s = bbLesson(m, gap.c); out.push({go: go(`c/${gap.c.id}/${s.id}`), t: `Learn: ${gap.c.title}`, s: `You're at ${pct(gap.k, gap.n)}% there. Next lesson: ${s.title}.`, b: 'Open'}); }
+  if (gap) { const s = bbLesson(m, gap.c); out.push({go: go(`c/${gap.c.id}/${s.id}`), t: `Learn: ${gap.c.title}`, s: `You get ${pct(gap.k, gap.n)}% of these right. Next lesson: ${s.title}.`, b: 'Open'}); }
   const last = btTests(m).find(t => t.report);
   if (!live && atts.length >= 60 && (!last || Date.now() - last.rec.startedAt > 14 * DAY)) out.push({go: go('bb/test'), t: 'Take a test', s: last ? 'It\'s been two weeks since the last one.' : 'You\'ve done enough drills to see where you stand.', b: 'Pick one'});
   if (weak.length >= BB_WEAK) out.push({go: () => bbStart(m, bbWeakSet(m, 10).items, 'weakest skills'), t: 'Work on your weakest skills', s: weak.slice(0, BB_WEAK).map(s => s.c.title).join(', '), b: 'Start'});

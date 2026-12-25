@@ -1955,7 +1955,7 @@ onmessage = e => { const d = e.data; line = line.then(async () => {
 <script>/* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.8.1';
+const APP_VERSION = '2.10.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3808,7 +3808,15 @@ async function adStorage(box){
   const top = d.people.map(p => ({n: p.username, f: p.file_bytes, r: p.data_bytes})).filter(p => p.f + p.r).sort((a, b) => b.f + b.r - a.f - a.r).slice(0, 25);
   box.innerHTML = adFull(d) + bar('Files', d.files_bytes, AD_FILES, 'Modules and question banks. Each account can hold 40 MB, and nobody can add files once the total passes 900 MB.') + bar('Database', d.db_bytes, AD_DB, `Accounts, progress and settings, plus ${adSize(d.log_bytes)} of logs.`) +
     `<h2>Who uses the most</h2>${top.length ? `<table class="adlog"><thead><tr><th>Person</th><th>Files</th><th>Progress and settings</th></tr></thead><tbody>${top.map(p => `<tr><td>${esc(p.n)}</td><td class="mono">${adSize(p.f)}</td><td class="mono">${adSize(p.r)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Nobody has saved anything yet.</p>'}
-    <h2>SAT lessons</h2><p class="small muted">One copy, for the people you switch the SAT on for. Put in a new version by picking its <code>.zbmod.json</code> file.</p><label class="btn">Replace the lessons<input type="file" id="adsat" accept=".json" hidden></label>`;
+    <h2>SAT lessons</h2><p class="small muted">One copy, for the people you switch the SAT on for. Put in a new version by picking its <code>.zbmod.json</code> file.</p><label class="btn">Replace the lessons<input type="file" id="adsat" accept=".json" hidden></label>
+    <h2>Desmos for everyone</h2><p class="small muted">Save your Desmos key here and everyone signed in gets the graph and calculator, with no key of their own. Their browser fetches it from Desmos and keeps a copy for offline use. Anyone signed in can see the key, because Desmos sends it with every calculator.</p>
+    <p id="addzs" class="small">Checking…</p><form class="row mkbar" id="addz"><input class="inp mono" name="k" maxlength="64" placeholder="Desmos API key" aria-label="Desmos API key" autocomplete="off" spellcheck="false"><button class="btn pri">Save the key</button><button type="button" class="btn ghost" id="addzx">Remove it</button></form>`;
+  const dzShow = () => Cloud.rpc('admin_desmos').then(k => { const e = $('#addzs'); if (e) e.textContent = k.set ? `A key ending in ${k.ends} is saved${k.at ? ', since ' + new Date(k.at).toLocaleDateString([], {dateStyle: 'medium'}) : ''}.` : 'No key saved. People need their own key for Desmos.'; }).catch(x => { const e = $('#addzs'); if (e) e.textContent = x.message; });
+  dzShow();
+  $('#addz').onsubmit = async e => { e.preventDefault(); const k = e.target.k.value.trim(); if (!/^[A-Za-z0-9]{12,64}$/.test(k)) return toast('That does not look like a Desmos key. It is the letters and numbers at desmos.com/my-api.', 5000);
+    try { await Cloud.rpc('admin_desmos_set', {p_key: k}); e.target.k.value = ''; toast('Saved. Everyone signed in gets Desmos the next time they open a graph.'); dzShow(); } catch(x) { toast(x.message, 5000); } };
+  $('#addzx').onclick = async () => { if (!await adAsk('Remove the Desmos key?', '<p>People who already have Desmos keep their copy. New people need their own key.</p>', 'Remove it', true)) return;
+    try { await Cloud.rpc('admin_desmos_set', {p_key: null}); toast('Removed.'); dzShow(); } catch(x) { toast(x.message, 5000); } };
   $('#adsat').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const t = toast('Uploading the lessons…', 60000);
     try { const m = safeModule(JSON.parse(await f.text())); if (m.id !== 'sat-digital' || !Array.isArray(m.chapters) || !m.chapters.length) throw new Error('That isn\'t the SAT module.'); await Cloud.setLessons(m); t.remove(); toast('Done. People with the SAT get it when they next sync.', 4000); } catch(x) { t.remove(); toast(x instanceof SyntaxError ? 'That file isn\'t a module.' : x.message, 5000); } };
 }
@@ -5659,7 +5667,8 @@ const RUN_LANG = {python: {name: 'Python', file: 'main.py'}, java: {name: 'Java'
 const RUN_META = embedded('zb-run') || {};
 const Runner = (() => {
   const CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src blob:";
-  const BOX = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${CSP}"><script>var w;setInterval(function(){parent.postMessage({zbrun:{t:'beat'}},'*')},1000);onmessage=function(e){if(e.source!==parent)return;if(e.data.quit)return w&&w.terminate();if(w)return w.postMessage(e.data);w=new Worker(URL.createObjectURL(new Blob([e.data.box],{type:'text/javascript'})));w.onmessage=function(m){parent.postMessage({zbrun:m.data},'*')};w.onerror=function(x){parent.postMessage({zbrun:{t:'broken',s:String(x.message||'The worker could not start.')}},'*')}}<\/script>`;
+  // the frame counts messages itself: Chrome runs all sandboxed frames in one process, so a program that floods this one would leave every 3D scene and interactive blank
+  const BOX = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${CSP}"><script>var w,n=0;setInterval(function(){parent.postMessage({zbrun:{t:'beat'}},'*')},1000);onmessage=function(e){if(e.source!==parent)return;if(e.data.quit)return w&&w.terminate();if(w){n=0;return w.postMessage(e.data)}w=new Worker(URL.createObjectURL(new Blob([e.data.box],{type:'text/javascript'})));w.onmessage=function(m){if(++n>20000){w.onmessage=null;w.terminate();return parent.postMessage({zbrun:{t:'flood'}},'*')}parent.postMessage({zbrun:m.data},'*')};w.onerror=function(x){parent.postMessage({zbrun:{t:'broken',s:String(x.message||'The worker could not start.')}},'*')}}<\/script>`;
   let live = null;
   const mb = n => (n / 1e6).toFixed(n < 1e6 ? 1 : 0) + ' MB';
   const hex = async buf => { if (!crypto.subtle) throw new Error('This browser can\'t check the download, so it was not used. Try the website, or a newer browser.'); return [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join(''); };
@@ -6983,17 +6992,19 @@ async function trPage(pb, arg){
   }
   async function footer(){
     const kept = []; for (const k of codes) for (const p of Object.keys(Tr.langs[k].pairs)) if (await Tr.have(p)) kept.push([p, p.startsWith('en-') ? Tr.langs[k].name : Tr.langs[k].name + ' to English']);
-    if (!alive()) return; foot.innerHTML = `<p>Translated on this device, so your text isn't sent anywhere. It gets things wrong sometimes, exam terms most of all.</p>` + (kept.length ? `<details><summary>Downloaded languages</summary>${kept.map(([p, n]) => `<div class="row"><span>${esc(n)}</span><button type="button" class="btn sm ghost" data-rm="${p}" aria-label="Remove ${esc(n)}">Remove</button></div>`).join('')}</details>` : '');
+    if (!alive()) return; foot.innerHTML = `<p>Translated on this device, so your text isn't sent anywhere. It gets things wrong sometimes, exam terms most of all. Google Translate is often better, but it opens Google's website and sends it the text.</p>` + (kept.length ? `<details><summary>Downloaded languages</summary>${kept.map(([p, n]) => `<div class="row"><span>${esc(n)}</span><button type="button" class="btn sm ghost" data-rm="${p}" aria-label="Remove ${esc(n)}">Remove</button></div>`).join('')}</details>` : '');
   }
+  // no free translation service fits (they want a card, or keep what's sent), but anyone can open Google's own page with the text filled in. Nothing goes there until the link is pressed
+  const google = t => { const u = `https://translate.google.com/?sl=${back ? lang : 'en'}&tl=${back ? 'en' : lang}&op=translate&text=${encodeURIComponent(t)}`; return t && Net.online && u.length < 7000 ? `<a class="btn sm" data-gt href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="Opens Google's website and sends it this text">Google Translate ↗</a>` : ''; };
   async function go(){
     const my = ++seq, p = pair(), t = inp.value.trim(), mine = () => my === seq && alive();
     if (Tr.busy(p)) return fetching(p);
     if (!await Tr.have(p)) { const s = await Tr.size(p); if (!mine()) return;
-      out.innerHTML = `<div class="trneed"><b>${esc(back ? name() + ' to English' : name())} is a one-time download (${s}).</b><p>After that it works with no internet.</p><button type="button" class="btn pri" data-get>Download ${esc(name())}</button></div>`; return; }
+      out.innerHTML = `<div class="trneed"><b>${esc(back ? name() + ' to English' : name())} is a one-time download (${s}).</b><p>After that it works with no internet.</p><button type="button" class="btn pri" data-get>Download ${esc(name())}</button> ${google(t)}</div>`; return; }
     if (!mine()) return; if (!t) { out.innerHTML = ''; return; }
     out.innerHTML = '<div class="muted small">Translating…</div>';
     try { const s = await Tr.run(p, t); if (!mine()) return;
-      out.innerHTML = `<div class="trres" lang="${back ? 'en' : lang}" dir="${!back && lang === 'ur' ? 'rtl' : 'ltr'}"></div><button type="button" class="btn sm" data-cp>Copy</button>`; $('.trres', out).textContent = s; }
+      out.innerHTML = `<div class="trres" lang="${back ? 'en' : lang}" dir="${!back && lang === 'ur' ? 'rtl' : 'ltr'}"></div><div class="row"><button type="button" class="btn sm" data-cp>Copy</button>${google(t)}</div>`; $('.trres', out).textContent = s; }
     catch(e) { if (!mine() || e.k === 'stop') return; if (e.k === 'need') { await Tr.remove(p); return go(); } out.innerHTML = `<div class="small trbad">${esc(e.message)}</div>`; }
   }
   async function fetching(p){
@@ -7016,7 +7027,9 @@ async function trPage(pb, arg){
 /* ---------- Desmos: graph + calculator in the panel, and live Desmos graphs inside lessons ----------
    No Desmos key ships in this file. Each person adds their own free key once (Settings > Desmos) and the app saves an
    offline copy of the calculator in this browser, or they load a calculator.js file they already have.
-   A private build can embed a copy with build.py --desmos PATH; never share a file built that way. */
+   A private build can embed a copy with build.py --desmos PATH; never share a file built that way.
+   On the website (2.10.0) the admin can save one key for everyone (Admin > Storage). It never ships in the page: a signed-in
+   browser asks the account for it and fetches the calculator from desmos.com, then keeps that copy for offline use. */
 const DESMOS_URL = 'https://www.desmos.com/api/v1.11/calculator.js';
 const Dz = (() => {
   let loading = null;
@@ -7031,11 +7044,25 @@ const Dz = (() => {
     if (emb && emb.textContent.trim().length > 100) { try { return await gunzipB64(emb.textContent); } catch(e) {} }
     return (await DB.get('desmos')) || null;
   }
+  /* the website's key for everyone: fetched once into this browser, or (if desmos.com won't hand the file to fetch) loaded as a script */
+  async function shared(){
+    if (typeof Cloud === 'undefined' || !Cloud.uid() || !navigator.onLine) return null;
+    let key = null; try { key = await Cloud.rpc('desmos_key'); } catch(e) { return null; }
+    if (!key || !/^[A-Za-z0-9]{12,64}$/.test(key)) return null;
+    try { await api.fetchCopy(key); return (await DB.get('desmos')) || null; }
+    catch(e) {
+      return await new Promise(res => { const s = document.createElement('script'); s.src = `${DESMOS_URL}?apiKey=${encodeURIComponent(key)}`;
+        s.onload = () => res(window.Desmos ? true : null); s.onerror = () => res(null); document.head.appendChild(s); });
+    }
+  }
   function load(){
     if (window.Desmos) return Promise.resolve(true);
     if (loading) return loading;
     loading = (async () => {
-      const src = await source(); if (!src) { loading = null; return false; }
+      let src = await source();
+      if (!src) src = await shared();
+      if (src === true) return !!window.Desmos;   // loaded straight from desmos.com
+      if (!src) { loading = null; return false; }
       const s = document.createElement('script'); s.textContent = src; document.head.appendChild(s);
       if (!window.Desmos) { loading = null; return false; }
       return true;
@@ -7089,7 +7116,7 @@ const Dz = (() => {
     return s;
   }
   const each = fn => { $$('.zpanel').forEach(p => { const s = p._dz; if (s) ['graph', 'sci'].forEach(k => s[k] && fn(s[k])); }); inline.forEach(c => fn(c)); };
-  return {
+  const api = {
     load, source, ready: () => !!window.Desmos,
     plain(on){ PLAIN = !!on; this.theme(); },
     park(p){ const pk = park(); (p ? [p] : $$('.zpanel')).forEach(x => { const s = x._dz; if (s) ['graphEl', 'sciEl'].forEach(k => s[k] && s[k].parentNode !== pk && pk.appendChild(s[k])); }); },
@@ -7136,6 +7163,7 @@ const Dz = (() => {
     async remove(){ await DB.set('desmos', null); },
     async status(){ if (document.getElementById('zb-desmos-gz') && document.getElementById('zb-desmos-gz').textContent.trim().length > 100) return 'built in'; return (await DB.get('desmos')) ? 'saved' : 'none'; }
   };
+  return api;
 })();
 
 /* plot-block expressions (a*x+2, sqrt(x)) → Desmos LaTeX, so every plot gets an "Open in Desmos" button */
@@ -7198,6 +7226,8 @@ async function desmosPage(pb, kind, spec){
   const ok = await Dz.mount(pb, kind, spec);
   if (ok) return;
   pb.classList.remove('dz-pb');
+  const web = document.documentElement.dataset.web === '1';
+  if (web && typeof Cloud !== 'undefined' && !Cloud.uid()) { pb.innerHTML = `<h2 class="pt">${kind === 'calc' ? 'Calculator' : 'Graph'}</h2><p>Sign in and Desmos is ready, with nothing to set up.</p>`; return; }
   pb.innerHTML = `<h2 class="pt">${kind === 'calc' ? 'Calculator' : 'Graph'}</h2><p>This uses Desmos, and Desmos needs a free key. You add it once and the app saves an offline copy, so after that it works with no internet.</p>
     <ol class="small"><li>Get a free key at <b>desmos.com/my-api</b>.</li><li>Open <a href="#/settings/desmos">Settings › Desmos</a>, paste it, press <b>Get offline copy</b>.</li></ol>
     <p class="small muted">Already have the <code>calculator.js</code> file? Drop it on the Library page or load it in Settings.</p>`;

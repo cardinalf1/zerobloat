@@ -7,7 +7,15 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.5.0 (PR 15)
+## 2.6.0 (PR 16)
+- Simpler pages for teachers. A class has six tabs instead of eight: modules, backups and files moved into Settings.
+- Overview shows only what needs doing: answers to mark, what to teach next, and who to have a word with.
+- New work asks for a title, a due date and questions. Notes, opening times, reading time, grades and full screen are under More options, and writing or pasting your own questions opens when you want it.
+- Analytics starts with four figures, what stands out, two charts, and the student and topic tables. The rest is under More detail and More columns. A saved CSV still has every column.
+- Fewer buttons and questions: rare actions on a student sit behind Change, and using AI suggestions no longer asks twice.
+- Teachers no longer confirm that a class is 18 or older before Gemini marks. The admin sees Google's rule next to the AI switch.
+
+## 2.5.0 (PR 15, 18c1111)
 - Lessons can run Python and Java. Students edit the code, run it, type input when it asks, and press Check my code to test it. There's also a Code tab in the `/` panel.
 - Python comes with NumPy, pandas, matplotlib, seaborn, SciPy, SymPy, scikit-learn, statsmodels, NetworkX and Pillow. Charts show under the code.
 - Code runs on the student's own device in a locked box: no network, no files, no account, nothing from the app. Endless loops, endless printing and memory hogs are stopped.

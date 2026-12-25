@@ -33,7 +33,7 @@ Off until an admin turns it on, and students can never use it.
 1. Supabase **Edge Functions > Secrets**: add `GEMINI_KEY_1` and `GEMINI_KEY_2` (up to `_9`). For another service that speaks the OpenAI format, add `AI_URL` (its address up to but not including `/chat/completions`), `AI_KEY_1` and `AI_KEY_2`. Keys go nowhere else: not in the repo, the site or the database.
 2. On the site, **Admin > AI**: pick the service, tick **AI is on**, save, then press **Try the keys**.
 
-Google counts its limits per project, so two keys only add up if they come from two different Google projects. Google's terms don't allow Gemini in apps for under-18s, so a teacher confirms once per class that everyone is 18 or older before Gemini marks anything. On Google's free plan, people at Google may read what's sent; the paid plan doesn't use it.
+Google counts its limits per project, so two keys only add up if they come from two different Google projects. Google's terms don't allow Gemini in apps for under-18s, so only turn it on if everyone in the classes is 18 or older. The console says so next to the switch, and teachers aren't asked. On Google's free plan, people at Google may read what's sent; the paid plan doesn't use it.
 
 ## How it works
 

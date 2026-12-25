@@ -85,7 +85,7 @@ const Runner = (() => {
     l.watch = setInterval(() => { if (document.hidden) l.beat = performance.now(); else if (gone(l) || performance.now() - l.sent > 45000) { l.fail(new Error('gone')); if (live === l) kill('broken'); } }, 1000);
     l.frame.setAttribute('sandbox', 'allow-scripts'); l.frame.setAttribute('aria-hidden', 'true'); l.frame.tabIndex = -1; l.frame.className = 'runbox'; l.frame.title = 'Code runner'; l.frame.srcdoc = BOX;
     const shown = new Promise(r => l.frame.onload = r); document.body.appendChild(l.frame);
-    try { const [F] = await Promise.all([files(lang, say), shown]); if (live !== l) throw new Error('Stopped.'); const w = l.frame.contentWindow; w.postMessage({box: document.getElementById('zb-runbox').textContent}, '*'); w.postMessage({files: F, lang, libs: LIBS}, '*'); l.sent = performance.now(); }
+    try { const [F] = await Promise.race([Promise.all([files(lang, say), shown]), l.up]); if (live !== l) throw new Error('Stopped.'); const w = l.frame.contentWindow; w.postMessage({box: document.getElementById('zb-runbox').textContent}, '*'); w.postMessage({files: F, lang, libs: LIBS}, '*'); l.sent = performance.now(); }
     catch(e) { l.fail(e); if (live === l) kill('broken'); }
     return up;
   }

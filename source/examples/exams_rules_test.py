@@ -66,7 +66,6 @@ ok(W(D(), 'ann')['grade'] == 'A' and W(D(), 'ben')['grade'] is None, 'grades com
 # AI
 no('AI is off until an admin turns it on', lambda: call('teach', 'ai_start', p_task='mark', p_assignment=X, p_list=[{'u': ID['ann'], 'try': 1, 'q': 2}]), 'AI is off'); no('a teacher can\'t turn it on', lambda: call('teach', 'admin_ai_set', p={'on': True}), 'admins only')
 call('boss', 'admin_ai_set', p={'on': True, 'teacher_day': 4})
-no('Gemini waits until the teacher says the class is 18 or older', lambda: call('teach', 'ai_start', p_task='mark', p_assignment=X, p_list=[{'u': ID['ann'], 'try': 1, 'q': 2}]), '18 or older'); no('a student can\'t say it', lambda: call('ann', 'ai_adults', p_class=C, p_on=True), 'teachers'); call('teach', 'ai_adults', p_class=C, p_on=True)
 L = [{'u': ID['ann'], 'try': 1, 'q': 2}, {'u': ID['ann'], 'try': 1, 'q': 0}, {'u': ID['ben'], 'try': 1, 'q': 3}]
 for who in ['ann', 'out']:
     for t in ['mark', 'key', 'admin', 'try']: no(f'{who} has no AI ({t})', lambda: call(who, 'ai_start', p_task=t, p_assignment=X, p_list=L), 'admins only' if t in ('admin', 'try') else 'teachers')

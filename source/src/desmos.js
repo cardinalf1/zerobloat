@@ -1,7 +1,9 @@
 /* ---------- Desmos: graph + calculator in the panel, and live Desmos graphs inside lessons ----------
    No Desmos key ships in this file. Each person adds their own free key once (Settings > Desmos) and the app saves an
    offline copy of the calculator in this browser, or they load a calculator.js file they already have.
-   A private build can embed a copy with build.py --desmos PATH; never share a file built that way. */
+   A private build can embed a copy with build.py --desmos PATH; never share a file built that way.
+   On the website (2.10.0) the admin can save one key for everyone (Admin > Storage). It never ships in the page: a signed-in
+   browser asks the account for it and fetches the calculator from desmos.com, then keeps that copy for offline use. */
 const DESMOS_URL = 'https://www.desmos.com/api/v1.11/calculator.js';
 const Dz = (() => {
   let loading = null;
@@ -16,11 +18,25 @@ const Dz = (() => {
     if (emb && emb.textContent.trim().length > 100) { try { return await gunzipB64(emb.textContent); } catch(e) {} }
     return (await DB.get('desmos')) || null;
   }
+  /* the website's key for everyone: fetched once into this browser, or (if desmos.com won't hand the file to fetch) loaded as a script */
+  async function shared(){
+    if (typeof Cloud === 'undefined' || !Cloud.uid() || !navigator.onLine) return null;
+    let key = null; try { key = await Cloud.rpc('desmos_key'); } catch(e) { return null; }
+    if (!key || !/^[A-Za-z0-9]{12,64}$/.test(key)) return null;
+    try { await api.fetchCopy(key); return (await DB.get('desmos')) || null; }
+    catch(e) {
+      return await new Promise(res => { const s = document.createElement('script'); s.src = `${DESMOS_URL}?apiKey=${encodeURIComponent(key)}`;
+        s.onload = () => res(window.Desmos ? true : null); s.onerror = () => res(null); document.head.appendChild(s); });
+    }
+  }
   function load(){
     if (window.Desmos) return Promise.resolve(true);
     if (loading) return loading;
     loading = (async () => {
-      const src = await source(); if (!src) { loading = null; return false; }
+      let src = await source();
+      if (!src) src = await shared();
+      if (src === true) return !!window.Desmos;   // loaded straight from desmos.com
+      if (!src) { loading = null; return false; }
       const s = document.createElement('script'); s.textContent = src; document.head.appendChild(s);
       if (!window.Desmos) { loading = null; return false; }
       return true;
@@ -74,7 +90,7 @@ const Dz = (() => {
     return s;
   }
   const each = fn => { $$('.zpanel').forEach(p => { const s = p._dz; if (s) ['graph', 'sci'].forEach(k => s[k] && fn(s[k])); }); inline.forEach(c => fn(c)); };
-  return {
+  const api = {
     load, source, ready: () => !!window.Desmos,
     plain(on){ PLAIN = !!on; this.theme(); },
     park(p){ const pk = park(); (p ? [p] : $$('.zpanel')).forEach(x => { const s = x._dz; if (s) ['graphEl', 'sciEl'].forEach(k => s[k] && s[k].parentNode !== pk && pk.appendChild(s[k])); }); },
@@ -121,6 +137,7 @@ const Dz = (() => {
     async remove(){ await DB.set('desmos', null); },
     async status(){ if (document.getElementById('zb-desmos-gz') && document.getElementById('zb-desmos-gz').textContent.trim().length > 100) return 'built in'; return (await DB.get('desmos')) ? 'saved' : 'none'; }
   };
+  return api;
 })();
 
 /* plot-block expressions (a*x+2, sqrt(x)) → Desmos LaTeX, so every plot gets an "Open in Desmos" button */
@@ -183,6 +200,8 @@ async function desmosPage(pb, kind, spec){
   const ok = await Dz.mount(pb, kind, spec);
   if (ok) return;
   pb.classList.remove('dz-pb');
+  const web = document.documentElement.dataset.web === '1';
+  if (web && typeof Cloud !== 'undefined' && !Cloud.uid()) { pb.innerHTML = `<h2 class="pt">${kind === 'calc' ? 'Calculator' : 'Graph'}</h2><p>Sign in and Desmos is ready, with nothing to set up.</p>`; return; }
   pb.innerHTML = `<h2 class="pt">${kind === 'calc' ? 'Calculator' : 'Graph'}</h2><p>This uses Desmos, and Desmos needs a free key. You add it once and the app saves an offline copy, so after that it works with no internet.</p>
     <ol class="small"><li>Get a free key at <b>desmos.com/my-api</b>.</li><li>Open <a href="#/settings/desmos">Settings › Desmos</a>, paste it, press <b>Get offline copy</b>.</li></ol>
     <p class="small muted">Already have the <code>calculator.js</code> file? Drop it on the Library page or load it in Settings.</p>`;

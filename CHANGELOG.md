@@ -7,7 +7,7 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.2.0
+## 2.2.0 (PR 12)
 - Classes. An admin makes someone a teacher; the teacher makes classes and shares a class code or link. The admin can add students too. Either way nothing is shared until the student has read what the teacher will see and pressed Join. Leaving ends the teacher's view at once.
 - Homework: questions and lessons picked from your modules, written by hand, or pasted from a chatbot, with a due date and a note. Students can do it offline, and their first try counts.
 - Tests: opening and closing times, a time limit on the server's clock, extra time and second tries per student. Questions go out without their answers, the server marks them, and scores stay hidden until results are released.

@@ -9,6 +9,7 @@ The app shows its version at the bottom of the home page and writes it into ever
 
 ## 2.9.0 (PR 20)
 - The Translate tab has a Google Translate link when you're online. It opens Google's website with the text and language filled in. Nothing is sent to Google unless you press it.
+- In Chrome, a Python or Java program that flooded the page with messages could leave 3D scenes and interactives blank for a while after it was stopped. It is now cut off sooner.
 
 ## 2.8.1 (PR 21, 64d1f86)
 - Completion counts lessons read and nothing else. The % on the home page, the subject page, each chapter card and the coloured spine used to mix in drills, practice questions and mug cards, so doing drills made a chapter look done. Drills still count in stats, mastery and "What to study first".

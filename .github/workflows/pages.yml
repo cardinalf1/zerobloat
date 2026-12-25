@@ -27,6 +27,12 @@ jobs:
           path: _libs
           key: libs-${{ hashFiles('source/assets/run/libs.json') }}
       - run: python3 source/tools/libs.py _libs && mkdir -p _site/run/lib && cp _libs/*.whl _site/run/lib/
+      # the translator's languages: downloaded from Mozilla and checked against source/assets/tr/langs.json
+      - uses: actions/cache@v4
+        with:
+          path: _langs
+          key: langs-${{ hashFiles('source/assets/tr/langs.json') }}
+      - run: python3 source/tools/langs.py _langs && cp _langs/* _site/tr/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

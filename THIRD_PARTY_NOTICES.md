@@ -21,6 +21,9 @@ zeroBloat's own code is released under the GNU GPL v3 (see `LICENSE`). The built
 | CPython 3.14 and its standard library (inside Pyodide) | `source/assets/run/python.zbrun` | PSF License, `licenses/PSF-Python.txt` |
 | @live-codes/java-wasm 0.1.0, with TeaVM, which builds and runs Java. Source: https://github.com/live-codes/java | `source/assets/run/java.zbrun` | Apache-2.0, `licenses/Apache-2.0-java-wasm.txt` |
 | javac from OpenJDK 25 (inside java-wasm) | `source/assets/run/java.zbrun` | GPL-2.0 with the Classpath Exception; the notice, full text and where to get the source are in `licenses/GPL-2.0-CPE-OpenJDK-javac.md` |
+| Bergamot translator 0.4.9 by the Browser.mt project and Mozilla, which runs translation. Source: https://github.com/browsermt/bergamot-translator | `source/assets/tr/engine.zbrun` | MPL-2.0, `licenses/MPL-2.0-Pyodide.txt` (the same licence text) |
+
+The website also hosts Firefox's translation models by Mozilla (MPL-2.0), unchanged, listed with their hashes in `source/assets/tr/langs.json`. Source: https://github.com/mozilla/translations
 
 The code runner's engines are unchanged copies from npm, packed together by `source/tools/mkrun.py`, which pins their hashes. They run as separate programs in a sandboxed worker.
 

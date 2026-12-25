@@ -1,0 +1,32 @@
+# Tests the bubble over highlighted text and the translator, with the real engine and every language, in the three browser engines.
+name: Highlight and translate
+on:
+  pull_request:
+    paths: ['source/src/select.js', 'source/src/tr*.js', 'source/src/features.js', 'source/assets/tr/**', 'source/tools/langs.py', 'source/build.py', 'source/examples/select_test.js', '.github/workflows/translate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: translate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  translate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: _langs
+          key: langs-${{ hashFiles('source/assets/tr/langs.json') }}
+      - run: python3 source/tools/langs.py _langs
+      - run: npm install --no-save --prefix source/examples playwright@1.63.0 && npx --prefix source/examples playwright install --with-deps ${{ matrix.browser }}
+      - run: python3 source/build.py app.html econ/isc-xii-economics.zbmod.json --no-wiki && python3 source/build.py --web _site
+      - run: SITE=_site BROWSER=${{ matrix.browser }} timeout 300 node source/examples/select_test.js app.html _langs

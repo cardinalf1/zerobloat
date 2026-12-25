@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.7.1';
+const APP_VERSION = '2.8.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -930,7 +930,7 @@ async function importText(text, name){
   modulesChanged(); route();
 }
 async function importFile(f){
-  if (/\.zbdict$/i.test(f.name)) { const b = new Uint8Array(await f.arrayBuffer()); await DB.set('dictpack', b); DICT = null; dictLoading = null; const d = await loadDict(); toast(d ? `Dictionary installed: ${Object.keys(d.words).length.toLocaleString()} words. Double-click any word to look it up.` : 'That dictionary file is busted.'); return; }
+  if (/\.zbdict$/i.test(f.name)) { const b = new Uint8Array(await f.arrayBuffer()); await DB.set('dictpack', b); DICT = null; dictLoading = null; const d = await loadDict(); toast(d ? `Dictionary installed: ${Object.keys(d.words).length.toLocaleString()} words. Highlight a word and press Look up.` : 'That dictionary file is busted.'); return; }
   if (/\.zim$/i.test(f.name)) return connectZim(f);
   if (/\.blackbook$/i.test(f.name)) return importBlackbook(f);
   if (/\.js$/i.test(f.name)) { try { await Dz.fromFile(f); toast('Desmos saved. Graphs and the calculator work offline now.'); } catch(e) { toast(e.message); } return; }
@@ -1018,7 +1018,7 @@ async function boot(){
   window.addEventListener('hashchange', route);
   route();
   Cloud.start();
-  window.__zb = {modules: () => modules, progress: () => P, md, importText, importFile, gloss: () => GLOSS, smartSearch, loadDict, dictLookup, Wiki, connectZim, Cloud, safeModule, Cls};
+  window.__zb = {modules: () => modules, progress: () => P, md, importText, importFile, gloss: () => GLOSS, smartSearch, loadDict, dictLookup, Wiki, connectZim, Cloud, safeModule, Cls, Tr, openPanel};
 }
 boot();
 })();

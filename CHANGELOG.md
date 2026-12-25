@@ -7,7 +7,14 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.7.1 (PR 19)
+## 2.8.0 (PR 17)
+- Highlight any text and a bubble comes up, in the iPhone's order: Copy, Look up, Translate, Search, Wikipedia. Cut and Paste join where you can type. On a phone it sits below the text, clear of the phone's own menu.
+- Translate on your own device: Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Urdu, French, Spanish and German. Hindi, French, Spanish and German also go back into English. Each language is one download of 15 to 28 MB, then it works with no internet and nothing you translate is sent anywhere.
+- Practice and flashcards keep only Cut, Copy and Paste in the bubble. A teacher's test or exam has no bubble at all.
+- Double-clicking a word shows the bubble instead of opening the dictionary straight away.
+- On a phone, the tabs in the `/` panel are one row you can swipe instead of a tall list.
+
+## 2.7.1 (PR 19, f6d8fa7)
 - Fixed "UPDATE requires a WHERE clause" when saving the AI settings.
 - The AI picks its own Gemini model: a light one with a high daily limit for marking, a stronger one for reading answer keys. When one reaches its limit, another takes over.
 - One bad key no longer stops the other from being used.

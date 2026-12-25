@@ -22,6 +22,7 @@ node_modules/
 /tm_*.png
 source/s_*.jpg
 _libs/
+_langs/
 
 # the SAT module is private
 modules/sat-*

@@ -64,13 +64,6 @@ document.addEventListener('mouseover', e => {
 });
 window.addEventListener('scroll', () => { const t = tipEl(); if (t) t.hidden = true; }, true);
 document.addEventListener('click', e => { const l = e.target.closest('a.gl'); if (!l) return; e.preventDefault(); tipEl().hidden = true; openPanel('term', +l.dataset.g); });
-// double-click any word -> dictionary
-document.addEventListener('dblclick', e => {
-  if (LOCK || !e.target.closest('#app .md, #app .content, .zpanel .pb .md')) return;
-  const w = String(window.getSelection() || '').trim().replace(/[^A-Za-z'-]/g, '');
-  if (w.length > 1) openPanel('dict', w);
-});
-
 /* ---------- the / panels ----------
    A panel floats as a popup by default. Drag its top bar anywhere; drop it on the left or right edge to pin it there.
    Pinned, drag its inner edge to make it as wide as you like. Floating, drag the corner to resize.
@@ -160,15 +153,17 @@ function renderPanel(p){
   p = p || PANEL || primaryPanel();
   if (window.Dz) Dz.park(p);
   const tab = p._tab || 'search', arg = p._arg;
-  const tabs = LOCK ? CALC_TABS : [['search','Search'],['dict','Dictionary'],['wiki','Wikipedia'],['graph','Graph'],['calc','Calculator'],['code','Code'], ...(tab === 'ref' ? [['ref','Reference']] : [])];
+  const tabs = LOCK ? CALC_TABS : [['search','Search'],['dict','Dictionary'],['tr','Translate'],['wiki','Wikipedia'],['graph','Graph'],['calc','Calculator'],['code','Code'], ...(tab === 'ref' ? [['ref','Reference']] : [])];
   p.innerHTML = `<div class="ph" title="Drag to move. Drop on the left or right edge to pin."><div class="ptabs">${tabs.map(([k,n]) => `<button class="${tab===k?'on':''}" data-pt="${k}">${n}</button>`).join('')}${tab==='term'?'<button class="on">Term</button>':''}</div>
     <span class="pmodes" role="group" aria-label="Where the panel sits"><button data-pm="left" title="Pin to the left">◧</button><button data-pm="pop" title="Float as a popup">❐</button><button data-pm="right" title="Pin to the right">◨</button></span>${LOCK ? '' : '<button class="btn sm ghost" data-pnew title="Open another panel">＋</button>'}<button class="btn sm ghost" data-pc title="Close (Esc)">✕</button></div><div class="pb"></div>
     <div class="pgrip" title="Drag to resize"></div><div class="pcorner" title="Drag to resize"></div>`;
   const pb = $('.pb', p); p.dataset.tab = tab;
+  const tabRow = $('.ptabs', p), onTab = $('.on', tabRow); if (onTab && tabRow.scrollWidth > tabRow.clientWidth) tabRow.scrollLeft = onTab.offsetLeft - tabRow.offsetLeft - 40;   // a phone scrolls the tabs sideways
   if (PANEL === p) { panelTab = tab; panelArg = arg; }
   if (tab === 'term') termPage(pb, arg);
   if (tab === 'search') searchPage(pb, arg);
   if (tab === 'dict') dictPage(pb, arg);
+  if (tab === 'tr') trPage(pb, arg);
   if (tab === 'wiki') wikiPage(pb, arg);
   if (tab === 'ref') refPage(pb);
   if (tab === 'code') codePage(pb);
@@ -353,7 +348,7 @@ function openSearch(initial){
 document.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   const path = e.composedPath();
-  if (path.some(n => n.classList && (n.classList.contains('zpanel') || n.classList.contains('modal') || n.classList.contains('toast')) || n.id === 'tip' || n.id === 'dockhint')) return;
+  if (path.some(n => n.classList && (n.classList.contains('zpanel') || n.classList.contains('modal') || n.classList.contains('toast') || n.classList.contains('selbub')) || n.id === 'tip' || n.id === 'dockhint')) return;
   // things that open or change a panel keep it, so their own click can reuse it
   if (e.target.closest && e.target.closest('#search,[data-act=desmos],a.gl,[data-look],[data-wiki],[data-term]')) return;
   openPanels().filter(p => modeOf(p) === 'pop').forEach(stashPanel);
@@ -408,7 +403,7 @@ async function dictPage(pb, word){
   inp.addEventListener('input', () => { const v = inp.value.trim(); if (v.length < 2) return; $('#dsug', pb).innerHTML = dictSuggest(v).map(x => `<button class="chip" data-w="${esc(x)}">${esc(x)}</button>`).join(''); });
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') show(inp.value.trim()); });
   pb.onclick = e => { const c = e.target.closest('[data-w]'); if (c) { inp.value = c.dataset.w; show(c.dataset.w); } };
-  if (word) show(word); else { dr.innerHTML = '<div class="muted small">Type a word. Or double-click any word in a lesson to look it up.</div>'; inp.focus(); }
+  if (word) show(word); else { dr.innerHTML = '<div class="muted small">Type a word. Or highlight a word in a lesson and press Look up.</div>'; inp.focus(); }
 }
 
 /* ---------- Wikipedia (Kiwix ZIM) ---------- */

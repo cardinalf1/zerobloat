@@ -18,7 +18,7 @@ The app shows its version at the bottom of the home page and writes it into ever
 - One teacher can have the AI check 1,000 answers a day (it was 300). Google's own limits still apply.
 - Migration: `20261226060000_graded_work`. The `ai` function has to be deployed again.
 
-## 2.10.0
+## 2.10.0 (PR 22, fd24820)
 - Desmos for everyone on the website. The admin saves one Desmos key in Admin › Storage. Everyone signed in then gets the graph and calculator with nothing to set up: their browser fetches Desmos once, or loads it as a script if Desmos won't let it be fetched, and keeps a copy for offline use. The key is kept in the account database (`private.app_keys`, read through `desmos_key()` by signed-in, unsuspended accounts). It is never in this repository or in the page. The trial notice stays.
 - Signed out on the website, the graph tab says to sign in instead of asking for a key.
 - New test: `source/examples/desmos_web_test.py`. Migration: `20261225220000_desmos_for_everyone`.

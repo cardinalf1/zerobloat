@@ -160,7 +160,7 @@ function renderPanel(p){
   p = p || PANEL || primaryPanel();
   if (window.Dz) Dz.park(p);
   const tab = p._tab || 'search', arg = p._arg;
-  const tabs = LOCK ? CALC_TABS : [['search','Search'],['dict','Dictionary'],['wiki','Wikipedia'],['graph','Graph'],['calc','Calculator'], ...(tab === 'ref' ? [['ref','Reference']] : [])];
+  const tabs = LOCK ? CALC_TABS : [['search','Search'],['dict','Dictionary'],['wiki','Wikipedia'],['graph','Graph'],['calc','Calculator'],['code','Code'], ...(tab === 'ref' ? [['ref','Reference']] : [])];
   p.innerHTML = `<div class="ph" title="Drag to move. Drop on the left or right edge to pin."><div class="ptabs">${tabs.map(([k,n]) => `<button class="${tab===k?'on':''}" data-pt="${k}">${n}</button>`).join('')}${tab==='term'?'<button class="on">Term</button>':''}</div>
     <span class="pmodes" role="group" aria-label="Where the panel sits"><button data-pm="left" title="Pin to the left">◧</button><button data-pm="pop" title="Float as a popup">❐</button><button data-pm="right" title="Pin to the right">◨</button></span>${LOCK ? '' : '<button class="btn sm ghost" data-pnew title="Open another panel">＋</button>'}<button class="btn sm ghost" data-pc title="Close (Esc)">✕</button></div><div class="pb"></div>
     <div class="pgrip" title="Drag to resize"></div><div class="pcorner" title="Drag to resize"></div>`;
@@ -171,6 +171,7 @@ function renderPanel(p){
   if (tab === 'dict') dictPage(pb, arg);
   if (tab === 'wiki') wikiPage(pb, arg);
   if (tab === 'ref') refPage(pb);
+  if (tab === 'code') codePage(pb);
   if (tab === 'graph' || tab === 'calc') desmosPage(pb, tab, arg);
   placePanel(p);
 }

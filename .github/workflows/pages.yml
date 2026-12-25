@@ -21,6 +21,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 source/build.py --web _site
+      # the Python libraries for the code runner: downloaded from Pyodide's own CDN and checked against source/assets/run/libs.json
+      - uses: actions/cache@v4
+        with:
+          path: _libs
+          key: libs-${{ hashFiles('source/assets/run/libs.json') }}
+      - run: python3 source/tools/libs.py _libs && mkdir -p _site/run/lib && cp _libs/*.whl _site/run/lib/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

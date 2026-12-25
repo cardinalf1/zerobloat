@@ -45,7 +45,6 @@ ok(call('dan', 'my_classes')['classes'][0]['state'] == 'invited' and 'work' not 
 no('an uninvited person can\'t join by class id', lambda: (_ for _ in ()).throw(No('null')) if call('out', 'class_join', p_class=C) is None else 1)
 call('dan', 'class_join', p_class=C); ok(call('dan', 'my_classes')['classes'][0]['state'] == 'joined', 'and is in once they press join')
 no('another teacher can\'t open the class', lambda: call('other', 'class_open', p_class=C), "isn't yours"); no('nor can a student', lambda: call('ann', 'class_open', p_class=C), 'teachers'); no('nor can an admin, through the teacher\'s page', lambda: call('boss', 'class_open', p_class=C), 'teachers')
-for s in ['ann', 'ben', 'eve', 'fay', 'dan']: call('teach', 'class_member', p_class=C, p_user=ID[s], p={'ok': True})   # cat has no permission yet
 # homework
 I = lambda **k: {'q': Q(**k), 'topic': 'T1', 'mid': 'm', 'cid': 'c', 'ct': 'Chapter'}
 mcq = I(kind='mcq', options=['a', 'b', 'c'], answer=2, solution='why', feedback=['x', 'y', 'z']); grid = I(kind='numerical', accepted=['1/2'], solution='half'); short = I(kind='short', solution='model answer', marks=2)
@@ -61,8 +60,8 @@ call('teach', 'class_mark', p_assignment=HW, p_user=ID['ann'], p_try=1, p_q=2, p
 ok(r['got'] == 2 and r['pending'] == 0 and r['marks']['2']['n'] == 'Say why.', 'the teacher\'s mark replaces it, with a note', r)
 no('another teacher can\'t mark it', lambda: call('other', 'class_mark', p_assignment=HW, p_user=ID['ann'], p_try=1, p_q=2, p_mark=1), "isn't yours")
 call('cat', 'work_save', p_assignment=HW, p_try=1, p_answers={'0': {'r': 2}}, p_done=True)
-o = call('teach', 'class_open', p_class=C); ok({x['u'] for x in o['work']} == {ID['ann']} and len(o['members']) == 6, 'results stay hidden until permission is ticked', o['work'])
-no('and can\'t be marked before that', lambda: call('teach', 'class_mark', p_assignment=HW, p_user=ID['cat'], p_try=1, p_q=2, p_mark=1), "isn't there")
+o = call('teach', 'class_open', p_class=C); ok({x['u'] for x in o['work']} == {ID['ann'], ID['cat']} and len(o['members']) == 6, 'the teacher sees results as soon as someone has joined, with nothing to tick', o['work'])
+call('teach', 'class_member', p_class=C, p_user=ID['cat'], p={'ok': False}); ok(any(w['u'] == ID['cat'] for w in call('teach', 'class_open', p_class=C)['work']), 'an old page can\'t untick someone')
 # a test
 T = call('teach', 'class_assign', p_class=C, p={'kind': 'test', 'title': 'Test 1', 'items': [{**mcq, 'q': {**mcq['q'], 'secret_answer': 'c', 'blocks': [{'type': 'md', 'md': 'ok'}, {'type': 'mcq', 'answer': 1}]}}, grid, short], 'due_at': due, 'limit_min': 10})
 r = call('ann', 'work_open', p_assignment=T); ok(r['mode'] == 'ready' and 'items' not in r, 'a test shows no questions before Start')
@@ -99,13 +98,13 @@ q(f"update public.items set ts={now} where user_id='{ID['ann']}' and ts={now + 6
 o = call('teach', 'class_open', p_class=C); ok([p[1:4] for p in o['practice']] == [[lid, 'c1', 'q1']] and [r[1] for r in o['read']] == [lid + '/c1/s1'] and 'private' not in json.dumps(o), 'the teacher sees practice in the class module only: not the student\'s own copy, not from before they joined, no notes', o['practice'])
 # leaving
 call('ann', 'class_leave', p_class=C); o = call('teach', 'class_open', p_class=C); ok(not any(w['u'] == ID['ann'] for w in o['work']) and not o['practice'] and [m['state'] for m in o['members'] if m['name'] == 'tm_ann'] == ['left'], 'leaving ends the teacher\'s access at once'); ok(not can('ann'), 'and the module\'s file closes')
-no('and the work closes too', lambda: call('ann', 'work_open', p_assignment=T), "isn't here"); call('ann', 'class_join', p_code=code); call('teach', 'class_member', p_class=C, p_user=ID['ann'], p={'ok': True})
+no('and the work closes too', lambda: call('ann', 'work_open', p_assignment=T), "isn't here"); call('ann', 'class_join', p_code=code); ok(any(w['u'] == ID['ann'] for w in call('teach', 'class_open', p_class=C)['work']), 'coming back shows her work again')
 # two months
 q(f"update private.assignments set opens_at=now()-interval '40 days', due_at=now()-interval '25 days' where id='{HW}'"); ok(call('teach', 'class_open', p_class=C)['class']['leaving'] is not None and call('teach', 'my_classes')['teaching'][0]['leaving'], '25 days old and not backed up: the teacher is warned')
 call('teach', 'class_update', p_class=C, p={'backed_up': True}); ok(call('teach', 'class_open', p_class=C)['class']['leaving'] is None, 'a backup clears the warning')
 ok(all(a['id'] != HW for a in call('boss', 'admin_class_old', p_class=C)['assignments']), 'the admin\'s copy starts at 30 days')
 q(f"update private.assignments set due_at=now()-interval '31 days' where id='{HW}'"); ok(all(a['id'] != HW for a in call('teach', 'class_open', p_class=C)['assignments']), 'after 30 days the teacher can\'t see it'); no('or open it', lambda: call('teach', 'class_assignment', p_assignment=HW), 'gone')
-z = call('boss', 'admin_class_old', p_class=C); ok([a['id'] for a in z['assignments']] == [HW] and len(z['work']) == 1, 'the admin can', z['work']); no('a teacher can\'t use the admin\'s door', lambda: call('teach', 'admin_class_old', p_class=C), 'admins only')
+z = call('boss', 'admin_class_old', p_class=C); ok([a['id'] for a in z['assignments']] == [HW] and len(z['work']) == 2, 'the admin can', z['work']); no('a teacher can\'t use the admin\'s door', lambda: call('teach', 'admin_class_old', p_class=C), 'admins only')
 q("select private.tidy_classes()"); ok(q(f"select count(*) from private.assignments where id='{HW}'") == '1', 'tidying leaves it until 60 days'); q(f"update private.assignments set opens_at=now()-interval '80 days', due_at=now()-interval '61 days' where id='{HW}'; select private.tidy_classes()")
 ok(q(f"select (select count(*) from private.assignments where id='{HW}')+(select count(*) from private.work where assignment_id='{HW}')") == '0', 'then it is deleted'); ok(q(f"select count(*) from public.items where user_id='{ID['ann']}'") == '6', 'and the student\'s own history is untouched')
 # an average only shows with five people; suspended people; losing the right to teach

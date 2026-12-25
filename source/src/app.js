@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.8.0';
+const APP_VERSION = '2.8.1';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -510,20 +510,24 @@ function fmtSyllabus(text){
 
 /* ---------- views ---------- */
 const LOGO = `<h1 class="zlogo big" aria-label="zeroBloat"><span class="z1">zero</span><span class="z2">Bloat</span><span class="zc" aria-hidden="true"></span></h1>`;
+/* completion = lessons read, nothing else (Raghav, 2.8.1): drills, questions and mug cards count in stats and mastery, never here.
+   null for a chapter with no lessons, so a drill-only chapter can't show as done. */
+function chapterDone(m, c){ return c.submodules.length ? chapterReadFrac(m, c) : null; }
+function subjDone(m){ let n = 0, r = 0; m.chapters.forEach(c => { n += c.submodules.length; r += c.submodules.filter(x => P.read[ck(m,c)+'/'+x.id]).length; }); return n ? r / n : 0; }
 function subjMastery(m){ const ms = m.chapters.map(c => chapterMastery(m, c).overall); return ms.length ? ms.reduce((a,b)=>a+b,0)/ms.length : 0; }
 function nextLesson(m){ for (const c of m.chapters) for (const s of c.submodules) if (!P.read[ck(m,c)+'/'+s.id]) return {c, s}; return null; }
 /* viewHome and viewSettings live in home.js */
 function viewModule(m){
   crumbs([['Library','#/'],[modTitle(m)]]);
-  const ov = subjMastery(m), nx = nextLesson(m);
-  let h = modHeader(m) + `<div class="subj-sum"><div class="bar"><i style="width:${pct(ov,1)}%"></i></div><span class="small muted">${pct(ov,1)}% there · ${m.chapters.length} chapters</span><span class="spacer"></span>${nx ? `<a class="btn sm pri" href="#/m/${m.id}/c/${nx.c.id}/${nx.s.id}">Continue: ${esc(nx.s.title)} ▸</a>` : ''}</div>` + moduleTabs(m, '');
+  const ov = subjDone(m), nx = nextLesson(m);
+  let h = modHeader(m) + `<div class="subj-sum"><div class="bar"><i style="width:${pct(ov,1)}%"></i></div><span class="small muted">${pct(ov,1)}% of lessons read · ${m.chapters.length} chapters</span><span class="spacer"></span>${nx ? `<a class="btn sm pri" href="#/m/${m.id}/c/${nx.c.id}/${nx.s.id}">Continue: ${esc(nx.s.title)} ▸</a>` : ''}</div>` + moduleTabs(m, '');
   h += chapGroups(m).map(g => (g.name ? `<h2 class="chgroup">${esc(g.name)}</h2>` : '') + `<div class="grid">` + g.list.map(([c, i]) => {
     const ms = chapterMastery(m, c), pr = c.priority || (m.priorities||[]).find(p => p.chapter === c.id)?.level;
     return `<a class="card" style="--cc:${chapColor(i)}" href="#/m/${m.id}/c/${c.id}"><div class="row" style="align-items:flex-start"><span class="cnum">${String(i+1).padStart(2,'0')}</span><span class="spacer"></span>${pr?`<span class="pill ${esc(pr)}">${esc(pr)}</span>`:''}${c.marks?`<span class="pill">${c.marks} mark${c.marks == 1 ? '' : 's'}</span>`:''}</div>
       <h3 style="margin-top:14px;font-size:18px">${esc(c.title)}</h3>
       <div class="small muted">${c.submodules.length} lessons · ${c.mug.length} mug cards${c.questions.length ? ` · ${c.questions.length} Qs` : ''}</div>
-      <div class="bar" style="margin-top:12px"><i style="width:${pct(ms.overall,1)}%"></i></div>
-      <div class="small dim" style="margin-top:6px">Read ${pct(ms.read,1)}%${ms.mug!=null?` · Mug ${pct(ms.mug,1)}%`:''}${ms.total ? ` · Qs ${ms.seen}/${ms.total}` : ''}</div></a>`;
+      <div class="bar" style="margin-top:12px"><i style="width:${pct(chapterDone(m, c) || 0,1)}%"></i></div>
+      <div class="small dim" style="margin-top:6px">${c.submodules.length ? `Read ${pct(ms.read,1)}%` : 'No lessons'}${ms.mug!=null?` · Mug ${pct(ms.mug,1)}%`:''}${ms.total ? ` · Qs ${ms.seen}/${ms.total}` : ''}</div></a>`;
   }).join('') + '</div>').join('');
   if (m._notes && m._notes.length) h += m._notes.map(n => `<details class="about"><summary>Study notes · ${esc(n.title)}</summary><div class="md">${md(n.md)}</div></details>`).join('');
   app().innerHTML = h;

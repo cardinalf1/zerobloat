@@ -41,7 +41,7 @@ function todayCard(subs){
 }
 function spine(m){
   const n = m.chapters.length || 1;
-  return `<div class="spine" aria-hidden="true">${m.chapters.map((c, i) => `<i style="--cc:${chapColor(i)};--f:${pct(chapterMastery(m, c).overall, 1)}%"></i>`).join('')}</div>`;
+  return `<div class="spine" aria-hidden="true">${m.chapters.map((c, i) => `<i style="--cc:${chapColor(i)};--f:${pct(chapterDone(m, c) || 0, 1)}%"></i>`).join('')}</div>`;
 }
 function viewHome(){
   crumbs([['Library']]);
@@ -60,11 +60,11 @@ function viewHome(){
   subs.forEach(m => { const k = [m.board, clsName(m.class)].filter(Boolean).join(' · ') || 'Other'; (byClass[k] = byClass[k] || []).push(m); });
   Object.entries(byClass).forEach(([k, list]) => {
     h += `<div class="shelf"><h2 class="shelf-h">${esc(k)}</h2><div class="subjects">` + list.map(m => {
-      const ov = subjMastery(m), nx = nextLesson(m), qn = m.chapters.reduce((s,c) => s + c.questions.length, 0);
+      const ov = subjDone(m), nx = nextLesson(m), qn = m.chapters.reduce((s,c) => s + c.questions.length, 0);
       return `<article class="subj">${spine(m)}<div class="subj-b"><a class="subj-main" href="#/m/${esc(m.id)}"><h3>${esc(m.subject)}</h3>
         <div class="small muted">${m.chapters.length} chapter${m.chapters.length === 1 ? '' : 's'}, ${qn || !bbOn(m) ? `${qn} questions` : `${m.chapters.reduce((s, c) => s + c.submodules.length, 0)} lessons`}${m._mods.length > 1 ? `, ${m._mods.length} packs` : ''}</div></a>
         <div class="subj-pct"><div class="bar"><i style="width:${pct(ov,1)}%"></i></div><span class="mono small">${pct(ov,1)}%</span></div>
-        <ol class="subj-ch fscroll">${m.chapters.map((c, i) => { const cm = chapterMastery(m, c).overall; return `<li style="--cc:${chapColor(i)}"><a href="#/m/${esc(m.id)}/c/${esc(c.id)}"><span class="cdot"></span>${esc(c.title)}<span class="spacer"></span><span class="mono small dim">${pct(cm,1)}%</span></a></li>`; }).join('')}</ol>
+        <ol class="subj-ch fscroll">${m.chapters.map((c, i) => { const cm = chapterDone(m, c); return `<li style="--cc:${chapColor(i)}"><a href="#/m/${esc(m.id)}/c/${esc(c.id)}"><span class="cdot"></span>${esc(c.title)}<span class="spacer"></span><span class="mono small dim">${cm == null ? '' : pct(cm,1) + '%'}</span></a></li>`; }).join('')}</ol>
         ${nx ? `<a class="btn sm pri" href="#/m/${esc(m.id)}/c/${esc(nx.c.id)}/${esc(nx.s.id)}">Continue: ${esc(nx.s.title)} ▸</a>` : `<a class="btn sm" href="#/m/${esc(m.id)}/practice">Everything read. Go practise ▸</a>`}</div></article>`;
     }).join('') + '</div></div>';
   });

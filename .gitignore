@@ -21,3 +21,4 @@ node_modules/
 /bb_*.png
 /tm_*.png
 source/s_*.jpg
+_libs/

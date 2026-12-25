@@ -9,6 +9,8 @@ usage:
   --no-dict   leave out the WordNet dictionary (assets/wordnet.zbdict, ~5.6 MB)
   --desmos PATH  embed a Desmos calculator.js you have (PRIVATE builds only: never share or commit a file built this way;
                  by default no Desmos copy or key is in the file and each person adds their own key in Settings)
+  --run       put Python and Java inside the file (about 14 MB more), so code runs with no internet at all;
+              without it they are downloaded from the website the first time someone presses Run, then kept in the browser
   --clean     leave out the "Make it funny" voice file (soft swearing), for copies sent by email or shared with a class
   --web DIR   the website version, which asks people to sign in and gets its lessons from the server: DIR/index.html, the dictionary as its own file, and a service worker so it opens with no internet
   --wiki-url URL  the shared Wikipedia copy (a .zim on a server that answers Range requests with CORS) used when online
@@ -59,16 +61,20 @@ kdir = os.path.join(here, 'assets', 'katex')
 import re
 katex_css = re.sub(r'src:url\(fonts/([\w-]+)\.woff2\) format\("woff2"\)[^;}]*', lambda mo: 'src:url(data:font/woff2;base64,%s) format("woff2")' % base64.b64encode(open(os.path.join(kdir, mo.group(1) + '.woff2'), 'rb').read()).decode(), open(os.path.join(kdir, 'katex.min.css'), encoding='utf-8').read())
 assert 'url(fonts' not in katex_css
-js = src('app.js').replace('/*FEATURES*/', src('net.js') + '\n' + src('rich.js') + '\n' + src('safe.js') + '\n' + src('cloud.js') + '\n' + src('market.js') + '\n' + src('front.js') + '\n' + src('admin.js') + '\n' + src('class.js') + '\n' + src('teacher.js') + '\n' + src('exam.js') + '\n' + src('ai.js') + '\n' + src('classstats.js') + '\n' + src('blackbook.js') + '\n' + src('bbtest.js') + '\n' + src('bbloop.js') + '\n' + src('bbbank.js') + ''.join('\n' + open(asset(n), encoding='utf-8').read() for n in ('bb-engine.js', 'bb-coach.js')) + '\n' + src('blocks.js') + '\n' + src('zim.js') + '\n' + src('wiki.js') + '\n' + src('features.js') + '\n' + src('desmos.js') + '\n' + src('home.js') + '\n' + src('maker.js'))
-for chunk in (js, src('theme.js'), open(asset('fzstd.umd.js')).read()):
+js = src('app.js').replace('/*FEATURES*/', src('net.js') + '\n' + src('rich.js') + '\n' + src('safe.js') + '\n' + src('cloud.js') + '\n' + src('market.js') + '\n' + src('front.js') + '\n' + src('admin.js') + '\n' + src('class.js') + '\n' + src('teacher.js') + '\n' + src('exam.js') + '\n' + src('ai.js') + '\n' + src('classstats.js') + '\n' + src('blackbook.js') + '\n' + src('bbtest.js') + '\n' + src('bbloop.js') + '\n' + src('bbbank.js') + ''.join('\n' + open(asset(n), encoding='utf-8').read() for n in ('bb-engine.js', 'bb-coach.js')) + '\n' + src('blocks.js') + '\n' + src('run.js') + '\n' + src('zim.js') + '\n' + src('wiki.js') + '\n' + src('features.js') + '\n' + src('desmos.js') + '\n' + src('home.js') + '\n' + src('maker.js'))
+for chunk in (js, src('theme.js'), src('runbox.js'), src('space3d.js'), open(asset('fzstd.umd.js')).read()):
     assert '</script' not in chunk.lower()
 b64 = lambda p: base64.b64encode(open(p, 'rb').read()).decode()
 fmt_text = open(os.path.join(root, 'MODULE_FORMAT.md') if os.path.exists(os.path.join(root, 'MODULE_FORMAT.md')) else asset('MODULE_FORMAT.md'), encoding='utf-8').read()
 if '--clean' in flags:   # classroom-clean voice line, so the file passes school and mail filters
     fmt_text = re.sub(r'Soft profanity is fine when it lands;[^.]*\.', 'Keep it classroom-clean: no swear words, no slurs, nothing aimed at real groups.', fmt_text)
+RUN = {k: open(asset('run/%s.zbrun' % k), 'rb').read() for k in ('python', 'java')}   # the code runner's engines (tools/mkrun.py)
 parts = {
     '/*FONTS*/': fonts, '/*KATEXCSS*/': katex_css, '/*KATEX*/': open(os.path.join(kdir, 'katex.min.js'), encoding='utf-8').read(), '/*CSS*/': src('app.css'), '/*THEME*/': src('theme.js'),
     '/*IFKIT*/': src('ifkit.js'),
+    '/*RUN*/': jsonsafe({'url': 'run/' if web else 'https://zerobloat.cardinalsystems.org/run/', **{k: {'size': len(b), 'sha': __import__('hashlib').sha256(b).hexdigest()} for k, b in RUN.items()}, 'libs': json.load(open(asset('run/libs.json')))}),
+    '/*RUNBOX*/': src('runbox.js'), '/*SPACE3D*/': src('space3d.js'), '/*THREE*/': b64(asset('run/three.min.js.gz')),
+    '/*RUNPY*/': b64(asset('run/python.zbrun')) if '--run' in flags else '', '/*RUNJAVA*/': b64(asset('run/java.zbrun')) if '--run' in flags else '',
     '/*WIKIURL*/': jsonsafe(wiki_url),
     '/*SKILL*/': jsonsafe(open(asset('SKILL.md'), encoding='utf-8').read()),
     '/*FORMAT*/': jsonsafe(fmt_text),
@@ -98,6 +104,8 @@ if web:
     open(os.path.join(web, 'sw.js'), 'w').write(open(os.path.join(here, 'web', 'sw.js')).read().replace('__VER__', ver))
     for f in ('app.webmanifest', 'icon.svg'): shutil.copy(os.path.join(here, 'web', f), web)
     shutil.copy(asset('wordnet.zbdict'), os.path.join(web, 'dict.zbdict'))
+    os.makedirs(os.path.join(web, 'run'), exist_ok=True)
+    for k in RUN: shutil.copy(asset('run/%s.zbrun' % k), os.path.join(web, 'run'))   # the Python libraries go in run/lib: tools/libs.py, in pages.yml
     open(os.path.join(web, '.nojekyll'), 'w').close()
 open(out, 'w', encoding='utf-8').write(html)
 if desmos_path: print('WARNING: this file has Desmos built in. Keep it private.')

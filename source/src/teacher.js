@@ -245,7 +245,7 @@ function tcDownload(box, d){
 function tcSettings(box, d){
   const c = d.class;
   box.innerHTML = `<form class="acf" id="tcs"><label>Class name<input class="inp" name="n" maxlength="60" value="${esc(c.name)}" required></label><div><button class="btn">Save the name</button></div></form>
-    <h2>Class files</h2><a class="card clrow" href="#/class/${c.id}/modules"><div><b>Modules</b><div class="small muted">${d.modules.length ? esc(d.modules.map(m => m.title).join(', ')) : 'Give the class one of your modules'}</div></div></a><a class="card clrow" href="#/class/${c.id}/download"><div><b>Backups and files</b><div class="small muted">${c.backup_at ? 'Last backed up ' + clDay(c.backup_at) : 'Results are kept for 30 days'}</div></div></a>
+    <h2>Modules and backups</h2><a class="card clrow" href="#/class/${c.id}/modules"><div><b>Modules</b><div class="small muted">${d.modules.length ? esc(d.modules.map(m => m.title).join(', ')) : 'Give the class one of your modules'}</div></div></a><a class="card clrow" href="#/class/${c.id}/download"><div><b>Backups and files</b><div class="small muted">${c.backup_at ? 'Last backed up ' + clDay(c.backup_at) : 'Results are kept for 30 days'}</div></div></a>
     <h2>Class code</h2><p class="clbig mono">${clCode(c.code)}</p><label class="toggle"><input type="checkbox" id="tcon" ${c.code_on ? 'checked' : ''}><span><b>People can join with it</b><small>Turn it off once everyone is in.</small></span></label><div class="row"><button class="btn" data-tc="link">Copy a link</button><button class="btn" data-tc="newcode">Make a new code</button></div>
     <h2>Finished with this class?</h2><p class="small muted">Archiving hides it from students. You can bring it back.</p><button class="btn" data-tc="arch">${c.archived ? 'Bring it back' : 'Archive it'}</button>
     <h2>Delete</h2><p class="small muted">Deletes the class, its work and all its results for everyone, right away. Students keep their own answers.</p><button class="btn bad" data-tc="del">Delete this class</button>`;
@@ -264,9 +264,9 @@ const tcDraft = () => (TC.drafts || {})[TC.id];
 const tcKeep = () => DB.set(AK('drafts'), TC.drafts);
 const tcBlank = () => { const d = new Date(Date.now() + 3 * DAY); d.setHours(20, 0, 0, 0); return {kind: 'homework', title: '', note: '', due: tcLocal(d), opens: '', limit: 30, auto: true, items: [], lessons: [], src: '', ch: ''}; };
 const TC_BLOCKS = ['md', 'text', 'table', 'plot', 'image', 'svg'];
-const tcFits = (q, kind) => ['mcq', 'numerical', 'numeric', 'short', 'long'].includes(q.kind) && q.stem && (q.kind !== 'mcq' || (Array.isArray(q.options) && q.options.length > 1 && q.options.length < 9 && typeof q.answer === 'number')) && (kind === 'homework' || !kind || (q.blocks || []).every(b => TC_BLOCKS.includes(b.type)));
+const tcFits = (q, kind) => ['mcq', 'numerical', 'numeric', 'short', 'long'].includes(q.kind) && q.stem && (q.kind !== 'mcq' || (Array.isArray(q.options) && q.options.length > 1 && q.options.length < 9 && typeof q.answer === 'number')) && (kind === 'homework' || !kind || (q.blocks || []).every(b => TC_BLOCKS.includes(b.type) && !b.live && !b.view3d));
 function tcItem(m, c, q){
-  const o = {}; ['id', 'kind', 'stem', 'options', 'answer', 'accepted', 'tolerance', 'unit', 'solution', 'feedback', 'passage', 'fmt', 'level', 'blocks', 'source', 'slowMs', 'expected_latency_ms', 'desmos'].forEach(k => { if (q[k] !== undefined && q[k] !== null) o[k] = q[k]; });
+  const o = {}; ['id', 'kind', 'stem', 'options', 'answer', 'accepted', 'tolerance', 'unit', 'solution', 'feedback', 'passage', 'fmt', 'level', 'blocks', 'source', 'slowMs', 'expected_latency_ms', 'desmos', 'live', 'view3d'].forEach(k => { if (q[k] !== undefined && q[k] !== null) o[k] = q[k]; });
   o.marks = Math.min(100, Math.max(.25, +q.marks || 1)); if (o.fmt !== 'html') delete o.fmt;
   return {q: o, topic: String(c.title || '').slice(0, 140), ct: String(c.title || '').slice(0, 140), mid: c._mid || m.id, cid: c._cid || c.id, math: bbOn(m) && bbSec(c) === 'math', ...(q.full || /^cb-/.test(q.id) ? {full: true} : {})};
 }

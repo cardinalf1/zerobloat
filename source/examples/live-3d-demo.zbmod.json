@@ -1,0 +1,721 @@
+{
+ "zb": 1,
+ "id": "live-3d-demo",
+ "board": "Demo",
+ "class": "Any",
+ "subject": "Code and 3D",
+ "title": "Code and 3D: a tour",
+ "version": "1.0.0",
+ "about": "Shows what `run` and `scene3d` blocks can do. It is a tour of the features, not a model lesson.",
+ "syllabus": [
+  {
+   "unit": "Vectors",
+   "marks": 5,
+   "text": "Addition; scalar product; vector product",
+   "in_module": true
+  },
+  {
+   "unit": "Programs",
+   "marks": 5,
+   "text": "Loops; input; exceptions",
+   "in_module": true
+  }
+ ],
+ "chapters": [
+  {
+   "id": "vectors",
+   "title": "Vectors in space",
+   "syllabus": "Scalar product; vector product; planes",
+   "marks": 5,
+   "submodules": [
+    {
+     "id": "cross",
+     "title": "The cross product",
+     "blocks": [
+      {
+       "type": "screen",
+       "title": "Which way does a × b point?"
+      },
+      {
+       "type": "predict",
+       "stem": "Two arrows lie flat on the floor. Where does their cross product point?",
+       "options": [
+        "Along the longer one",
+        "Between them, on the floor",
+        "Straight up or down",
+        "Nowhere, it is a number"
+       ],
+       "answer": 2,
+       "feedback": [
+        "No. It has to be at right angles to both.",
+        "That is closer to their sum.",
+        "Yes. It is at right angles to both, so it has to leave the floor.",
+        "That is the dot product."
+       ],
+       "reveal": "a × b is perpendicular to **both** vectors, and its length is the area of the parallelogram between them."
+      },
+      {
+       "type": "scene3d",
+       "title": "a × b, live",
+       "height": 460,
+       "mission": "Turn b until the cross product disappears.",
+       "range": 4,
+       "camera": [
+        32,
+        22,
+        1
+       ],
+       "params": [
+        {
+         "id": "k",
+         "label": "Turn b",
+         "min": 0,
+         "max": 180,
+         "step": 5,
+         "value": 70,
+         "unit": "°"
+        }
+       ],
+       "objects": [
+        {
+         "type": "polygon",
+         "points": [
+          [
+           0,
+           0,
+           0
+          ],
+          [
+           2,
+           0,
+           0
+          ],
+          [
+           "2+2*cos(rad(k))",
+           "2*sin(rad(k))",
+           0
+          ],
+          [
+           "2*cos(rad(k))",
+           "2*sin(rad(k))",
+           0
+          ]
+         ],
+         "color": "2",
+         "opacity": 0.35
+        },
+        {
+         "type": "vector",
+         "to": [
+          2,
+          0,
+          0
+         ],
+         "label": "a",
+         "color": "0"
+        },
+        {
+         "type": "vector",
+         "to": [
+          "2*cos(rad(k))",
+          "2*sin(rad(k))",
+          0
+         ],
+         "label": "b",
+         "color": "1"
+        },
+        {
+         "type": "vector",
+         "to": [
+          0,
+          0,
+          "4*sin(rad(k))"
+         ],
+         "label": "a × b",
+         "color": "3"
+        },
+        {
+         "type": "angle",
+         "from": [
+          2,
+          0,
+          0
+         ],
+         "to": [
+          "2*cos(rad(k))",
+          "2*sin(rad(k))",
+          0
+         ],
+         "r": 0.7,
+         "color": "muted"
+        }
+       ],
+       "readouts": [
+        {
+         "label": "|a × b|",
+         "expr": "4*abs(sin(rad(k)))"
+        },
+        {
+         "label": "area of the shape",
+         "expr": "4*abs(sin(rad(k)))"
+        }
+       ],
+       "goal": {
+        "when": "k < 1 || k > 179",
+        "say": "Parallel vectors make no parallelogram, so there is no area and no cross product."
+       },
+       "caption": "The shaded parallelogram's area and the arrow's length are always the same number."
+      }
+     ]
+    },
+    {
+     "id": "dot",
+     "title": "The dot product",
+     "blocks": [
+      {
+       "type": "screen",
+       "title": "What is the dot product measuring?"
+      },
+      {
+       "type": "md",
+       "md": "$\\vec a \\cdot \\vec b = |a||b|\\cos\\theta$. It asks how much of **a** goes along **b**.",
+       "view3d": {
+        "title": "The shadow of a on b",
+        "range": 4,
+        "params": [
+         {
+          "id": "h",
+          "label": "Lift a",
+          "min": 0,
+          "max": 3,
+          "step": 0.25,
+          "value": 2
+         }
+        ],
+        "objects": [
+         {
+          "type": "vector",
+          "to": [
+           3,
+           0,
+           0
+          ],
+          "label": "b",
+          "color": "1"
+         },
+         {
+          "type": "vector",
+          "to": [
+           2,
+           0,
+           "h"
+          ],
+          "label": "a",
+          "color": "0",
+          "components": true
+         },
+         {
+          "type": "line",
+          "from": [
+           2,
+           0,
+           "h"
+          ],
+          "to": [
+           2,
+           0,
+           0
+          ],
+          "dash": true,
+          "color": "muted"
+         },
+         {
+          "type": "angle",
+          "from": [
+           3,
+           0,
+           0
+          ],
+          "to": [
+           2,
+           0,
+           "h"
+          ],
+          "r": 0.9,
+          "color": "3"
+         }
+        ],
+        "readouts": [
+         {
+          "label": "a · b",
+          "expr": "6"
+         }
+        ]
+       },
+       "live": {
+        "lang": "python",
+        "title": "Work it out in code",
+        "code": "a = [2, 0, 2]\nb = [3, 0, 0]\nprint(sum(x * y for x, y in zip(a, b)))\n"
+       }
+      },
+      {
+       "type": "mcq",
+       "stem": "If a · b = 0, the vectors are",
+       "options": [
+        "parallel",
+        "perpendicular",
+        "equal",
+        "opposite"
+       ],
+       "answer": 1,
+       "feedback": [
+        "Then it is as big as it gets.",
+        "Yes, cos 90° = 0.",
+        "Then it is |a|².",
+        "Then it is negative."
+       ],
+       "solution": "cos 90° = 0."
+      }
+     ]
+    },
+    {
+     "id": "shapes",
+     "title": "Surfaces and solids",
+     "blocks": [
+      {
+       "type": "screen",
+       "title": "What does z = x² − y² look like?"
+      },
+      {
+       "type": "scene3d",
+       "title": "A saddle, cut by a plane",
+       "height": 460,
+       "range": {
+        "x": [
+         -3,
+         3
+        ],
+        "y": [
+         -3,
+         3
+        ],
+        "z": [
+         -6,
+         6
+        ]
+       },
+       "params": [
+        {
+         "id": "c",
+         "label": "Height of the cut",
+         "min": -5,
+         "max": 5,
+         "step": 0.5,
+         "value": 2
+        }
+       ],
+       "objects": [
+        {
+         "type": "surface",
+         "z": "x^2-y^2",
+         "color": "0"
+        },
+        {
+         "type": "plane",
+         "normal": [
+          0,
+          0,
+          1
+         ],
+         "d": "c",
+         "color": "1",
+         "label": "z = {c}"
+        }
+       ]
+      },
+      {
+       "type": "screen",
+       "title": "What does a solid of revolution look like?"
+      },
+      {
+       "type": "scene3d",
+       "title": "Spin y = √x around the x-axis",
+       "range": {
+        "x": [
+         0,
+         4
+        ],
+        "y": [
+         -2,
+         2
+        ],
+        "z": [
+         -2,
+         2
+        ]
+       },
+       "params": [
+        {
+         "id": "a",
+         "label": "Turned",
+         "min": 10,
+         "max": 360,
+         "step": 10,
+         "value": 250,
+         "unit": "°"
+        }
+       ],
+       "objects": [
+        {
+         "type": "surface",
+         "x": "u",
+         "y": "sqrt(u)*cos(v)",
+         "z": "sqrt(u)*sin(v)",
+         "u": [
+          0,
+          4
+         ],
+         "v": [
+          0,
+          "rad(a)"
+         ],
+         "color": "2",
+         "clip": false
+        },
+        {
+         "type": "curve",
+         "x": "s",
+         "y": "sqrt(s)",
+         "z": "0",
+         "from": 0,
+         "to": 4,
+         "color": "3",
+         "label": "y = √x"
+        }
+       ],
+       "readouts": [
+        {
+         "label": "volume",
+         "expr": "8*PI*a/360"
+        }
+       ]
+      },
+      {
+       "type": "screen",
+       "title": "Why is methane not flat?"
+      },
+      {
+       "type": "scene3d",
+       "title": "CH₄",
+       "range": 1.6,
+       "axes": false,
+       "grid": false,
+       "spin": true,
+       "objects": [
+        {
+         "type": "molecule",
+         "atoms": [
+          {
+           "el": "C",
+           "at": [
+            0,
+            0,
+            0
+           ]
+          },
+          {
+           "el": "H",
+           "at": [
+            0.63,
+            0.63,
+            0.63
+           ]
+          },
+          {
+           "el": "H",
+           "at": [
+            -0.63,
+            -0.63,
+            0.63
+           ]
+          },
+          {
+           "el": "H",
+           "at": [
+            -0.63,
+            0.63,
+            -0.63
+           ]
+          },
+          {
+           "el": "H",
+           "at": [
+            0.63,
+            -0.63,
+            -0.63
+           ]
+          }
+         ],
+         "bonds": [
+          [
+           0,
+           1
+          ],
+          [
+           0,
+           2
+          ],
+          [
+           0,
+           3
+          ],
+          [
+           0,
+           4
+          ]
+         ]
+        },
+        {
+         "type": "angle",
+         "from": [
+          0.63,
+          0.63,
+          0.63
+         ],
+         "to": [
+          -0.63,
+          -0.63,
+          0.63
+         ],
+         "r": 0.45
+        }
+       ]
+      },
+      {
+       "type": "screen",
+       "title": "Where is it at time t?"
+      },
+      {
+       "type": "scene3d",
+       "title": "A helix, one second at a time",
+       "range": {
+        "x": [
+         -3,
+         3
+        ],
+        "y": [
+         -3,
+         3
+        ],
+        "z": [
+         0,
+         6
+        ]
+       },
+       "objects": [
+        {
+         "type": "curve",
+         "x": "2*cos(s)",
+         "y": "2*sin(s)",
+         "z": "s/3",
+         "from": 0,
+         "to": "min(t,18)",
+         "color": "0"
+        },
+        {
+         "type": "point",
+         "at": [
+          "2*cos(min(t,18))",
+          "2*sin(min(t,18))",
+          "min(t,18)/3"
+         ],
+         "color": "1",
+         "label": "P"
+        },
+        {
+         "type": "vector",
+         "from": [
+          "2*cos(min(t,18))",
+          "2*sin(min(t,18))",
+          "min(t,18)/3"
+         ],
+         "to": [
+          "2*cos(min(t,18))-2*sin(min(t,18))",
+          "2*sin(min(t,18))+2*cos(min(t,18))",
+          "min(t,18)/3+0.33"
+         ],
+         "label": "v",
+         "color": "2"
+        }
+       ],
+       "readouts": [
+        {
+         "label": "t",
+         "expr": "min(t,18)",
+         "unit": "s",
+         "dp": 1
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "mug": [
+    {
+     "q": "Define a × b",
+     "a": "A vector perpendicular to both, of size $|a||b|\\sin\\theta$."
+    }
+   ],
+   "questions": [
+    {
+     "id": "v1",
+     "kind": "mcq",
+     "marks": 1,
+     "stem": "|a × b| is the area of",
+     "options": [
+      "a triangle",
+      "a parallelogram",
+      "a circle",
+      "a cube"
+     ],
+     "answer": 1,
+     "solution": "$|a||b|\\sin\\theta$ is base × height.",
+     "source": "Original",
+     "concept_tags": [
+      "cross product"
+     ],
+     "expected_latency_ms": 5000,
+     "view3d": {
+      "title": "See the area",
+      "range": 3,
+      "objects": [
+       {
+        "type": "polygon",
+        "points": [
+         [
+          0,
+          0,
+          0
+         ],
+         [
+          2,
+          0,
+          0
+         ],
+         [
+          3,
+          2,
+          0
+         ],
+         [
+          1,
+          2,
+          0
+         ]
+        ],
+        "color": "2"
+       },
+       {
+        "type": "vector",
+        "to": [
+         2,
+         0,
+         0
+        ],
+        "label": "a"
+       },
+       {
+        "type": "vector",
+        "to": [
+         1,
+         2,
+         0
+        ],
+        "label": "b"
+       }
+      ]
+     },
+     "live": {
+      "lang": "python",
+      "code": "print(2*2 - 0*1)"
+     }
+    }
+   ]
+  },
+  {
+   "id": "programs",
+   "title": "Programs you can run",
+   "syllabus": "Loops; input; exceptions",
+   "marks": 5,
+   "submodules": [
+    {
+     "id": "python",
+     "title": "Python",
+     "blocks": [
+      {
+       "type": "screen",
+       "title": "Can you write factorial?"
+      },
+      {
+       "type": "run",
+       "lang": "python",
+       "title": "Factorial",
+       "task": "Finish `fact(n)` so it returns n! Then press **Check my code**.",
+       "code": "def fact(n):\n    # your code here\n    return 0\n\nn = int(input(\"n? \"))\nprint(fact(n))\n",
+       "tests": [
+        {
+         "name": "5!",
+         "input": "5",
+         "expect": "120"
+        },
+        {
+         "name": "0! is 1",
+         "input": "0",
+         "expect": "1"
+        },
+        {
+         "name": "called straight from code",
+         "input": "1",
+         "after": "print(fact(6))",
+         "expect": "720"
+        }
+       ],
+       "solution": "def fact(n):\n    r = 1\n    for i in range(2, n + 1):\n        r *= i\n    return r\n\nn = int(input(\"n? \"))\nprint(fact(n))\n"
+      }
+     ]
+    },
+    {
+     "id": "java",
+     "title": "Java",
+     "blocks": [
+      {
+       "type": "screen",
+       "title": "What does a constructor do?"
+      },
+      {
+       "type": "run",
+       "lang": "java",
+       "title": "Largest of three",
+       "task": "Read three whole numbers and print the largest.",
+       "code": "import java.util.Scanner;\n\npublic class Largest {\n    public static void main(String[] args) {\n        Scanner in = new Scanner(System.in);\n        System.out.print(\"First: \");\n        int a = in.nextInt();\n        System.out.print(\"Second: \");\n        int b = in.nextInt();\n        System.out.print(\"Third: \");\n        int c = in.nextInt();\n        System.out.println(a); // fix this line\n    }\n}\n",
+       "tests": [
+        {
+         "input": "3\n9\n4",
+         "expect": "9"
+        },
+        {
+         "input": "-1\n-5\n-3",
+         "expect": "-1"
+        }
+       ],
+       "solution": "import java.util.Scanner;\n\npublic class Largest {\n    public static void main(String[] args) {\n        Scanner in = new Scanner(System.in);\n        int a = in.nextInt(), b = in.nextInt(), c = in.nextInt();\n        System.out.println(Math.max(a, Math.max(b, c)));\n    }\n}\n"
+      }
+     ]
+    }
+   ],
+   "mug": [],
+   "questions": []
+  }
+ ],
+ "glossary": []
+}

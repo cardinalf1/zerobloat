@@ -2,7 +2,7 @@
    Only draws what the server hands over: every call here is refused there for anyone who isn't an admin, and every change is logged.
    No password or recovery code can be seen, because the server only has scrambled copies of them. */
 const AD = {tab: 'people', q: '', grp: '', rows: [], find: ''};
-const adTabs = [['people', 'People'], ['classes', 'Classes'], ['queue', 'To check'], ['modules', 'Marketplace'], ['reports', 'Reports'], ['logs', 'Logs'], ['storage', 'Storage']];
+const adTabs = [['people', 'People'], ['classes', 'Classes'], ['queue', 'To check'], ['modules', 'Marketplace'], ['reports', 'Reports'], ['logs', 'Logs'], ['ai', 'AI'], ['storage', 'Storage']];
 const adSize = b => b >= 1e9 ? (b / 1e9).toFixed(2) + ' GB' : b >= 1e6 ? (b / 1e6).toFixed(1) + ' MB' : b >= 1e3 ? Math.round(b / 1e3) + ' KB' : (b || 0) + ' B';
 const adAgo = t => { if (!t) return 'never'; const m = (Date.now() - new Date(t)) / 6e4; return m < 2 ? 'just now' : m < 60 ? Math.round(m) + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : m < 43200 ? Math.round(m / 1440) + ' d ago' : new Date(t).toLocaleDateString(); };
 function viewAdmin(tab){
@@ -10,7 +10,7 @@ function viewAdmin(tab){
   AD.tab = tab = adTabs.some(t => t[0] === tab) ? tab : 'people';
   app().innerHTML = `<h1>Admin</h1><div class="tabs">${adTabs.map(([k, l]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}" ${k === 'queue' ? 'id="adqt"' : ''}>${l}</a>`).join('')}</div><div id="adm"><p class="muted">Loading…</p></div>`;
   const box = $('#adm'); if (!online()) { box.innerHTML = offNote('The console needs the internet.'); return; }
-  const go = {people: adPeople, classes: adClasses, queue: adQueue, modules: adModules, reports: adModules, logs: adLogs, storage: adStorage}[tab];
+  const go = {people: adPeople, classes: adClasses, queue: adQueue, modules: adModules, reports: adModules, logs: adLogs, ai: adAI, storage: adStorage}[tab];
   go(box, tab).catch(e => { if (box.isConnected) box.innerHTML = `<div class="empty">${esc(/admins only/.test(e.message) ? 'This page is for the admin.' : e.message)}</div>`; });
   if (tab !== 'queue') Cloud.rpc('admin_queue').then(q => adBadge(q.length)).catch(() => {});
 }
@@ -91,7 +91,7 @@ async function adModules(box, tab){
 
 /* ---- the 30-day log ---- */
 const adGroups = [['', 'Everything'], ['account', 'Accounts and sign-ins'], ['sync', 'Syncing'], ['market', 'Modules and banks'], ['class', 'Classes'], ['report', 'Reports'], ['admin', 'Admin actions'], ['error', 'Errors']];
-const adNames = {'error.app': 'Error in the app', 'error.server': 'Error on the server', 'account.signin_failed': 'Failed sign-in', 'account.created': 'Made an account', 'account.deleted': 'Account deleted', 'sync.sent': 'Synced: sent', 'sync.received': 'Synced: received', 'market.added': 'Added a module', 'market.removed': 'Removed an added module', 'market.submitted': 'Sent in a module', 'market.withdrawn': 'Took a module back', 'report.sent': 'Reported a module', 'class.created': 'Made a class', 'class.deleted': 'Deleted a class', 'class.joined': 'Joined a class', 'class.left': 'Left a class', 'class.removed_student': 'Took a student out', 'class.gave_module': 'Gave a class a module', 'class.set_work': 'Set work', 'class.deleted_work': 'Deleted work'};
+const adNames = {'error.app': 'Error in the app', 'error.server': 'Error on the server', 'account.signin_failed': 'Failed sign-in', 'account.created': 'Made an account', 'account.deleted': 'Account deleted', 'sync.sent': 'Synced: sent', 'sync.received': 'Synced: received', 'market.added': 'Added a module', 'market.removed': 'Removed an added module', 'market.submitted': 'Sent in a module', 'market.withdrawn': 'Took a module back', 'report.sent': 'Reported a module', 'class.created': 'Made a class', 'class.deleted': 'Deleted a class', 'class.joined': 'Joined a class', 'class.left': 'Left a class', 'class.removed_student': 'Took a student out', 'class.gave_module': 'Gave a class a module', 'class.set_work': 'Set work', 'class.deleted_work': 'Deleted work', 'class.gave_time': 'Gave more time', 'class.collected': 'Collected papers', 'class.fixed_key': 'Fixed an answer key', 'class.released': 'Released results', 'class.said_all_adults': 'Said a class is all 18 or older', 'admin.changed_ai': 'Changed the AI settings'};
 const adKind = k => { if (adNames[k]) return adNames[k]; const t = k.split('.')[1].replace(/_/g, ' ').replace(/\bsat\b/, 'SAT'); return t[0].toUpperCase() + t.slice(1); };
 const adBrowser = u => { const b = /Edg\//.test(u) ? 'Edge' : /OPR\//.test(u) ? 'Opera' : /Firefox\//.test(u) ? 'Firefox' : /Chrome\//.test(u) ? 'Chrome' : /Safari\//.test(u) ? 'Safari' : ''; const o = /Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac OS/.test(u) ? 'Mac' : /CrOS/.test(u) ? 'ChromeOS' : /Linux/.test(u) ? 'Linux' : ''; return b || o ? [b, o].filter(Boolean).join(' on ') : u.slice(0, 60); };
 const adDetail = d => Object.entries(d).filter(([k]) => !['module', 'from'].includes(k)).map(([k, v]) => `${k === 'message' ? '' : k.replace(/_/g, ' ') + ' '}${k === 'browser' ? adBrowser(String(v)) : k === 'bytes' ? adSize(v) : v}`).join(', ');

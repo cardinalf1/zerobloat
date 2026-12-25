@@ -7,7 +7,10 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.8.0 (PR 17)
+## 2.9.0 (PR 20)
+- The Translate tab has a Google Translate link when you're online. It opens Google's website with the text and language filled in. Nothing is sent to Google unless you press it.
+
+## 2.8.0 (PR 17, 38c46a5)
 - Highlight any text and a bubble comes up, in the iPhone's order: Copy, Look up, Translate, Search, Wikipedia. Cut and Paste join where you can type. On a phone it sits below the text, clear of the phone's own menu.
 - Translate on your own device: Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Urdu, French, Spanish and German. Hindi, French, Spanish and German also go back into English. Each language is one download of 15 to 28 MB, then it works with no internet and nothing you translate is sent anywhere.
 - Practice and flashcards keep only Cut, Copy and Paste in the bubble. A teacher's test or exam has no bubble at all.

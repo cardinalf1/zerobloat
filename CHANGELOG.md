@@ -7,7 +7,17 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.4.0 (PR 14)
+## 2.5.0 (PR 15)
+- Lessons can run Python and Java. Students edit the code, run it, type input when it asks, and press Check my code to test it. There's also a Code tab in the `/` panel.
+- Python comes with NumPy, pandas, matplotlib, seaborn, SciPy, SymPy, scikit-learn, statsmodels, NetworkX and Pillow. Charts show under the code.
+- Code runs on the student's own device in a locked box: no network, no files, no account, nothing from the app. Endless loops, endless printing and memory hogs are stopped.
+- Python (6 MB), Java (4 MB) and each library download once, the first time they're needed, and then work offline.
+- 3D scenes: vectors, planes, surfaces, solids, fields and molecules that turn, zoom, move and answer to sliders.
+- Any block or question can have a "Run it live" or "See it in 3D" button. The module prompt, skill and format guide explain both, and the skill's checker covers them.
+- Interactives now really have no network. The guide always said so, but some requests could get out.
+- Java can't catch a null or a wrong array index yet. The program stops with the right message instead. Safari doesn't say which line a Java error is on.
+
+## 2.4.0 (PR 14, 3605264)
 - Exams: a paper with sections, instructions, "answer any 2 of 3", marks, reading time, a time limit, grades and an answer key. It can ask for full screen.
 - Answer keys have marking points ("2 marks: names the law"). Type them, or paste a whole key and check what was read before it's used.
 - Live desk: who's writing, how far they are, minutes left and how often they left the page. The teacher can add minutes for one student or everyone, or collect papers.

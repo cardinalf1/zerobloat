@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.5.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -288,11 +288,14 @@ function renderBlock(b, ctx){
       case 'steps': d.appendChild(stepsBlock(b)); break;
       case 'plot': { d.appendChild(gated(b, plotBlock(b), ctx)); const dz = b.desmos || plotToDesmos(b); if (dz && dz.expressions.length) { const r = document.createElement('div'); r.className = 'dzrow'; r.appendChild(desmosButton(dz, '📈 Open in Desmos')); d.appendChild(r); } break; }
       case 'desmos': d.appendChild(desmosBlock(b)); break;
+      case 'run': d.appendChild(gated(b, runBlock(b, ctx), ctx)); break;
+      case 'scene3d': d.appendChild(gated(b, sceneBlock(b), ctx)); break;
       case 'image': case 'svg': d.innerHTML = (b.svg ? cleanHtml(b.svg) : `<img src="${esc(b.src)}" alt="${esc(b.alt||'')}" style="max-width:100%;border-radius:10px">`) + (b.caption ? `<div class="small muted">${inline(b.caption)}</div>` : ''); break;
       case 'mcq': case 'check': d.appendChild(inlineCheck(b, ctx)); break;
       default: d.innerHTML = `<div class="callout trap"><div class="lbl">Block type “${esc(b.type)}” is not a thing. Whoever wrote this module made it up.</div></div>`;
     }
   } catch (e) { d.innerHTML = `<div class="callout trap"><div class="lbl">Block error</div>${esc(e.message)}</div>`; }
+  const more = b.type === 'run' || b.type === 'scene3d' ? null : extraButtons(b, ctx); if (more) d.appendChild(more);
   return d;
 }
 /* interactives get the app's theme: CSS variables, the theme's fonts and the zb kit (src/ifkit.js), refreshed live on theme changes */
@@ -343,11 +346,13 @@ html.zb-base tr.on td{background:var(--hl);color:var(--strong)}
 .zb-drag{cursor:grab}.zb-drag:active{cursor:grabbing}.zb-halo{pointer-events:none}
 .zb-curve{transition:d .25s ease}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}`;
-function ifDoc(html){
+const IF_CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; worker-src blob:; connect-src data: blob:";
+function ifDoc(html, lib){
   const v = ifTheme(), kit = (document.getElementById('zb-ifkit') || {}).textContent || '';
-  const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width"><style id="zb-fonts">${ifFonts(v)}</style><style>${IF_CSS}</style><script>window.__zbTheme=${JSON.stringify(v)}<\/script><script>${kit}<\/script>`;
+  // first thing in the document, before anything the module wrote, so it always applies: no network, no outside files, inline code only
+  const head = `<meta http-equiv="Content-Security-Policy" content="${IF_CSP}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style id="zb-fonts">${ifFonts(v)}</style><style>${IF_CSS}</style><script>window.__zbTheme=${JSON.stringify(v)}<\/script><script>${kit}<\/script>${lib ? `<script>${lib}<\/script>` : ''}`;
   if (!/<html|<body|<!doctype/i.test(html)) return `<!doctype html><html class="zb-base"><head>${head}</head><body>${html}</body></html>`;
-  return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + head) : html.replace(/<html[^>]*>/i, m => m + '<head>' + head + '</head>');
+  return '<!doctype html>' + head + html;   // the browser folds the page's own <html> and <head> into this one
 }
 addEventListener('zb-theme', () => { const v = ifTheme(), fonts = ifFonts(v); $$('.ifr iframe').forEach(f => { try { f.contentWindow.postMessage({zbTheme: v, zbFonts: fonts}, '*'); } catch(e) {} }); });
 function interactive(b){
@@ -359,11 +364,12 @@ function interactive(b){
   f.style.height = h + 'px';
   // an older full page with its own hard-coded colours stays a dark screen; anything using the theme variables or the kit follows the theme
   if (/<html|<body|<!doctype/i.test(html) && !/var\(--|zb\.|zb-base/.test(html)) w.classList.add('dark');
-  f.srcdoc = ifDoc(html);
+  const fill = () => b.use3d ? three().then(lib => { f.srcdoc = ifDoc(html, lib); }) : (f.srcdoc = ifDoc(html));   // use3d: three.js and zb.scene3d
+  fill();
   w.appendChild(f);
   w.addEventListener('click', e => {
     const a = e.target.closest('[data-a]'); if (!a) return;
-    if (a.dataset.a === 'reset') { f.srcdoc = ''; setTimeout(() => f.srcdoc = ifDoc(html), 30); }
+    if (a.dataset.a === 'reset') { f.srcdoc = ''; setTimeout(fill, 30); }
     if (a.dataset.a === 'full') { w.classList.toggle('full'); a.textContent = w.classList.contains('full') ? '✕ Close' : '⤢ Expand'; }
   });
   return w;
@@ -739,6 +745,7 @@ function runSession(m, items, label, opts = {}){
       $('#fb').innerHTML = `<div class="sol"><div class="lbl">Model answer</div><div class="md">${md(q.solution || q.answer || '_No model answer._')}</div></div>
         <div class="row" style="margin-top:12px"><span class="muted small">Grade yourself. Honestly. Nobody is watching:</span><button class="btn bad" data-g="0">Missed <span class="kbd">1</span></button><button class="btn warn" data-g="0.5">Partly <span class="kbd">2</span></button><button class="btn ok" data-g="1">Got it <span class="kbd">3</span></button></div>`;
       if (q.desmos) $('#fb .sol').after(desmosBlock(Object.assign({title: 'See it on the graph'}, q.desmos)));
+      seeMore(q);
       st.grade = g => { const a = {...base, score: g, resp: ($('#ans')||{}).value || '', hesitant: hes()}; record(a); st.grade = null; i++; show(); };
       return;
     }
@@ -753,7 +760,9 @@ function runSession(m, items, label, opts = {}){
       (q.solution ? `<div class="sol"><div class="lbl">Solution</div><div class="md">${qfmt(q, q.solution)}</div></div>` : '') +
       (opts.drill ? bbMiss(m, items[i].c, q, a) : '') +
       `<div class="row" style="margin-top:14px"><button class="btn pri" data-x="next">${i+1 < items.length ? 'Next ▸' : 'See results'} <span class="kbd">↵</span></button></div>`;    if (q.desmos) { const r = $('#fb .row:last-child'); r.parentNode.insertBefore(desmosBlock(Object.assign({title: 'See it on the graph'}, q.desmos)), r); }
+    seeMore(q);
   }
+  function seeMore(q){ const x = extraButtons(q), r = $('#fb .row:last-child'); if (x && r) r.parentNode.insertBefore(x, r); }   // Run it live, See it in 3D
   app().onclick = e => {
     const xo = e.target.closest('[data-xo]'); if (xo) { if (!st.done) xo.parentNode.classList.toggle('gone'); return; }
     const o = e.target.closest('.opt'); if (o && !o.disabled) return pick(+o.dataset.o);

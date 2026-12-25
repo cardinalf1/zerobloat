@@ -73,7 +73,7 @@ Use whichever of these fit the chapter:
 - **Physics:** predict-first on counter-intuitive setups, snap-to-place force and ray diagrams, and numericals that start by listing the givens and converting to SI units.
 - **Chemistry:** reaction steppers, predict-first Le Chatelier shifts, reagent and condition cloze, conversion chains (A -> B -> C).
 - **Biology:** hide-and-reveal labels on diagrams, process flowcharts, "what breaks if X is missing?" predictions, sequence ordering.
-- **Computer Science:** dry-run trace tables linked to highlighted code lines, reorder-the-scrambled-lines problems, output prediction.
+- **Computer Science:** dry-run trace tables linked to highlighted code lines, reorder-the-scrambled-lines problems, output prediction. Every program in the lesson runs: a `run` block with a gap or a bug and `tests`, after a prediction of its output.
 - **Accounts and Commerce:** one transaction changed, every account and statement updates; strict proforma slot-filling.
 - **History and Political Science:** cause -> trigger -> event -> consequence timelines; Point-Evidence-Explain answer builders; chronology sorting.
 - **English:** tap a device to see its effect; weak vs strong thesis comparisons; Claim -> Quote -> Analysis -> Link paragraph builders.
@@ -132,6 +132,8 @@ The app groups every module with the same `board` + `class` + `subject` into one
 | `interactive` | `title`, `height` (px), `html` | **Main tool for diagrams.** A complete HTML document with inline CSS and JS. |
 | `plot` | see below | Built-in function plotter with sliders, no code needed. |
 | `desmos` | `title`, `expressions` [Desmos LaTeX or objects], `bounds`, `height`, `caption` | **Optional.** A live Desmos graph inside the lesson, with sliders, plus a button that opens it in the big Desmos graph in the side panel. See below. |
+| `run` | `lang`: `python` or `java`, `code`, `title`, `task`, `tests`, `solution`, `seconds` | Code the student edits and runs inside the lesson, with optional checks. See "Code that runs". |
+| `scene3d` | `objects`, `params`, `range`, `camera`, `readouts`, `goal`, `mission`, `caption` | A 3D scene they can turn, zoom and change with sliders: vectors, planes, surfaces, solids, molecules, fields. Only data, no code. See "3D scenes". |
 | `mcq` | `stem`, `options`, `answer` (0-based index), `feedback` [one line per option], `solution` | Quick check inside a lesson (not scored). `feedback[i]` shows inline for the picked option; `solution` says why the right one holds. |
 | `image` | `svg` (inline SVG) or `src` (data: URI), `caption` | Static figure only when nothing can move. |
 | `screen` | `title` | Starts a new screen. The app shows a lesson one screen at a time. `title` is a question or takeaway. |
@@ -214,6 +216,52 @@ zeroBloat has Desmos built in: a full graphing calculator and a scientific calcu
 - Any `plot` block also gets an "Open in Desmos" button automatically, and any `plot` or question can carry `"desmos": { "expressions": [...], "bounds": {...} }` to choose exactly what that button (or, for a question, the graph under the solution) shows.
 - Desmos needs each student to add their own free key once (Settings > Desmos). Until then the block shows its expressions as a list and a set-up button, so the lesson must still make sense without it: never put the only explanation inside the graph.
 
+**Buttons: "Run it live" and "See it in 3D" (app 2.5+)**
+Any block and any question can carry `live` (the fields of a `run` block) or `view3d` (the fields of a `scene3d` block), or both. The app adds a button under it that opens the code or the scene right there. On a question the buttons appear after answering, next to the solution. `"button"` changes the words on it (keep it under 30 characters).
+```json
+{ "type": "md", "md": "$\\vec a \\cdot \\vec b = |a||b|\\cos\\theta$ asks how much of **a** goes along **b**.",
+  "view3d": { "button": "See the shadow in 3D", "range": 4, "objects": [
+    { "type": "vector", "to": [3, 0, 0], "label": "b" }, { "type": "vector", "to": [2, 0, 2], "label": "a" },
+    { "type": "angle", "from": [3, 0, 0], "to": [2, 0, 2] } ] },
+  "live": { "lang": "python", "code": "a, b = [2, 0, 2], [3, 0, 0]\nprint(sum(x * y for x, y in zip(a, b)))" } }
+```
+Use a button when the code or the scene is an extra look at something already explained. Use a full `run` or `scene3d` block when it is the lesson.
+
+**Code that runs: `run` (app 2.5+)**
+```json
+{ "type": "run", "lang": "python", "title": "Factorial", "task": "Finish `fact(n)`, then press **Check my code**.",
+  "code": "def fact(n):\n    # your code here\n    return 0\n\nn = int(input(\"n? \"))\nprint(fact(n))\n",
+  "tests": [ { "name": "5!", "input": "5", "expect": "120" }, { "name": "0! is 1", "input": "0", "expect": "1" },
+             { "name": "called from code", "input": "1", "after": "print(fact(6))", "expect": "720" } ],
+  "solution": "def fact(n):\n    return 1 if n < 2 else n * fact(n - 1)\n\nn = int(input(\"n? \"))\nprint(fact(n))\n" }
+```
+- `code` is what they start with. Leave a gap or a bug for them to fix instead of a finished program, and say what to do in `task`. In JSON, line breaks are `\n` and quotes are `\"`.
+- `tests` (up to 12) add **Check my code**. Each runs the program with `input` (what gets typed, one line each) and compares what is printed with `expect`. Prompts are fine: only the end of the output has to match. `after` adds lines to the end of the program (Python), so a function can be tested on its own. `solution` shows after their first try.
+- `seconds` is the time limit, 1 to 30 (default 10). `input()`, `Scanner` and `BufferedReader` work: the student types into the output box.
+- **Python** is 3.14 with its standard library, plus NumPy, pandas, matplotlib, seaborn, SciPy, SymPy, scikit-learn, statsmodels, NetworkX and Pillow. Just `import` them. Charts appear under the code: finish with `plt.show()`. No `pip install`, no internet and no data files, so type small data into the program or use `sklearn.datasets.load_iris()`. `sns.load_dataset()` needs the internet and does not work.
+- The first run downloads Python (6 MB) or Java (4 MB) once, and each library once. Prefer plain Python when a library adds nothing.
+- **Java** is one file with a `main` method, in Java 25 with the usual `java.lang` and `java.util` classes. No files, windows (Swing) or network. Two differences from a normal computer: using `null` or a wrong array index stops the program with the right message, but `catch` can't catch it; and a wrong cast such as `(Integer) obj` goes unnoticed. So don't build a lesson on catching `NullPointerException`, `ArrayIndexOutOfBoundsException` or `ClassCastException`. Dividing by zero, `NumberFormatException`, `ArrayList` and `String` index errors and your own exceptions can be caught as usual.
+- Run every program and every test yourself before handing over, if you can run code. If you can't, read them line by line and say which ones you did not run.
+
+**3D scenes: `scene3d` (app 2.5+)**
+Use one when flat paper hides the idea: vectors in space, planes and lines, surfaces, solids of revolution, magnetic and electric fields, molecule shapes, crystal cells. Don't use 3D for something a flat graph shows just as well, and never for 3D bar or pie charts. `z` points up.
+```json
+{ "type": "scene3d", "title": "a x b, live", "mission": "Turn b until the cross product disappears.", "range": 4, "camera": [32, 22, 1],
+  "params": [ { "id": "k", "label": "Turn b", "min": 0, "max": 180, "step": 5, "value": 70, "unit": "°" } ],
+  "objects": [
+    { "type": "vector", "to": [2, 0, 0], "label": "a" },
+    { "type": "vector", "to": ["2*cos(rad(k))", "2*sin(rad(k))", 0], "label": "b" },
+    { "type": "vector", "to": [0, 0, "4*sin(rad(k))"], "label": "a × b" } ],
+  "readouts": [ { "label": "|a × b|", "expr": "4*abs(sin(rad(k)))" } ],
+  "goal": { "when": "k < 1 || k > 179", "say": "Parallel vectors make no area, so there is no cross product." } }
+```
+- Every number can be a formula in quotes: slider ids, `t`, `+ - * / ^ ( )`, comparisons, `? :`, `&& ||`, and `sin cos tan asin acos atan atan2 sqrt cbrt abs log exp min max pow floor ceil round sign hypot sinh cosh tanh deg rad PI E`. Angles are in radians: write `sin(rad(k))` for degrees. `t` is the seconds since it started, and using it adds a Play button.
+- Objects: `vector` {to, from, components}, `point` {at, size}, `line` {from, to or through, dir; dash}, `plane` {normal with through or d (n·r = d), or u and v}, `surface` {z of `x`, `y`; or x, y, z of `u`, `v` with ranges `"u": [0, "2*PI"]`, `"v"`}, `curve` {x, y, z of `s`; from, to}, `sphere` {at, r}, `box` {at (centre), size}, `cylinder` and `cone` {from, to, r}, `polygon` {points}, `angle` {at, from, to: two directions; r}, `text` {at, text}, `field` {x, y, z of `x`, `y`, `z`; n arrows a side, 2 to 7}, `molecule` {atoms: [{el, at}], bonds: [[0, 1, order]]}.
+- Any object also takes `label` (put live numbers in braces: `"area {2*k}"`), `color` (`"0"` to `"4"` for the theme's colours, or `ok` `bad` `warn` `acc` `muted`), `opacity`, `thick` and `show` (a condition, such as `"k > 3"`).
+- `range` is how far the box reaches: `4` means -4 to 4 every way, or `{"x": [0, 5], "y": [-2, 2], "z": [0, 6]}`. `camera` is [angle round, angle up, zoom]. `axes: false`, `grid: false` and `ticks: false` hide those. `axisLabels: ["x", "y", "z"]`, `spin: true`, `play: false`, `height` 260 to 720 (default 420), `alt` (a sentence for screen readers).
+- Same learning rules as `plot`: a `predict` before it (or an `mcq` right after), one idea, one or two sliders, a `mission`, and a `goal` that tells them when they got there. At most 6 sliders, 80 objects and 8 readouts. A mistake in a scene shows as a message in it, so import the module and look at every scene.
+- Need something these can't do? An `interactive` with `"use3d": true` gets three.js as `THREE`, and `zb.scene3d(element, scene)` with the same fields.
+
 ### Rich questions, levels and groups
 
 All optional. Use them for maths-heavy or passage-based exams (the SAT module does).
@@ -260,6 +308,7 @@ Include every term the syllabus names. ALL-CAPS aliases (MC, TFC) only match in 
 2. Plan chapters and lessons that follow the syllabus order, with ids. Show the teacher the plan in a few lines if they're around; otherwise go ahead.
 3. Write the lessons the section 2 way: concrete situation, then diagram or table, then formal definition; a `screen` block per idea; a `predict` block before each interactive or plot; worked `steps`, then `faded`, then solo practice; `cloze` for every must-learn definition; `basis` for distinctions; `anatomy` for long answers; `chain` for give-reasons; `def`, `trap` and `rule` callouts only. Every syllabus point gets covered.
    **Optional Desmos (app 1.2+):** you can use a `desmos` block for a live Desmos graph in a lesson, or add `"desmos": {"expressions": [...], "bounds": {...}}` to a question so its solution shows the graph. Use it where it helps (inequalities, regressions, families of curves, transformations, "solve it in Desmos" methods). Don't force it.
+   **Live code and 3D (app 2.5+):** for computer science, data, statistics or any method a student should try, add a `run` block or a `live` button (Python or Java, with checks). For anything that lives in space (vectors, planes, solids, fields, molecules), add a `scene3d` block or a `view3d` button. Use them where they teach something, not in every lesson.
 4. Do a voice pass: every non-definition line funny and memorable, every definition and model answer clean exam wording.
 5. Write `mug` cards for everything that must be memorised.
 6. Add PYQs (deduplicated, with sources and model answers), then original questions to fill any gaps (including the cloze, faded-step and interleaved method-picker questions from section 2), each with a how-to-solve method and full solution.
@@ -290,24 +339,30 @@ for c in m['chapters']:
         if s['id'] in sids: err.append(c['id'] + ': duplicate lesson id ' + s['id'])
         sids.add(s['id'])
         for b in s.get('blocks', []):
-            if b.get('type') not in ('md', 'callout', 'table', 'steps', 'interactive', 'plot', 'mcq', 'image', 'screen', 'predict', 'cloze', 'faded', 'sort', 'chain', 'anatomy', 'basis', 'desmos'):
+            if b.get('type') not in ('md', 'callout', 'table', 'steps', 'interactive', 'plot', 'mcq', 'image', 'screen', 'predict', 'cloze', 'faded', 'sort', 'chain', 'anatomy', 'basis', 'desmos', 'run', 'scene3d'):
                 err.append(s['id'] + ': unknown block ' + str(b.get('type')))
         blocks = s.get('blocks', [])
-        if not any(b.get('type') in ('mcq', 'predict', 'cloze', 'sort', 'faded', 'chain') for b in blocks):
+        if not any(b.get('type') in ('mcq', 'predict', 'cloze', 'sort', 'faded', 'chain') or b.get('tests') for b in blocks):
             print('note: lesson with no check in it:', c['id'], s['id'])
         if blocks and blocks[0].get('type') != 'screen':
             print('note: lesson should start with a screen block:', s['id'])
         for i, b in enumerate(blocks):
             if b.get('type') == 'md' and len(re.sub(r'[#*_`|>-]', ' ', b.get('md', '')).split()) > 150:
                 print('note: md block over 150 words, split it:', s['id'], 'block', i)
-            if b.get('type') in ('interactive', 'plot', 'desmos'):
+            if b.get('type') in ('interactive', 'plot', 'desmos', 'scene3d'):
                 near = [blocks[j].get('type') if 0 <= j < len(blocks) else None for j in (i - 1, i + 1)]
                 if 'predict' not in near[:1] and 'mcq' not in near: err.append(s['id'] + ': interactive/plot block ' + str(i) + ' needs a predict block before it or an mcq after it')
+            for r in [b if b.get('type') == 'run' else None, b.get('live')]:
+                if r and (r.get('lang') not in ('python', 'java') or not r.get('code')): err.append(s['id'] + ': run block ' + str(i) + ' needs code, and lang python or java')
+                for t in (r or {}).get('tests', []):
+                    if 'expect' not in t: err.append(s['id'] + ': a test in run block ' + str(i) + ' has no expect')
+            for r in [b if b.get('type') == 'scene3d' else None, b.get('view3d')]:
+                if r is not None and not r.get('objects'): err.append(s['id'] + ': scene3d block ' + str(i) + ' has no objects')
             if b.get('type') in ('mcq', 'predict') and len(b.get('feedback') or []) != len(b.get('options') or []):
                 err.append(s['id'] + ': block ' + str(i) + ' needs one feedback line per option')
             if b.get('type') == 'cloze' and '[[' not in b.get('text', ''):
                 err.append(s['id'] + ': cloze block ' + str(i) + ' has no [[keywords]]')
-        if not any(b.get('type') in ('interactive', 'plot', 'steps', 'desmos') for b in s.get('blocks', [])):
+        if not any(b.get('type') in ('interactive', 'plot', 'steps', 'desmos', 'run', 'scene3d') for b in s.get('blocks', [])):
             print('note: lesson with nothing to play with:', c['id'], s['id'])
     for q in c.get('questions', []):
         if q['id'] in qids: err.append('duplicate question id ' + q['id'])

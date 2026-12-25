@@ -260,9 +260,9 @@ const tcDraft = () => (TC.drafts || {})[TC.id];
 const tcKeep = () => DB.set(AK('drafts'), TC.drafts);
 const tcBlank = () => { const d = new Date(Date.now() + 3 * DAY); d.setHours(20, 0, 0, 0); return {kind: 'homework', title: '', note: '', due: tcLocal(d), opens: '', limit: 30, auto: true, items: [], lessons: [], src: '', ch: ''}; };
 const TC_BLOCKS = ['md', 'text', 'table', 'plot', 'image', 'svg'];
-const tcFits = (q, kind) => ['mcq', 'numerical', 'numeric', 'short', 'long'].includes(q.kind) && q.stem && (q.kind !== 'mcq' || (Array.isArray(q.options) && q.options.length > 1 && q.options.length < 9 && typeof q.answer === 'number')) && (kind === 'homework' || !kind || (q.blocks || []).every(b => TC_BLOCKS.includes(b.type)));
+const tcFits = (q, kind) => ['mcq', 'numerical', 'numeric', 'short', 'long'].includes(q.kind) && q.stem && (q.kind !== 'mcq' || (Array.isArray(q.options) && q.options.length > 1 && q.options.length < 9 && typeof q.answer === 'number')) && (kind === 'homework' || !kind || (q.blocks || []).every(b => TC_BLOCKS.includes(b.type) && !b.live && !b.view3d));
 function tcItem(m, c, q){
-  const o = {}; ['id', 'kind', 'stem', 'options', 'answer', 'accepted', 'tolerance', 'unit', 'solution', 'feedback', 'passage', 'fmt', 'level', 'blocks', 'source', 'slowMs', 'expected_latency_ms', 'desmos'].forEach(k => { if (q[k] !== undefined && q[k] !== null) o[k] = q[k]; });
+  const o = {}; ['id', 'kind', 'stem', 'options', 'answer', 'accepted', 'tolerance', 'unit', 'solution', 'feedback', 'passage', 'fmt', 'level', 'blocks', 'source', 'slowMs', 'expected_latency_ms', 'desmos', 'live', 'view3d'].forEach(k => { if (q[k] !== undefined && q[k] !== null) o[k] = q[k]; });
   o.marks = Math.min(100, Math.max(.25, +q.marks || 1)); if (o.fmt !== 'html') delete o.fmt;
   return {q: o, topic: String(c.title || '').slice(0, 140), ct: String(c.title || '').slice(0, 140), mid: c._mid || m.id, cid: c._cid || c.id, math: bbOn(m) && bbSec(c) === 'math', ...(q.full || /^cb-/.test(q.id) ? {full: true} : {})};
 }

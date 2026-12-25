@@ -1,7 +1,7 @@
 /* The code runner's worker. It runs inside a Web Worker, inside a sandboxed frame with no origin (see src/run.js), so code here has
    no page, no storage, no account and no network. It is embedded as text; keep it free of the closing script tag.
    App -> worker: {files} once, then {run: {lang, code, inputs, eof, seed}}.
-   Worker -> app: {t: 'ready'} {t: 'stage', s} {t: 'out', k: 'out'|'err'|'in', s} {t: 'pic', b, s} {t: 'need'} {t: 'flood'} {t: 'done', ok, ms}
+   Worker -> app: {t: 'ready'} {t: 'stage', s} {t: 'out', k: 'out'|'err'|'in', s} {t: 'pic', b, s} {t: 'need'} {t: 'flood'} {t: 'late'} {t: 'done', ok, ms}
    Python libraries: {t: 'want', names} asks the app for libraries by name; it answers {libs: {file: bytes}} or {libs: null, why}.
    Asking for input: there is no way to pause a program here, so when it wants a line that hasn't been typed yet the run ends with 'need',
    and the app runs it again from the top with the new line added. Random numbers use the same seed each time, so nothing changes on the way. */
@@ -155,6 +155,21 @@
   /* ---------- Java: javac and TeaVM ---------- */
   // same length, with the insides of comments and strings blanked, so braces and names in them don't count
   function bare(s){ return s.replace(/\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*|"""[\s\S]*?(?:"""|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?/g, function(m){ return m.replace(/[^\n]/g, ' '); }); }
+  // Every loop checks the clock now and then, so an endless one ends by itself. Browsers can stop a busy worker from outside, but Safari
+  // sometimes freezes while it does. Nothing moves to another line, so error lines stay right.
+  function ticks(code){
+    var b = bare(code), put = [], re = /\b(while|for|do)\b/g, m, T = 'ZbIn.t();';
+    while ((m = re.exec(b))) {
+      var i = re.lastIndex, d = 0;
+      if (m[1] !== 'do') { while (/\s/.test(b[i])) i++; if (b[i] !== '(') continue; do { if (b[i] === '(') d++; else if (b[i] === ')') d--; i++; } while (d && i < b.length); if (d) continue; }
+      while (/\s/.test(b[i])) i++;
+      if (b[i] === '{') { put.push([i + 1, T]); continue; }
+      if (m[1] === 'do' || /[;}]\s*$/.test(b.slice(0, m.index)) && b[i] === ';' || /^(?:if|for|while|do|try|switch|synchronized|return|break|continue|throw|yield)\b/.test(b.slice(i, i + 13))) continue;   // "} while (x);" ends a do loop
+      var e = i; for (d = 0; e < b.length && !(b[e] === ';' && !d); e++) { if (/[({\[]/.test(b[e])) d++; else if (/[)}\]]/.test(b[e])) d--; if (d < 0) break; }
+      if (b[e] === ';' && !d) put.push([i, '{' + T], [e + 1, '}']);
+    }
+    put.map(function(p, k){ return [p[0], k, p[1]]; }).sort(function(x, y){ return y[0] - x[0] || y[1] - x[1]; }).forEach(function(p){ code = code.slice(0, p[0]) + p[2] + code.slice(p[0]); }); return code;
+  }
   function plan(code){   // where to start, what the file is called, and the source with System.in pointed at ZbIn
     var b = bare(code), pk = /^\s*(?:@[\w.]+\s*)*package\s+[\w.\s]+;/.exec(b);
     if (pk) { var gap = b.slice(0, pk[0].length).replace(/[^\n]/g, ' '); b = gap + b.slice(gap.length); code = code.slice(0, gap.length).replace(/[^\n]/g, ' ') + code.slice(gap.length); }
@@ -170,14 +185,14 @@
     // System.in and Scanner become the versions below, unless the program has a Scanner of its own
     var own = types.some(function(t){ return t.name === 'Scanner'; }), out = '', at = 0, re = own ? /\bSystem\s*\.\s*in\b/g : /\bSystem\s*\.\s*in\b|\bimport\s+java\s*\.\s*util\s*\.\s*Scanner\s*;|(?:\bjava\s*\.\s*util\s*\.\s*)?\bScanner\b/g;
     while ((m = re.exec(b))) { out += code.slice(at, m.index) + (/^System/.test(m[0]) ? 'ZbIn.IN' : /^import/.test(m[0]) ? '' : 'ZbScanner') + m[0].replace(/[^\n]/g, ''); at = m.index + m[0].length; }
-    out += code.slice(at);
+    out = ticks(out + code.slice(at));
     if (loose) return {code: out, file: 'Main.java', main: 'Main', direct: true};
     if (!go) return {error: types.length ? 'There is no main method, so there is nowhere to start. Add this inside your class:\n\n    public static void main(String[] args) {\n        // call your methods here\n    }\n' : 'Put your code in a class with a main method:\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello");\n    }\n}\n'};
     return {code: out, file: (pub || go).name + '.java', main: go.name, call: (go.main.st ? go.name : 'new ' + go.name + '()') + '.main(' + (go.main.args ? 'new String[0]' : '') + ')'};
   }
   // reads one typed line at a time, so Scanner and BufferedReader never ask for a line before the program needs it
   var ZBIN = 'final class ZbIn extends java.io.InputStream { static final java.io.InputStream IN = new ZbIn(System.in); private final java.io.InputStream in; private ZbIn(java.io.InputStream i) { in = i; }\n' +
-    ' public int read() throws java.io.IOException { return in.read(); }\n public int available() { return 0; }\n' +
+    ' private static int n; static void t() { if ((++n & 16383) == 0) { System.err.print((char) 31); System.err.flush(); } }\n public int read() throws java.io.IOException { return in.read(); }\n public int available() { return 0; }\n' +
     ' public int read(byte[] b, int o, int n) throws java.io.IOException { if (n == 0) return 0; int c = in.read(); if (c < 0) return -1; int k = 0; while (true) { b[o + k++] = (byte) c; if (c == 10 || k >= n) return k; c = in.read(); if (c < 0) return k; } } }\n';
   // TeaVM's own Scanner reads everything there is before it gives back the first number, so nothing could be asked in between
   var ZBSCAN = `import java.util.*; import java.util.regex.*;
@@ -244,21 +259,22 @@ class ZbScanner implements Iterator<String>, java.io.Closeable {
     return async function(r){
       post('stage', {s: 'build'}); var b = build(r); if (b.error) return fail(b.error);
       Math.random = seeded(r.seed); var ok = true, bytes = [], enc = new TextEncoder(), ended = false, app = null;
-      var none = function(){ throw new Error('Files and pictures are not available here.'); };
+      late = false; var until = Infinity, none = function(){ throw new Error('Files and pictures are not available here.'); };
       try {
         app = await rt.load(b.wasm, {stackDeobfuscator: {enabled: true, infoLocation: 'embedded', path: base + 'deobfuscator.wasm'}, installImports: function(o){
           var k = o.teavmConsole = o.teavmConsole || {};
           k.readStdin = function(){ if (!bytes.length) { var s = line(); if (s == null) return -1; bytes = Array.from(enc.encode(s + '\n')); } return bytes.shift(); };
           var halt = function(){ if (total > MAX) throw new Error('stopped'); };   // ends a printing loop from the inside, because Safari is slow to stop a busy worker
           k.putcharStdout = function(ch){ halt(); emit('out', String.fromCharCode(ch & 65535)); };
-          k.putcharStderr = function(ch){ halt(); if (ch === 30) ok = false; else emit('err', String.fromCharCode(ch & 65535)); };
+          k.putcharStderr = function(ch){ if (ch === 31) { if (performance.now() > until) { late = true; throw new Error('out of time'); } return; } halt(); if (ch === 30) ok = false; else emit('err', String.fromCharCode(ch & 65535)); };
           o.teavmFile = new Proxy({}, {get: function(){ return none; }, has: function(){ return true; }});
         }});
         post('stage', {s: 'run'});
+        until = performance.now() + (r.limit || 10000);
         app.exports.main([], function(){ ended = true; });
         while (!ended) { var stop = app.instance.exports.teavm_stopped; if (typeof stop === 'function' && stop()) break; flush(); await new Promise(function(f){ setTimeout(f, 4); }); }
       } catch(e) {
-        ok = false; var msg = String(e && e.message || e), T = TRAPS.find(function(t){ return t[0].test(msg); }), where = '';
+        ok = false; if (late) return false; var msg = String(e && e.message || e), T = TRAPS.find(function(t){ return t[0].test(msg); }), where = '';
         try { var at = [], re = /wasm-function\[\d+\]:0x([0-9a-f]+)/g, m; while ((m = re.exec(e.stack || ''))) at.push(parseInt(m[1], 16));
           var D = undo && app && at.length ? undo.createForModule(app.module) : null, n = 0, mine = function(f){ return (f.file === b.file || f.fileName === b.file) && (f.line || f.lineNumber) > 0; };
           for (var i = 0; D && i < at.length && n < 12; i++) {
@@ -274,7 +290,7 @@ class ZbScanner implements Iterator<String>, java.io.Closeable {
     };
   }
 
-  var busy = Promise.resolve(), libs = null, answer = null;
+  var late = false, busy = Promise.resolve(), libs = null, answer = null;
   self.onmessage = function(e){
     var d = e.data || {};
     if ('libs' in d && !d.files) { if (answer) { var f = answer; answer = null; f(d); } return; }
@@ -282,7 +298,7 @@ class ZbScanner implements Iterator<String>, java.io.Closeable {
     if (d.run) busy = busy.then(async function(){
       start(d.run); var ok = false, t = performance.now();
       try { ok = await eng(d.run); } catch(x) { emit('err', String(x && x.message || x) + '\n'); }
-      flush(); post('done', {ok: !!ok && !inp.need, need: inp.need, ms: Math.round(performance.now() - t)});
+      if (late) post('late'); flush(); post('done', {ok: !!ok && !inp.need, need: inp.need, ms: Math.round(performance.now() - t)});
     });
   };
 })();

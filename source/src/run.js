@@ -60,7 +60,8 @@ const Runner = (() => {
     if (d.t === 'ready') l.ready();
     else if (d.t === 'broken') { l.why = s; l.fail(new Error(s)); kill('broken'); }
     else if (!l.end) return;
-    else if (d.t === 'stage') { if (l.started) return; if (d.s === 'run') { l.on.stage('Running…'); time(l, l.limit); l.started = true; } else { l.on.stage(d.s === 'libs' ? 'Loading the libraries…' : 'Building…'); if (d.s === 'libs') time(l, 120000); } }
+    else if (d.t === 'stage') { if (l.started) return; if (d.s === 'run') { l.on.stage('Running…'); time(l, l.limit + (l.lang === 'java' ? 1500 : 0)); l.started = true;   // Java programs watch the clock themselves
+      } else { l.on.stage(d.s === 'libs' ? 'Loading the libraries…' : 'Building…'); if (d.s === 'libs') time(l, 120000); } }
     else if (d.t === 'want') {   // before the program starts, once per run; the clock waits for the download
       if (l.started || l.asked) return; l.asked = true; clearTimeout(l.clock);
       library(l, d.names).then(libs => ({libs}), x => { l.why = x.message; return {libs: null, why: x.message}; }).then(a => { if (live !== l || !l.end) return; if (!a.libs) return kill('broken'); time(l, 120000); e.source.postMessage(a, '*'); });
@@ -68,8 +69,9 @@ const Runner = (() => {
     else if (d.t === 'pic') { const p = ++l.pics <= 20 && l.on.pic && png(d.b); if (p) l.on.pic(p, s.slice(0, 300), d.x === 1.6 ? 1.6 : 1); }
     else if (d.t === 'out') { l.size += s.length; if (l.size > 210000) return kill('flood'); l.on.out(d.k === 'err' ? 'err' : d.k === 'in' ? 'in' : 'out', s); }
     else if (d.t === 'flood') kill('flood');
+    else if (d.t === 'late') l.late = true;
     else if (d.t === 'need') { if (l.need) return; l.need = true; time(l, 1500); }   // it should wind up by itself; a loop that swallows the end of input gets cut off
-    else if (d.t === 'done') { const end = l.end; l.end = null; clearTimeout(l.clock); end({end: l.need ? 'need' : 'done', ok: !!d.ok && !l.need, ms: +d.ms || 0}); }
+    else if (d.t === 'done') { const end = l.end; l.end = null; clearTimeout(l.clock); end({end: l.need ? 'need' : l.late ? 'time' : 'done', ok: !!d.ok && !l.need && !l.late, ms: +d.ms || 0}); }
   });
   const time = (l, ms) => { clearTimeout(l.clock); l.clock = setTimeout(() => { if (live === l) kill(l.need ? 'need' : gone(l) ? 'memory' : 'time'); }, ms); };
   const gone = l => performance.now() - l.beat > 6000;   // the frame says it's alive every second, unless the browser has killed it (a program that ate all the memory can do that)
@@ -92,8 +94,8 @@ const Runner = (() => {
     if (live && live.end) kill();   // one program at a time
     let l; try { l = await open(owner, lang, on.stage); } catch(e) { return {end: e.message === 'Stopped.' ? 'stopped' : 'broken', ok: false, why: e.message}; }
     if (live !== l) return {end: 'stopped', ok: false};
-    return new Promise(res => { l.end = res; l.on = on; l.size = 0; l.pics = 0; l.need = l.started = l.asked = false; l.limit = Math.max(1, Math.min(30, +job.seconds || 10)) * 1000; time(l, 60000);
-      l.frame.contentWindow.postMessage({run: {lang, code: String(job.code), inputs: (job.inputs || []).map(String), eof: !!job.eof, seed: job.seed >>> 0}}, '*'); });
+    return new Promise(res => { l.end = res; l.on = on; l.size = 0; l.pics = 0; l.need = l.started = l.asked = l.late = false; l.limit = Math.max(1, Math.min(30, +job.seconds || 10)) * 1000; time(l, 60000);
+      l.frame.contentWindow.postMessage({run: {lang, code: String(job.code), inputs: (job.inputs || []).map(String), eof: !!job.eof, seed: job.seed >>> 0, limit: l.limit}}, '*'); });
   }
   addEventListener('hashchange', () => setTimeout(() => { if (live && !live.owner.isConnected) kill(); }, 200));
   const have = async lang => { const m = RUN_META[lang], k = m && await DB.get('run:' + lang), el = document.getElementById('zb-run-' + lang); return !!(k && k.sha === m.sha) || !!(el && el.textContent.trim().length > 100); };

@@ -41,7 +41,7 @@ const Tr = (() => {
       const buf = await engineKept(); if (!buf) throw err('', 'need');
       const u = URL.createObjectURL(new Blob([document.getElementById('zb-trbox').textContent], {type: 'text/javascript'})), my = w = new Worker(u); URL.revokeObjectURL(u);
       my.onmessage = e => { const x = wait.get(e.data.id); if (!x) return; wait.delete(e.data.id); e.data.ok ? x.ok(e.data.s) : x.no(new Error(e.data.s)); };
-      my.onerror = () => { if (w === my) { wait.forEach(x => x.no(new Error('worker'))); stop(); } };
+      my.onerror = e => { if (w === my) { wait.forEach(x => x.no(new Error('worker: ' + (e.message || 'did not start')))); stop(); } };
       await ask({engine: buf});
     }
     if (loaded !== pair) { const files = await DB.get('tr:' + pair); if (!files) throw err('', 'need'); loaded = ''; await ask({load: pair, files}); loaded = pair; }

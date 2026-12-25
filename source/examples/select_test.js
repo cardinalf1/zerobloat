@@ -8,7 +8,7 @@ let bad = 0; const ok = (n, v, info = '') => { console.log((v ? 'ok   ' : 'FAIL 
 const phone = {viewport: {width: 360, height: 740}, hasTouch: true, isMobile: true, deviceScaleFactor: 2};
 async function open(b, o = {}){
   const cx = await b.newContext({viewport: {width: 1280, height: 860}, ...(BR === 'chromium' ? {permissions: ['clipboard-read', 'clipboard-write']} : {}), ...o}), p = await cx.newPage(); p.setDefaultTimeout(20000); p.errs = []; p.got = []; p.mode = 'ok';
-  p.on('pageerror', e => p.errs.push(e.message));
+  p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'error' && /translate/.test(m.text()) && console.log('      console:', m.text().slice(0, 500)));
   await cx.route('https://zerobloat.cardinalsystems.org/tr/**', async r => { const f = new URL(r.request().url()).pathname.split('/').pop(); p.got.push(f); if (p.mode === 'off') return r.abort(); const at = f === 'engine.zbrun' ? ENGINE : path.join(LANGS, f); if (!fs.existsSync(at)) return r.fulfill({status: 404}); let body = fs.readFileSync(at); if (p.mode === 'broken') { body = Buffer.from(body); body[body.length >> 1] ^= 255; } r.fulfill({body, headers: {'access-control-allow-origin': '*'}}); });
   await p.goto('file://' + path.resolve(APP)); await p.waitForFunction('window.__zb && __zb.modules().length');
   p.bub = () => p.evaluate(() => { const b = document.querySelector('.selbub'); return b.hidden ? null : [...b.children].map(x => x.textContent).join(' '); });

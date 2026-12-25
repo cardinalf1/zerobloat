@@ -2464,20 +2464,24 @@ function fmtSyllabus(text){
 
 /* ---------- views ---------- */
 const LOGO = `<h1 class="zlogo big" aria-label="zeroBloat"><span class="z1">zero</span><span class="z2">Bloat</span><span class="zc" aria-hidden="true"></span></h1>`;
+/* completion = lessons read, nothing else (Raghav, 2.8.1): drills, questions and mug cards count in stats and mastery, never here.
+   null for a chapter with no lessons, so a drill-only chapter can't show as done. */
+function chapterDone(m, c){ return c.submodules.length ? chapterReadFrac(m, c) : null; }
+function subjDone(m){ let n = 0, r = 0; m.chapters.forEach(c => { n += c.submodules.length; r += c.submodules.filter(x => P.read[ck(m,c)+'/'+x.id]).length; }); return n ? r / n : 0; }
 function subjMastery(m){ const ms = m.chapters.map(c => chapterMastery(m, c).overall); return ms.length ? ms.reduce((a,b)=>a+b,0)/ms.length : 0; }
 function nextLesson(m){ for (const c of m.chapters) for (const s of c.submodules) if (!P.read[ck(m,c)+'/'+s.id]) return {c, s}; return null; }
 /* viewHome and viewSettings live in home.js */
 function viewModule(m){
   crumbs([['Library','#/'],[modTitle(m)]]);
-  const ov = subjMastery(m), nx = nextLesson(m);
-  let h = modHeader(m) + `<div class="subj-sum"><div class="bar"><i style="width:${pct(ov,1)}%"></i></div><span class="small muted">${pct(ov,1)}% there · ${m.chapters.length} chapters</span><span class="spacer"></span>${nx ? `<a class="btn sm pri" href="#/m/${m.id}/c/${nx.c.id}/${nx.s.id}">Continue: ${esc(nx.s.title)} ▸</a>` : ''}</div>` + moduleTabs(m, '');
+  const ov = subjDone(m), nx = nextLesson(m);
+  let h = modHeader(m) + `<div class="subj-sum"><div class="bar"><i style="width:${pct(ov,1)}%"></i></div><span class="small muted">${pct(ov,1)}% of lessons read · ${m.chapters.length} chapters</span><span class="spacer"></span>${nx ? `<a class="btn sm pri" href="#/m/${m.id}/c/${nx.c.id}/${nx.s.id}">Continue: ${esc(nx.s.title)} ▸</a>` : ''}</div>` + moduleTabs(m, '');
   h += chapGroups(m).map(g => (g.name ? `<h2 class="chgroup">${esc(g.name)}</h2>` : '') + `<div class="grid">` + g.list.map(([c, i]) => {
     const ms = chapterMastery(m, c), pr = c.priority || (m.priorities||[]).find(p => p.chapter === c.id)?.level;
     return `<a class="card" style="--cc:${chapColor(i)}" href="#/m/${m.id}/c/${c.id}"><div class="row" style="align-items:flex-start"><span class="cnum">${String(i+1).padStart(2,'0')}</span><span class="spacer"></span>${pr?`<span class="pill ${esc(pr)}">${esc(pr)}</span>`:''}${c.marks?`<span class="pill">${c.marks} mark${c.marks == 1 ? '' : 's'}</span>`:''}</div>
       <h3 style="margin-top:14px;font-size:18px">${esc(c.title)}</h3>
       <div class="small muted">${c.submodules.length} lessons · ${c.mug.length} mug cards${c.questions.length ? ` · ${c.questions.length} Qs` : ''}</div>
-      <div class="bar" style="margin-top:12px"><i style="width:${pct(ms.overall,1)}%"></i></div>
-      <div class="small dim" style="margin-top:6px">Read ${pct(ms.read,1)}%${ms.mug!=null?` · Mug ${pct(ms.mug,1)}%`:''}${ms.total ? ` · Qs ${ms.seen}/${ms.total}` : ''}</div></a>`;
+      <div class="bar" style="margin-top:12px"><i style="width:${pct(chapterDone(m, c) || 0,1)}%"></i></div>
+      <div class="small dim" style="margin-top:6px">${c.submodules.length ? `Read ${pct(ms.read,1)}%` : 'No lessons'}${ms.mug!=null?` · Mug ${pct(ms.mug,1)}%`:''}${ms.total ? ` · Qs ${ms.seen}/${ms.total}` : ''}</div></a>`;
   }).join('') + '</div>').join('');
   if (m._notes && m._notes.length) h += m._notes.map(n => `<details class="about"><summary>Study notes · ${esc(n.title)}</summary><div class="md">${md(n.md)}</div></details>`).join('');
   app().innerHTML = h;
@@ -5257,7 +5261,7 @@ function bbUpNext(m){
   if (due.length) out.push({go: () => bbStart(m, shuffle(due.slice(0, 20)), 'review'), t: `Review ${Math.min(20, due.length)} question${due.length > 1 ? 's' : ''}`, s: `${due.length} due: wrong, shaky, or about to be forgotten.`, b: 'Start'});
   // a skill under 60% with a lesson you haven't read
   const gap = weak.find(w => w.k / w.n < .6 && w.c.submodules.some(s => !P.read[ck(m, w.c) + '/' + s.id]));
-  if (gap) { const s = bbLesson(m, gap.c); out.push({go: go(`c/${gap.c.id}/${s.id}`), t: `Learn: ${gap.c.title}`, s: `You're at ${pct(gap.k, gap.n)}% there. Next lesson: ${s.title}.`, b: 'Open'}); }
+  if (gap) { const s = bbLesson(m, gap.c); out.push({go: go(`c/${gap.c.id}/${s.id}`), t: `Learn: ${gap.c.title}`, s: `You get ${pct(gap.k, gap.n)}% of these right. Next lesson: ${s.title}.`, b: 'Open'}); }
   const last = btTests(m).find(t => t.report);
   if (!live && atts.length >= 60 && (!last || Date.now() - last.rec.startedAt > 14 * DAY)) out.push({go: go('bb/test'), t: 'Take a test', s: last ? 'It\'s been two weeks since the last one.' : 'You\'ve done enough drills to see where you stand.', b: 'Pick one'});
   if (weak.length >= BB_WEAK) out.push({go: () => bbStart(m, bbWeakSet(m, 10).items, 'weakest skills'), t: 'Work on your weakest skills', s: weak.slice(0, BB_WEAK).map(s => s.c.title).join(', '), b: 'Start'});
@@ -7312,7 +7316,7 @@ function todayCard(subs){
 }
 function spine(m){
   const n = m.chapters.length || 1;
-  return `<div class="spine" aria-hidden="true">${m.chapters.map((c, i) => `<i style="--cc:${chapColor(i)};--f:${pct(chapterMastery(m, c).overall, 1)}%"></i>`).join('')}</div>`;
+  return `<div class="spine" aria-hidden="true">${m.chapters.map((c, i) => `<i style="--cc:${chapColor(i)};--f:${pct(chapterDone(m, c) || 0, 1)}%"></i>`).join('')}</div>`;
 }
 function viewHome(){
   crumbs([['Library']]);
@@ -7331,11 +7335,11 @@ function viewHome(){
   subs.forEach(m => { const k = [m.board, clsName(m.class)].filter(Boolean).join(' · ') || 'Other'; (byClass[k] = byClass[k] || []).push(m); });
   Object.entries(byClass).forEach(([k, list]) => {
     h += `<div class="shelf"><h2 class="shelf-h">${esc(k)}</h2><div class="subjects">` + list.map(m => {
-      const ov = subjMastery(m), nx = nextLesson(m), qn = m.chapters.reduce((s,c) => s + c.questions.length, 0);
+      const ov = subjDone(m), nx = nextLesson(m), qn = m.chapters.reduce((s,c) => s + c.questions.length, 0);
       return `<article class="subj">${spine(m)}<div class="subj-b"><a class="subj-main" href="#/m/${esc(m.id)}"><h3>${esc(m.subject)}</h3>
         <div class="small muted">${m.chapters.length} chapter${m.chapters.length === 1 ? '' : 's'}, ${qn || !bbOn(m) ? `${qn} questions` : `${m.chapters.reduce((s, c) => s + c.submodules.length, 0)} lessons`}${m._mods.length > 1 ? `, ${m._mods.length} packs` : ''}</div></a>
         <div class="subj-pct"><div class="bar"><i style="width:${pct(ov,1)}%"></i></div><span class="mono small">${pct(ov,1)}%</span></div>
-        <ol class="subj-ch fscroll">${m.chapters.map((c, i) => { const cm = chapterMastery(m, c).overall; return `<li style="--cc:${chapColor(i)}"><a href="#/m/${esc(m.id)}/c/${esc(c.id)}"><span class="cdot"></span>${esc(c.title)}<span class="spacer"></span><span class="mono small dim">${pct(cm,1)}%</span></a></li>`; }).join('')}</ol>
+        <ol class="subj-ch fscroll">${m.chapters.map((c, i) => { const cm = chapterDone(m, c); return `<li style="--cc:${chapColor(i)}"><a href="#/m/${esc(m.id)}/c/${esc(c.id)}"><span class="cdot"></span>${esc(c.title)}<span class="spacer"></span><span class="mono small dim">${cm == null ? '' : pct(cm,1) + '%'}</span></a></li>`; }).join('')}</ol>
         ${nx ? `<a class="btn sm pri" href="#/m/${esc(m.id)}/c/${esc(nx.c.id)}/${esc(nx.s.id)}">Continue: ${esc(nx.s.title)} ▸</a>` : `<a class="btn sm" href="#/m/${esc(m.id)}/practice">Everything read. Go practise ▸</a>`}</div></article>`;
     }).join('') + '</div></div>';
   });

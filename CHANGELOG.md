@@ -10,6 +10,11 @@ The app shows its version at the bottom of the home page and writes it into ever
 ## 2.9.0 (PR 20)
 - The Translate tab has a Google Translate link when you're online. It opens Google's website with the text and language filled in. Nothing is sent to Google unless you press it.
 
+## 2.8.1 (PR 21, 64d1f86)
+- Completion counts lessons read and nothing else. The % on the home page, the subject page, each chapter card and the coloured spine used to mix in drills, practice questions and mug cards, so doing drills made a chapter look done. Drills still count in stats, mastery and "What to study first".
+- A chapter with no lessons shows "No lessons" instead of looking complete.
+- The Blackbook "Learn" suggestion says how often you get that skill right, instead of calling it "% there".
+
 ## 2.8.0 (PR 17, 38c46a5)
 - Highlight any text and a bubble comes up, in the iPhone's order: Copy, Look up, Translate, Search, Wikipedia. Cut and Paste join where you can type. On a phone it sits below the text, clear of the phone's own menu.
 - Translate on your own device: Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Urdu, French, Spanish and German. Hindi, French, Spanish and German also go back into English. Each language is one download of 15 to 28 MB, then it works with no internet and nothing you translate is sent anywhere.

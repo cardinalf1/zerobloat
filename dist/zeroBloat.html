@@ -1955,7 +1955,7 @@ onmessage = e => { const d = e.data; line = line.then(async () => {
 <script>/* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.8.1';
+const APP_VERSION = '2.9.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -5659,7 +5659,8 @@ const RUN_LANG = {python: {name: 'Python', file: 'main.py'}, java: {name: 'Java'
 const RUN_META = embedded('zb-run') || {};
 const Runner = (() => {
   const CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src blob:";
-  const BOX = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${CSP}"><script>var w;setInterval(function(){parent.postMessage({zbrun:{t:'beat'}},'*')},1000);onmessage=function(e){if(e.source!==parent)return;if(e.data.quit)return w&&w.terminate();if(w)return w.postMessage(e.data);w=new Worker(URL.createObjectURL(new Blob([e.data.box],{type:'text/javascript'})));w.onmessage=function(m){parent.postMessage({zbrun:m.data},'*')};w.onerror=function(x){parent.postMessage({zbrun:{t:'broken',s:String(x.message||'The worker could not start.')}},'*')}}<\/script>`;
+  // the frame counts messages itself: Chrome runs all sandboxed frames in one process, so a program that floods this one would leave every 3D scene and interactive blank
+  const BOX = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${CSP}"><script>var w,n=0;setInterval(function(){parent.postMessage({zbrun:{t:'beat'}},'*')},1000);onmessage=function(e){if(e.source!==parent)return;if(e.data.quit)return w&&w.terminate();if(w){n=0;return w.postMessage(e.data)}w=new Worker(URL.createObjectURL(new Blob([e.data.box],{type:'text/javascript'})));w.onmessage=function(m){if(++n>20000){w.onmessage=null;w.terminate();return parent.postMessage({zbrun:{t:'flood'}},'*')}parent.postMessage({zbrun:m.data},'*')};w.onerror=function(x){parent.postMessage({zbrun:{t:'broken',s:String(x.message||'The worker could not start.')}},'*')}}<\/script>`;
   let live = null;
   const mb = n => (n / 1e6).toFixed(n < 1e6 ? 1 : 0) + ' MB';
   const hex = async buf => { if (!crypto.subtle) throw new Error('This browser can\'t check the download, so it was not used. Try the website, or a newer browser.'); return [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join(''); };
@@ -6983,17 +6984,19 @@ async function trPage(pb, arg){
   }
   async function footer(){
     const kept = []; for (const k of codes) for (const p of Object.keys(Tr.langs[k].pairs)) if (await Tr.have(p)) kept.push([p, p.startsWith('en-') ? Tr.langs[k].name : Tr.langs[k].name + ' to English']);
-    if (!alive()) return; foot.innerHTML = `<p>Translated on this device, so your text isn't sent anywhere. It gets things wrong sometimes, exam terms most of all.</p>` + (kept.length ? `<details><summary>Downloaded languages</summary>${kept.map(([p, n]) => `<div class="row"><span>${esc(n)}</span><button type="button" class="btn sm ghost" data-rm="${p}" aria-label="Remove ${esc(n)}">Remove</button></div>`).join('')}</details>` : '');
+    if (!alive()) return; foot.innerHTML = `<p>Translated on this device, so your text isn't sent anywhere. It gets things wrong sometimes, exam terms most of all. Google Translate is often better, but it opens Google's website and sends it the text.</p>` + (kept.length ? `<details><summary>Downloaded languages</summary>${kept.map(([p, n]) => `<div class="row"><span>${esc(n)}</span><button type="button" class="btn sm ghost" data-rm="${p}" aria-label="Remove ${esc(n)}">Remove</button></div>`).join('')}</details>` : '');
   }
+  // no free translation service fits (they want a card, or keep what's sent), but anyone can open Google's own page with the text filled in. Nothing goes there until the link is pressed
+  const google = t => { const u = `https://translate.google.com/?sl=${back ? lang : 'en'}&tl=${back ? 'en' : lang}&op=translate&text=${encodeURIComponent(t)}`; return t && Net.online && u.length < 7000 ? `<a class="btn sm" data-gt href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="Opens Google's website and sends it this text">Google Translate ↗</a>` : ''; };
   async function go(){
     const my = ++seq, p = pair(), t = inp.value.trim(), mine = () => my === seq && alive();
     if (Tr.busy(p)) return fetching(p);
     if (!await Tr.have(p)) { const s = await Tr.size(p); if (!mine()) return;
-      out.innerHTML = `<div class="trneed"><b>${esc(back ? name() + ' to English' : name())} is a one-time download (${s}).</b><p>After that it works with no internet.</p><button type="button" class="btn pri" data-get>Download ${esc(name())}</button></div>`; return; }
+      out.innerHTML = `<div class="trneed"><b>${esc(back ? name() + ' to English' : name())} is a one-time download (${s}).</b><p>After that it works with no internet.</p><button type="button" class="btn pri" data-get>Download ${esc(name())}</button> ${google(t)}</div>`; return; }
     if (!mine()) return; if (!t) { out.innerHTML = ''; return; }
     out.innerHTML = '<div class="muted small">Translating…</div>';
     try { const s = await Tr.run(p, t); if (!mine()) return;
-      out.innerHTML = `<div class="trres" lang="${back ? 'en' : lang}" dir="${!back && lang === 'ur' ? 'rtl' : 'ltr'}"></div><button type="button" class="btn sm" data-cp>Copy</button>`; $('.trres', out).textContent = s; }
+      out.innerHTML = `<div class="trres" lang="${back ? 'en' : lang}" dir="${!back && lang === 'ur' ? 'rtl' : 'ltr'}"></div><div class="row"><button type="button" class="btn sm" data-cp>Copy</button>${google(t)}</div>`; $('.trres', out).textContent = s; }
     catch(e) { if (!mine() || e.k === 'stop') return; if (e.k === 'need') { await Tr.remove(p); return go(); } out.innerHTML = `<div class="small trbad">${esc(e.message)}</div>`; }
   }
   async function fetching(p){

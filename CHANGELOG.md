@@ -7,7 +7,12 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.9.0 (PR 20)
+## 2.10.0
+- Desmos for everyone on the website. The admin saves one Desmos key in Admin › Storage. Everyone signed in then gets the graph and calculator with nothing to set up: their browser fetches Desmos once, or loads it as a script if Desmos won't let it be fetched, and keeps a copy for offline use. The key is kept in the account database (`private.app_keys`, read through `desmos_key()` by signed-in, unsuspended accounts). It is never in this repository or in the page. The trial notice stays.
+- Signed out on the website, the graph tab says to sign in instead of asking for a key.
+- New test: `source/examples/desmos_web_test.py`. Migration: `20261225220000_desmos_for_everyone`.
+
+## 2.9.0 (PR 20, 134f1ed)
 - The Translate tab has a Google Translate link when you're online. It opens Google's website with the text and language filled in. Nothing is sent to Google unless you press it.
 - In Chrome, a Python or Java program that flooded the page with messages could leave 3D scenes and interactives blank for a while after it was stopped. It is now cut off sooner.
 

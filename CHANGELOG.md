@@ -17,6 +17,17 @@ The app shows its version at the bottom of the home page and writes it into ever
 - Interactives now really have no network. The guide always said so, but some requests could get out.
 - Java can't catch a null or a wrong array index yet. The program stops with the right message instead.
 
+## 2.4.0 (PR 14, 3605264)
+- Exams: a paper with sections, instructions, "answer any 2 of 3", marks, reading time, a time limit, grades and an answer key. It can ask for full screen.
+- Answer keys have marking points ("2 marks: names the law"). Type them, or paste a whole key and check what was read before it's used.
+- Live desk: who's writing, how far they are, minutes left and how often they left the page. The teacher can add minutes for one student or everyone, or collect papers.
+- Marking goes question by question, with names hidden if you like. A student's page shows the whole paper with marks, grade and a comment, and prints. A wrong key can be fixed after the exam and everyone is marked again.
+- Results are released by the teacher. Students then see their marks, grade, the comment and what the marks were for. Marks save as CSV.
+- AI for teachers: it reads written answers against the key and suggests marks with a reason. The teacher accepts, changes or ignores each one, and nothing is marked by itself. It can also match a messy pasted key to the questions.
+- AI in the admin console: ask about people, classes and logs, or ask for a change. Changes wait for a button.
+- Students can't use any of the AI; the server refuses them. It's off until an admin turns it on, has daily limits, and works with Google Gemini or any OpenAI-style service, taking turns between several keys. Usernames aren't sent.
+- A test's clock shows as soon as a question opens, not up to a second later.
+
 ## 2.3.0 (PR 13, 2636d65)
 - Analytics tab for teachers: averages and change over 30, 14 or 7 days, for homework, tests or practice. It charts each piece of work, answers each day, where the class sits, and how often "sure" was right.
 - What stands out: students who are rushing, slipping, going up, gone quiet, leaving blanks, sure but wrong, or doing far better at homework than in tests. Questions that stronger students got wrong more often are listed too, since the answer may be wrong.

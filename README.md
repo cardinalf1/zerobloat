@@ -28,6 +28,7 @@
 - **Accounts:** a username and a password, no email. Progress, stats, notes, themes, settings, question banks and your own modules follow you to every device. The website needs one; the downloaded file doesn't.
 - **Marketplace:** add modules other people made. Send yours in and it goes up once an admin has checked it. Until then it's private.
 - **Classes:** teachers set homework and timed tests, see where the class is lagging topic by topic, mark written answers, and download it all as CSV. Students join with a code and see exactly what gets shared first.
+- **Exams:** papers with sections, choices, an answer key and grades. Teachers watch live, mark question by question and release results. An AI can suggest marks to the teacher; students have no access to it.
 - **No internet:** everything else keeps working, and changes are saved to your account when you're back. See [docs/HOSTING.md](docs/HOSTING.md).
 
 ## Get it

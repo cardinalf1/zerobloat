@@ -26,6 +26,15 @@ The "Continue with Google" button shows up on the website by itself once Supabas
 3. Supabase **Authentication > Sign In / Providers > Google**: turn it on, paste the client ID and secret.
 4. Supabase **Authentication > URL Configuration**: Site URL and redirect URL `https://zerobloat.cardinalsystems.org/`.
 
+## AI for teachers and admins (optional)
+
+Off until an admin turns it on, and students can never use it.
+
+1. Supabase **Edge Functions > Secrets**: add `GEMINI_KEY_1` and `GEMINI_KEY_2` (up to `_9`). For another service that speaks the OpenAI format, add `AI_URL` (its address up to but not including `/chat/completions`), `AI_KEY_1` and `AI_KEY_2`. Keys go nowhere else: not in the repo, the site or the database.
+2. On the site, **Admin > AI**: pick the service, tick **AI is on**, save, then press **Try the keys**.
+
+Google counts its limits per project, so two keys only add up if they come from two different Google projects. Google's terms don't allow Gemini in apps for under-18s, so a teacher confirms once per class that everyone is 18 or older before Gemini marks anything. On Google's free plan, people at Google may read what's sent; the paid plan doesn't use it.
+
 ## How it works
 
 - **The account is the real copy.** Progress, modules, banks, theme, custom themes and settings are saved to Supabase. The device keeps a copy per account in IndexedDB so the site works offline, and signing out clears it (with a warning if something hasn't been saved yet).
@@ -41,6 +50,8 @@ The "Continue with Google" button shows up on the website by itself once Supabas
 - **Suspended** people are signed out, and every table and file refuses them.
 - **Classes.** An admin ticks **Teacher** for someone in the console. Everything about classes sits in schema `private` and is reached only through functions that check who's asking (`supabase/migrations/20261224120000_classes.sql`). A teacher sees a student only while they're in the class, and only the last 30 days: work the teacher set, plus practice in modules given to the class since the student joined. Practice isn't copied, it's read from the student's own answers. Module copies for a class go to `<teacher>/class/` and get an id made by the server, so a teacher can't use another module's id to read private practice.
 - **Tests** are marked in the database. A question goes out with a fixed list of fields and no answers, the clock is the server's, and a test left open is closed with whatever was saved. Homework shows answers as people go, so it holds them.
+- **Exams** are tests with a `paper` (sections, choices, reading time, grades) and marking points per question (`20261225120000_exams_and_ai.sql`). In "answer any N" the best N count. The key stays on the server until results are released.
+- **AI.** The `ai` function (`supabase/functions/ai`) does its own sign-in check, so deploy it with `verify_jwt` off, like `account`. `ai_start` decides who may ask, counts the daily limit and hands over the question, key and answer with no names. Suggestions land in `private.ai_marks`, which only the teacher's pages read. The admin's assistant gets P1, P2 instead of usernames, and can only propose changes; the console makes them through the normal admin functions after a click.
 - **Two months.** Class results: 30 days for the teacher, days 31 to 60 for an admin (`#/admin/classes`), then deleted by an hourly job.
 - **Safety.** `source/src/safe.js` cleans every module file before it's drawn, interactives run in a sandboxed frame, and the website's content security policy limits where the page can connect.
 
@@ -54,4 +65,4 @@ Students under 18: check what India's DPDP Act asks for (a parent's consent) bef
 
 ## Tests
 
-`source/examples/cloud_test.js` covers sign-up, two-device sync, settings, banks, full SAT access, approvals, the console, suspending, hostile modules and going offline. `source/examples/classes_test.js` runs a class from the first code to the parents' report, and `classes_stats_test.js` checks the Analytics tab on a made-up class whose figures are known, and `classes_rules_test.py` checks straight against Postgres who can read and change what. They need a stand-in for Supabase and never touch the live project.
+`source/examples/cloud_test.js` covers sign-up, two-device sync, settings, banks, full SAT access, approvals, the console, suspending, hostile modules and going offline. `source/examples/classes_test.js` runs a class from the first code to the parents' report, and `classes_stats_test.js` checks the Analytics tab on a made-up class whose figures are known, and `classes_rules_test.py` checks straight against Postgres who can read and change what. `exams_test.js` and `exams_rules_test.py` do the same for exams and AI, with a made-up AI service. They need a stand-in for Supabase and never touch the live project.

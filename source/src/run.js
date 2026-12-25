@@ -9,7 +9,7 @@ const RUN_LANG = {python: {name: 'Python', file: 'main.py'}, java: {name: 'Java'
 const RUN_META = embedded('zb-run') || {};
 const Runner = (() => {
   const CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src blob:";
-  const BOX = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${CSP}"><script>var w;onmessage=function(e){if(e.source!==parent)return;if(w)return w.postMessage(e.data);w=new Worker(URL.createObjectURL(new Blob([e.data.box],{type:'text/javascript'})));w.onmessage=function(m){parent.postMessage({zbrun:m.data},'*')};w.onerror=function(x){parent.postMessage({zbrun:{t:'broken',s:String(x.message||'The worker could not start.')}},'*')}}<\/script>`;
+  const BOX = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${CSP}"><script>var w;onmessage=function(e){if(e.source!==parent)return;if(e.data.quit)return w&&w.terminate();if(w)return w.postMessage(e.data);w=new Worker(URL.createObjectURL(new Blob([e.data.box],{type:'text/javascript'})));w.onmessage=function(m){parent.postMessage({zbrun:m.data},'*')};w.onerror=function(x){parent.postMessage({zbrun:{t:'broken',s:String(x.message||'The worker could not start.')}},'*')}}<\/script>`;
   let live = null;
   const mb = n => (n / 1e6).toFixed(n < 1e6 ? 1 : 0) + ' MB';
   const hex = async buf => { if (!crypto.subtle) throw new Error('This browser can\'t check the download, so it was not used. Try the website, or a newer browser.'); return [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join(''); };
@@ -53,7 +53,7 @@ const Runner = (() => {
     const n = new DataView(raw).getUint32(0, true), list = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, n))), out = {};
     let at = 4 + n; list.forEach(([name, size]) => { out[name] = raw.slice(at, at + size); at += size; }); return out;
   }
-  function kill(how){ const l = live; live = null; if (!l) return; l.frame.remove(); clearTimeout(l.clock); if (l.end) l.end({end: how || 'stopped', ok: false, why: l.why}); }
+  function kill(how){ const l = live; live = null; if (!l) return; try { l.frame.contentWindow.postMessage({quit: 1}, '*'); } catch(e) {} setTimeout(() => l.frame.remove(), 50); clearTimeout(l.clock); if (l.end) l.end({end: how || 'stopped', ok: false, why: l.why}); }
   addEventListener('message', e => {
     const l = live; if (!l || e.source !== l.frame.contentWindow || !e.data || !e.data.zbrun || typeof e.data.zbrun !== 'object') return;
     const d = e.data.zbrun, s = typeof d.s === 'string' ? d.s.slice(0, 210000) : '';   // only ever text

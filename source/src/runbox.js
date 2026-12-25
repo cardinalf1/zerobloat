@@ -249,8 +249,9 @@ class ZbScanner implements Iterator<String>, java.io.Closeable {
         app = await rt.load(b.wasm, {stackDeobfuscator: {enabled: true, infoLocation: 'embedded', path: base + 'deobfuscator.wasm'}, installImports: function(o){
           var k = o.teavmConsole = o.teavmConsole || {};
           k.readStdin = function(){ if (!bytes.length) { var s = line(); if (s == null) return -1; bytes = Array.from(enc.encode(s + '\n')); } return bytes.shift(); };
-          k.putcharStdout = function(ch){ emit('out', String.fromCharCode(ch & 65535)); };
-          k.putcharStderr = function(ch){ if (ch === 30) ok = false; else emit('err', String.fromCharCode(ch & 65535)); };
+          var halt = function(){ if (total > MAX) throw new Error('stopped'); };   // ends a printing loop from the inside, because Safari is slow to stop a busy worker
+          k.putcharStdout = function(ch){ halt(); emit('out', String.fromCharCode(ch & 65535)); };
+          k.putcharStderr = function(ch){ halt(); if (ch === 30) ok = false; else emit('err', String.fromCharCode(ch & 65535)); };
           o.teavmFile = new Proxy({}, {get: function(){ return none; }, has: function(){ return true; }});
         }});
         post('stage', {s: 'run'});
@@ -265,7 +266,9 @@ class ZbScanner implements Iterator<String>, java.io.Closeable {
             // an array write that ends a method has no line of its own, so take the one just before it
             for (var k = 1; !hit.length && k < 32 && fr[0] && !/^(org\.|java\.|Zb)/.test(fr[0].className); k++) { hit = Array.from(D.deobfuscate([at[i] - k])).filter(function(f){ return mine(f) && f.className === fr[0].className && (f.method || f.methodName) === (fr[0].method || fr[0].methodName); }); near = 'near '; }
             hit.forEach(function(f){ n++; where += '\n\tat ' + f.className + '.' + (f.method || f.methodName) + '(' + near + 'line ' + (f.line || f.lineNumber) + ')'; });
-          } } catch(x) {}
+          }
+          if (!n) (String(e.stack || '').match(/[\w$.]+::[\w$<>]+/g) || []).forEach(function(f){ if (n < 12 && !/^(org\.|java\.|Zb)/.test(f)) { n++; where += '\n\tat ' + f.replace('::', '.'); } });   // Safari gives names but no positions
+          } catch(x) {}
         emit('err', 'Exception in thread "main" ' + (T ? T[1] : msg) + where + '\n');
       } finally { Math.random = random; }
       return ok;

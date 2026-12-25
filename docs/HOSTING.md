@@ -57,6 +57,8 @@ Google counts its limits per project, so two keys only add up if they come from 
 
 - **Running code.** Python and Java run in the visitor's own browser, so they cost the server nothing. `run/` holds the engines (from the repo) and `run/lib/` the Python libraries, about 50 MB, which the Website action downloads with `source/tools/libs.py`. Every file is checked against a hash built into the app, on the build machine and again in the browser. If a library can't be fetched or doesn't match, the action stops and the old site stays up.
 
+- **Translation** also runs in the visitor's browser. `tr/` holds Mozilla's engine (from the repo) and the language models, about 320 MB, which the Website action downloads from Mozilla with `source/tools/langs.py` and checks by hash. GitHub Pages allows 1 GB for the whole site, so there's room for more languages, but not all of them. If Mozilla withdraws a model, the site still goes up without that language: run `langs.py` with no arguments to pick the current ones.
+
 ## Limits
 
 Per account: 100 modules, 5 MB per module zipped, 15 MB per question bank zipped, 40 MB in total. The site stops taking files at 900 MB of the free 1 GB. Free Supabase projects pause after a week without activity and have no backups.

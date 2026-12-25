@@ -1097,3 +1097,19 @@ a.clrow:hover,a.clcard:hover{border-color:var(--acc)}
 .s3cap{margin:8px 2px 0}.cdl{margin-bottom:10px}
 html[data-style=pop] .runb,html[data-style=brutal] .runb{border:2px solid var(--line2)}
 @media (max-width:480px){.ced{font-size:13px}.ced-n{padding-left:8px;padding-right:6px}.rin input,.ced textarea,.ced pre{font-size:16px}.ced-n{font-size:16px}}
+/* the bubble over highlighted text (select.js) and the Translate tab (translate.js) */
+.selbub{position:fixed;z-index:9000;display:flex;background:var(--text);color:var(--bg);border-radius:12px;box-shadow:0 10px 30px -8px rgba(0,0,0,.5);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;animation:selin .12s ease-out}
+.selbub::after{content:'';position:absolute;left:var(--ax,50%);top:-5px;width:12px;height:12px;margin-left:-6px;background:inherit;transform:rotate(45deg);border-radius:2px;z-index:-1}
+.selbub.up::after{top:auto;bottom:-5px}
+.selbub button{background:none;border:0;color:inherit;font:600 14px/1 var(--font);padding:12px 13px;white-space:nowrap;position:relative}
+.selbub button+button::before{content:'';position:absolute;left:0;top:9px;bottom:9px;width:1px;background:currentColor;opacity:.22}
+.selbub button:first-child{border-radius:12px 0 0 12px}.selbub button:last-child{border-radius:0 12px 12px 0}.selbub button:only-child{border-radius:12px}
+.selbub button:hover,.selbub button:active{background:color-mix(in srgb,var(--bg) 16%,transparent)}
+@keyframes selin{from{opacity:0;transform:scale(.94)}}
+@media (pointer:coarse){.selbub button{padding:15px 14px}}
+@media (prefers-reduced-motion:reduce){.selbub{animation:none}}
+.trbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}.trl{flex:1;font-weight:600;min-width:0}.trl.en{flex:none}.trl:last-child{text-align:right}.trsel{max-width:100%;font-weight:600}
+.trin{min-height:84px}.trout{margin-top:12px}.trres{font-size:18px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:10px}
+.trneed{border:1px solid var(--line2);border-radius:var(--r);padding:14px 16px}.trneed p{margin:4px 0 12px}.trneed .bar{margin-top:10px}.trbad{color:var(--bad)}
+.trfoot{margin-top:18px;border-top:1px solid var(--line);padding-top:8px}.trfoot summary{cursor:pointer}.trfoot .row{justify-content:space-between}
+@media (max-width:560px){.zpanel .ph{flex-wrap:wrap;justify-content:flex-end}.zpanel .ptabs{order:2;flex:1 0 100%;flex-wrap:nowrap;touch-action:pan-x;scrollbar-width:none}.zpanel .ptabs button{flex:none}}

@@ -44,6 +44,8 @@ The "Continue with Google" button shows up on the website by itself once Supabas
 - **Two months.** Class results: 30 days for the teacher, days 31 to 60 for an admin (`#/admin/classes`), then deleted by an hourly job.
 - **Safety.** `source/src/safe.js` cleans every module file before it's drawn, interactives run in a sandboxed frame, and the website's content security policy limits where the page can connect.
 
+- **Running code.** Python and Java run in the visitor's own browser, so they cost the server nothing. `run/` holds the engines (from the repo) and `run/lib/` the Python libraries, about 50 MB, which the Website action downloads with `source/tools/libs.py`. Every file is checked against a hash built into the app, on the build machine and again in the browser. If a library can't be fetched or doesn't match, the action stops and the old site stays up.
+
 ## Limits
 
 Per account: 100 modules, 5 MB per module zipped, 15 MB per question bank zipped, 40 MB in total. The site stops taking files at 900 MB of the free 1 GB. Free Supabase projects pause after a week without activity and have no backups.

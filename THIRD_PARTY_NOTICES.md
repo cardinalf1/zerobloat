@@ -16,6 +16,15 @@ zeroBloat's own code is released under the GNU GPL v3 (see `LICENSE`). The built
 | Inter and Inter Display by Rasmus Andersson | `source/fonts/Inter*.woff2` | SIL Open Font License 1.1, `licenses/OFL-Inter.txt` |
 | Bricolage Grotesque (variable, by Mathieu Triay) | `source/fonts/BricolageGrotesque-Variable.woff2` | SIL Open Font License 1.1, `licenses/OFL-Bricolage.txt` |
 | JetBrains Mono | `source/fonts/JetBrainsMono*.woff2` | SIL Open Font License 1.1, `licenses/OFL-JetBrainsMono.txt` |
+| three.js 0.188.0 by the three.js authors (with OrbitControls), for 3D scenes | `source/assets/run/three.min.js.gz` | MIT, `licenses/MIT-three.txt` |
+| Pyodide 314.0.8 by the Pyodide contributors, which runs Python. Source: https://github.com/pyodide/pyodide | `source/assets/run/python.zbrun` | MPL-2.0, `licenses/MPL-2.0-Pyodide.txt` |
+| CPython 3.14 and its standard library (inside Pyodide) | `source/assets/run/python.zbrun` | PSF License, `licenses/PSF-Python.txt` |
+| @live-codes/java-wasm 0.1.0, with TeaVM, which builds and runs Java. Source: https://github.com/live-codes/java | `source/assets/run/java.zbrun` | Apache-2.0, `licenses/Apache-2.0-java-wasm.txt` |
+| javac from OpenJDK 25 (inside java-wasm) | `source/assets/run/java.zbrun` | GPL-2.0 with the Classpath Exception; the notice, full text and where to get the source are in `licenses/GPL-2.0-CPE-OpenJDK-javac.md` |
+
+The code runner's engines are unchanged copies from npm, packed together by `source/tools/mkrun.py`, which pins their hashes. They run as separate programs in a sandboxed worker.
+
+The website also hosts Python libraries that are not in this repository: NumPy, pandas, matplotlib, seaborn, SciPy, SymPy, scikit-learn, statsmodels, NetworkX, Pillow and what they need. They are unchanged wheels from Pyodide and PyPI, listed with their hashes in `source/assets/run/libs.json`. Each wheel carries its own licence (BSD, MIT, PSF-style, Apache-2.0 or MIT-CMU).
 
 Because the full build links libzim (GPL-3.0), the built `zeroBloat.html` is distributed under GPL-3.0. A build made with `--no-wiki` leaves libzim out.
 

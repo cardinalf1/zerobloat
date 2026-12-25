@@ -25,6 +25,6 @@ jobs:
           key: libs-${{ hashFiles('source/assets/run/libs.json') }}
       - run: python3 source/tools/libs.py _libs
       - run: npm install --no-save --prefix source/examples playwright@1.63.0 && npx --prefix source/examples playwright install --with-deps ${{ matrix.browser }}
-      - run: python3 source/build.py app.html --no-wiki --no-dict --run
-      - run: for p in py java 3d safe libs; do echo "== $p"; LIBS=_libs BROWSER=${{ matrix.browser }} timeout 280 node source/examples/live_test.js app.html '' $p || bad=1; done; exit ${bad:-0}
+      - run: python3 source/build.py app.html --no-wiki --no-dict --run && python3 source/build.py --web _site && mkdir -p _site/run/lib && cp _libs/*.whl _site/run/lib/
+      - run: export LIBGL_ALWAYS_SOFTWARE=1; for p in py java 3d safe libs web; do echo "== $p"; LIBS=_libs SITE=_site BROWSER=${{ matrix.browser }} timeout 280 node source/examples/live_test.js app.html '' $p || bad=1; done; exit ${bad:-0}
         shell: bash {0}

@@ -6,7 +6,7 @@
  "subject": "Code and 3D",
  "title": "Code and 3D: a tour",
  "version": "1.0.0",
- "about": "Shows what `run` and `scene3d` blocks can do. Copy from it when you write your own.",
+ "about": "Shows what `run` and `scene3d` blocks can do. It is a tour of the features, not a model lesson.",
  "syllabus": [
   {
    "unit": "Vectors",

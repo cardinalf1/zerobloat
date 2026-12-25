@@ -9,6 +9,8 @@
 - **Modules, not a fixed syllabus.** Each subject is a `.zbmod.json` module (board, class, subject, chapters). Import one from the Library and it shows up under its subject. Modules for the same board, class and subject merge into one subject.
 - **Lessons as short screens** with predict-before-you-see gates, cloze, faded worked examples, sorting, cause-and-effect chains, labelled diagrams and inline feedback.
 - **Interactive diagrams everywhere.** If it can be a curve, it's a curve you can move: sliders, draggable points and live tables, sandboxed in iframes.
+- **Code you can run**: Python (with NumPy, pandas, matplotlib, seaborn, SciPy, SymPy and scikit-learn) and Java inside a lesson, with checks that mark the student's version. It runs in a sandbox on their own device, with no network and no access to the app. The Code tab in the side panel is a blank page for trying things.
+- **3D scenes**: vectors, planes, surfaces, solids, fields and molecules to turn, zoom and change with sliders. Any block or question can have a "Run it live" or "See it in 3D" button.
 - **Mug-up cards** for definitions and laws, in exam wording.
 - **Practice** (MCQ, numerical, short and long answer) with hesitation tracking. Answers that took too long count as shaky, even when right.
 - **Blackbook for the SAT**: SAT subjects get a drill builder (section, skill, difficulty, length, timer, answers after each question or at the end), Desmos and a reference sheet pinned beside Math questions, drills you can leave and pick up later, rules notes, and `.blackbook` import. **Test mode** runs one module, a section or the full adaptive test (with the break) in Blackbook's own plain test room, keeps the clock honest if you close the tab, and ends with a score range and every question reviewed. Each miss links to the lesson that teaches it, lessons end with ten questions on the same skill, and misses can be sorted by reason. **Up next** picks what to do, and Stats keeps practice and tests apart, with pacing and test history. No question bank ships here.
@@ -58,6 +60,8 @@ python3 source/build.py OUT.html modules/isc-xii-economics.zbmod.json   # custom
 
 Flags: `--clean` leaves out the "Make it funny" voice file (for copies sent by email or shared with a class). `--desmos PATH` builds in a Desmos `calculator.js` you have; only for your own private copy, never commit or share a file built that way. `--no-dict` leaves out the WordNet dictionary (about 5.6 MB) and `--no-wiki` leaves out the libzim WebAssembly engine (about 3 MB; the pure-JS ZIM reader stays). The full app is about 11 MB.
 
+`--run` puts the Python and Java engines inside the file (about 14 MB more). Without it they are downloaded from the website the first time someone presses Run, checked, and kept in the browser. Python libraries are always fetched that way. `source/tools/mkrun.py` updates the engines and `source/tools/libs.py` the libraries.
+
 Rebuild the Economics module after editing its lessons:
 
 ```sh
@@ -92,6 +96,8 @@ python3 source/examples/smoke_test.py zeroBloat.html
 ```
 
 `blackbook_test.py`, `test_mode_test.py` and `loop_test.py` take a build that has an SAT module and Desmos in it (see its header).
+
+`live_test.js` covers the code runner and 3D scenes, including programs and modules that try to break out. It needs Node, Playwright and a build made with `--run`. GitHub runs it in Chromium, Firefox and WebKit on every pull request that touches them.
 
 The other scripts (`blocks_test.py`, `feature_test.py`, `subject_test.py`, `wiki_test.py` and friends) are development checks with hard-coded paths at the top; edit those before running them.
 

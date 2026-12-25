@@ -1,4 +1,4 @@
-# After running this, also run desmos_patch.py, answer_spread_patch.py and interactive_patch.py on the outputs (Desmos block, answer-spread rule, themed interactives and the zb kit).
+# After running this, also run desmos_patch.py, answer_spread_patch.py and interactive_patch.py, then live_patch.py on the outputs (Desmos block, answer-spread rule, themed interactives and the zb kit).
 import re, sys
 src = open('/home/claude/zbskill/teacher_orig.md', encoding='utf-8').read()
 

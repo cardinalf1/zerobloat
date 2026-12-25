@@ -7,7 +7,17 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.3.0 (PR 13)
+## 2.5.0 (PR 15)
+- Lessons can run Python and Java. Students edit the code, run it, type input when it asks, and press Check my code to test it. There's also a Code tab in the `/` panel.
+- Python comes with NumPy, pandas, matplotlib, seaborn, SciPy, SymPy, scikit-learn, statsmodels, NetworkX and Pillow. Charts show under the code.
+- Code runs on the student's own device in a locked box: no network, no files, no account, nothing from the app. Endless loops, endless printing and memory hogs are stopped.
+- Python (6 MB), Java (4 MB) and each library download once, the first time they're needed, and then work offline.
+- 3D scenes: vectors, planes, surfaces, solids, fields and molecules that turn, zoom, move and answer to sliders.
+- Any block or question can have a "Run it live" or "See it in 3D" button. The module prompt, skill and format guide explain both, and the skill's checker covers them.
+- Interactives now really have no network. The guide always said so, but some requests could get out.
+- Java can't catch a null or a wrong array index yet. The program stops with the right message instead.
+
+## 2.3.0 (PR 13, 2636d65)
 - Analytics tab for teachers: averages and change over 30, 14 or 7 days, for homework, tests or practice. It charts each piece of work, answers each day, where the class sits, and how often "sure" was right.
 - What stands out: students who are rushing, slipping, going up, gone quiet, leaving blanks, sure but wrong, or doing far better at homework than in tests. Questions that stronger students got wrong more often are listed too, since the answer may be wrong.
 - Tables for topics, students and questions that sort and save as CSV.

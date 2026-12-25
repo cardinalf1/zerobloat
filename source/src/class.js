@@ -216,10 +216,12 @@ function clTest(id, r){
     catch(e) { ks.forEach(k => dirty.add(k)); keepT(); say(e.status ? e.message : 'Not saved yet. Trying again.'); }
     busy = false;
   }
+  const clock = () => { const left = stop - Date.now() - off, s = Math.max(0, Math.ceil(left / 1000)), c = $('#clk');
+    if (c) { c.textContent = s > 172800 ? '' : s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); c.classList.toggle('clwarn', s < 60); }
+    return left; };
   const tick = setInterval(() => {
     if (!alive()) { clearInterval(tick); app().inert = false; spend(); if (dirty.size) save(); return; }
-    const left = stop - Date.now() - off, s = Math.max(0, Math.ceil(left / 1000)), c = $('#clk');
-    if (c) { c.textContent = s > 172800 ? '' : s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); c.classList.toggle('clwarn', s < 60); }
+    const left = clock(), s = Math.max(0, Math.ceil(left / 1000));
     if (wasReading) { const m = $('#clrd'), t = Math.max(0, Math.ceil((until - Date.now() - off) / 1000)); if (m) m.textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); if (!reading()) { wasReading = false; toast('Reading time is over. You can write now.', 4000); show(i); } }
     if (left <= 0 && !closing) { closing = true; spend(); app().inert = true; say('Time\'s up. Handing it in…'); }
     if (closing) { if (s % 3 === 0 && !busy && !over && Date.now() % 3000 < 1000) save(true); return; }
@@ -236,7 +238,7 @@ function clTest(id, r){
       <div class="row clnav"><button class="btn" data-x="prev" ${i ? '' : 'disabled'}>Back</button>${i < n - 1 ? '<button class="btn pri" data-x="next">Next</button>' : ''}<span class="spacer"></span><button class="btn ${i === n - 1 ? 'pri' : ''}" data-x="hand">Hand it in</button></div>
       <nav class="cldots" aria-label="Questions">${r.items.map((x, j) => `${S && (!j || x.sec !== r.items[j - 1].sec) ? `<span class="exdl">${esc(S[x.sec].t)}</span>` : ''}<button data-j="${j}" class="${answered(j) ? 'on' : ''}${j === i ? ' now' : ''}${flag[j] ? ' fl' : ''}" aria-label="Question ${j + 1}${answered(j) ? ', answered' : ''}${flag[j] ? ', come back' : ''}" ${j === i ? 'aria-current="true"' : ''}>${j + 1}</button>`).join('')}</nav></div>`;
     if (q.blocks) q.blocks.forEach(b => $('#qb').appendChild(renderBlock(b)));
-    window.scrollTo(0, 0); say(dirty.size ? 'Saving…' : 'Saved');
+    window.scrollTo(0, 0); say(dirty.size ? 'Saving…' : 'Saved'); clock();
     const f = $('#num') || $('#ans'); if (f) { f.oninput = () => { A[i] = {...(A[i] || {}), r: f.value}; mark(i); const d = $(`.cldots [data-j="${i}"]`); d.classList.toggle('on', answered(i)); tally(); }; if (f.id === 'num') f.focus(); }
   }
   app().onclick = async e => {

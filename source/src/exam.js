@@ -52,11 +52,12 @@ function exKeyForm(x, setMarks){
       if (k === 'written') { o.key = exReadPoints(f.key.value, o.marks); if (f.solution.value !== was) o.solution = f.solution.value.trim(); }
       m.remove(); res(o); } catch(y) { $('.acerr', m).textContent = y.message; } }; });
 }
-function exPut(x, o){ if (o.marks) x.q.marks = o.marks; if (o.answer !== undefined) x.q.answer = o.answer; if (o.accepted) { x.q.accepted = o.accepted; delete x.q.answer; delete x.q.tolerance; } if (o.key) x.key = o.key; if (o.solution !== undefined) { x.q.solution = o.solution; } delete x.q._plain; }
+function exPut(x, o){ if (o.marks) x.q.marks = o.marks; if (o.answer !== undefined) x.q.answer = o.answer; if (o.accepted) { x.q.accepted = o.accepted; delete x.q.answer; delete x.q.tolerance; } if (o.key) x.key = o.key; if (o.solution !== undefined) x.q.solution = o.solution; }
 /* an answer key pasted as text: "1. B", "2) 7/2", "3. names the law (1)…". Anything it can't read is left for the teacher, or for the AI */
 function exReadKey(text, items){
-  const out = {}, parts = ('\n' + String(text).replace(/\r/g, '')).split(/\n\s*(?:Q(?:uestion)?\.?\s*|Ans(?:wer)?\.?\s*)?(\d{1,3})\s*[.):–-]\s*/i);
-  for (let j = 1; j < parts.length; j += 2) { const i = +parts[j] - 1, x = items[i], t = parts[j + 1].trim(); if (!x || out[i] || !t) continue; const k = exKind(x.q);
+  // "3." or "3)" starts an answer, and so does "Q3:". A bare "3:" doesn't, because that's how marks are written
+  const out = {}, src = String(text).replace(/\r/g, ''), at = [...src.matchAll(/^[ \t]*(?:(?:Q(?:uestion)?|Ans(?:wer)?)\.?[ \t]*(\d{1,3})[ \t]*[.):–-]?|(\d{1,3})[ \t]*[.)](?!\d))[ \t]*/gim)];
+  for (let j = 0; j < at.length; j++) { const i = +(at[j][1] || at[j][2]) - 1, x = items[i], t = src.slice(at[j].index + at[j][0].length, j + 1 < at.length ? at[j + 1].index : undefined).trim(); if (!x || out[i] || !t) continue; const k = exKind(x.q);
     if (k === 'mcq') { const m = t.match(/^[(\[]?([A-Ha-h])(?:[)\].:\s]|$)/), a = m ? 'ABCDEFGH'.indexOf(m[1].toUpperCase()) : x.q.options.findIndex(o => String(o).trim().toLowerCase() === t.toLowerCase()); if (a >= 0 && a < x.q.options.length) out[i] = {answer: a}; }
     else if (k === 'number') { const A = t.split('\n')[0].split(/,\s+|;| or /).map(s => s.trim()).filter(Boolean); if (A.length && A.length <= 10 && A.every(s => !isNaN(gridNum(s)))) out[i] = {accepted: A}; }
     else { try { const L = t.split('\n').filter(s => s.trim()), marked = L.some(s => /^[\[(]?\d+(\.\d+)?[\])]?\s*(marks?)?\s*[:–-]|[\[(]\d+(\.\d+)?\s*(marks?|m)?[\])]\.?$/i.test(s.trim())); out[i] = marked ? {key: exReadPoints(t, +x.q.marks)} : {solution: t}; } catch(e) { out[i] = {solution: t}; } } }
@@ -76,7 +77,7 @@ async function exPaste(D, done){
     if (!t.trim()) { err.textContent = 'Paste the key first.'; return; } b.disabled = true;
     try { got = b.dataset.r === 'ai' ? exFromAI((await Ai.call({do: 'key', text: t, questions: D.items.map(x => ({stem: x.q.stem, kind: exKind(x.q), options: x.q.options, marks: +x.q.marks}))})).results, D.items) : exReadKey(t, D.items); } catch(x) { err.textContent = x.message; b.disabled = false; return; }
     b.disabled = false; const L = Object.keys(got).map(Number).sort((a, b) => a - b), miss = D.items.map((_, i) => i + 1).filter(i => !got[i - 1]);
-    $('#exkr', m).innerHTML = L.length ? `<h3>Check it</h3>${L.map(i => `<label class="toggle"><input type="checkbox" data-u="${i}" checked><span><b>${i + 1}.</b> ${exSay(D.items[i], got[i])}${got[i].note ? `<small>${esc(got[i].note)}</small>` : ''}</span></label>`).join('')}${miss.length ? `<p class="small muted">Nothing found for ${clS(miss.length, 'question')}: ${miss.slice(0, 40).join(', ')}.</p>` : ''}<button class="btn pri" data-r="use">Use these</button>` : '<p class="muted">Nothing in there matched a question. Check the numbers.</p>'; });
+    $('#exkr', m).innerHTML = L.length ? `<h3>Check it</h3>${L.map(i => `<label class="toggle"><input type="checkbox" data-u="${i}" checked><span class="exln"><b>${i + 1}.</b> ${exSay(D.items[i], got[i])}${got[i].note ? `<small>${esc(got[i].note)}</small>` : ''}</span></label>`).join('')}${miss.length ? `<p class="small muted">Nothing found for ${clS(miss.length, 'question')}: ${miss.slice(0, 40).join(', ')}.</p>` : ''}<button class="btn pri" data-r="use">Use these</button>` : '<p class="muted">Nothing in there matched a question. Check the numbers.</p>'; });
 }
 async function exClick(k, i, D, redraw){
   if (k === 'xas') { D.sections.push({t: 'Section ' + ('ABCDEFGHIJKL'[D.sections.length] || D.sections.length + 1), note: '', choose: ''}); D.at = D.sections.length - 1; redraw(); }

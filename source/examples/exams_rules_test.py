@@ -88,4 +88,9 @@ ok([w['exam'] for w in call('ann', 'my_classes')['classes'][0]['work']] == [True
 T = call('teach', 'class_assign', p_class=C, p={'kind': 'test', 'title': 'Plain', 'items': items[:2], 'due_at': due, 'limit_min': 10}); r = call('cat', 'work_open', p_assignment=T, p_start=True); ok(r['paper'] is None and mins(r['started_at'], r['stop_at']) == 10, 'an ordinary test is as before')
 call('cat', 'work_save', p_assignment=T, p_try=1, p_answers={'0': {'r': 1}}, p_done=True); ok(float(W(call('teach', 'exam_desk', p_assignment=T), 'cat')['got']) == 1, 'and is marked as before')
 q(f"delete from private.classes where id='{C}'"); ok(q("select count(*) from private.ai_marks") == '0', 'suggestions go when the class goes'); q("update private.ai_settings set on_=false, teacher_day=300"); q("delete from auth.users where email like 'xm-%'")
+# Supabase's API refuses these, and this Postgres doesn't, so look for them in the text of every function
+import re
+src = json.loads(q("select json_object_agg(p.oid::regprocedure::text, p.prosrc) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public','private') and p.prokind = 'f'"))
+bare = [k for k, v in src.items() for x in re.split(';', re.sub(r'--[^\n]*', '', v)) if re.search(r'\b(update\s+[\w.]+(\s+\w+)?\s+set|delete\s+from)\b', x, re.I) and not re.search(r'\bwhere\b', x, re.I)]
+ok(not bare, 'no UPDATE or DELETE without a WHERE', bare)
 print(bad, 'FAILED') if bad else print('all passed'); sys.exit(bool(bad))

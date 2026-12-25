@@ -12,7 +12,7 @@ const send = (status: number, body: unknown) => new Response(JSON.stringify(body
 class Say extends Error { constructor(message: string, public status = 400, public code = "") { super(message); } }   // safe to show to the person
 // deno-lint-ignore no-explicit-any
 type J = any;
-type Settings = { provider: string; model: string };
+type Settings = { provider: string; model: string; think?: boolean };
 
 /* ---------- the database: as the person asking, except for saving what came back ---------- */
 async function rpc(fn: string, args: J, auth: string, apikey: string): Promise<J> {
@@ -25,34 +25,40 @@ const finish = (args: J) => { const k = env("SUPABASE_SERVICE_ROLE_KEY"); return
 
 /* ---------- AI services ---------- */
 const keys = (provider: string) => { const p = provider === "gemini" ? "GEMINI_KEY" : "AI_KEY"; return ["", "_1", "_2", "_3", "_4", "_5", "_6", "_7", "_8", "_9"].map((x) => env(p + x).trim()).filter((k, i, a) => k && a.indexOf(k) === i); };
-const MODEL = "gemini-3.8-flash";
-const rest = new Map<string, number>();   // a key that hit its limit is left alone until this time
+// Google limits each model on its own. On the free plan the Lite models allow about 500 requests a day for each project and the others about 20,
+// so Lite does the marking and the stronger ones read answer keys, which happens rarely. When one runs out, the next one takes over
+const LITE = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"], STRONG = ["gemini-3.8-flash", "gemini-3.6-flash"], MODEL = LITE[0];
+const models = (s: Settings, hard: boolean) => { if (s.provider !== "gemini") return [s.model]; const auto = hard ? [...STRONG, ...LITE] : [...LITE, ...STRONG]; return s.model && s.model !== MODEL ? [s.model, ...auto.filter((m) => m !== s.model)] : auto; };
+const rest = new Map<string, number>();   // a key that hit its limit for a model is left alone until this time
 let turn = Math.floor(Math.random() * 1000);
 type Reply = { json: J; tin: number; tout: number };
 
-async function once(s: Settings, key: string, system: string, user: string, schema: J): Promise<Reply> {
+async function once(s: Settings, key: string, system: string, user: string, schema: J, ms = 60000): Promise<Reply> {
   const gem = s.provider === "gemini", base = (gem ? env("GEMINI_URL") || "https://generativelanguage.googleapis.com/v1beta" : env("AI_URL")).replace(/\/+$/, "");
   const [url, headers, body] = gem
-    ? [`${base}/models/${encodeURIComponent(s.model || MODEL)}:generateContent`, { "x-goog-api-key": key }, { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }], generationConfig: { responseFormat: { text: { mimeType: "APPLICATION_JSON", schema } } } }]
+    ? [`${base}/models/${encodeURIComponent(s.model)}:generateContent`, { "x-goog-api-key": key }, { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: user }] }], generationConfig: { responseFormat: { text: { mimeType: "APPLICATION_JSON", schema } }, ...(s.think && /^gemini-([3-9]|\d\d)/.test(s.model) ? { thinkingConfig: { thinkingLevel: "medium" } } : {}) } }]
     : [`${base}/chat/completions`, { authorization: "Bearer " + key }, { model: s.model, messages: [{ role: "system", content: system }, { role: "user", content: user }], response_format: { type: "json_schema", json_schema: { name: "answer", strict: true, schema } } }];
-  const r = await fetch(url as string, { method: "POST", headers: { "content-type": "application/json", ...(headers as Record<string, string>) }, body: JSON.stringify(body), signal: AbortSignal.timeout(60000) });
+  const r = await fetch(url as string, { method: "POST", headers: { "content-type": "application/json", ...(headers as Record<string, string>) }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
   const t = await r.text(); let j: J = null; try { j = JSON.parse(t); } catch { /* not JSON: handled below */ }
-  if (!r.ok) throw Object.assign(new Error(String(j?.error?.message || t).slice(0, 200)), { http: r.status, wait: +(r.headers.get("retry-after") || 0) });
+  if (!r.ok) throw Object.assign(new Error(String(j?.error?.message || t).slice(0, 200)), { http: r.status === 400 && /api key/i.test(j?.error?.message || "") ? 401 : r.status, wait: +(r.headers.get("retry-after") || 0) });
   const text = gem ? (j?.candidates?.[0]?.content?.parts || []).filter((p: J) => !p.thought).map((p: J) => p.text || "").join("") : j?.choices?.[0]?.message?.content || "";
   const u = gem ? j?.usageMetadata || {} : j?.usage || {}, tin = +(gem ? u.promptTokenCount : u.prompt_tokens) || 0, tout = +(gem ? (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) : u.completion_tokens) || 0;
   try { return { json: JSON.parse(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")), tin, tout }; } catch { throw Object.assign(new Error("The answer wasn't complete (" + (j?.candidates?.[0]?.finishReason || j?.choices?.[0]?.finish_reason || j?.promptFeedback?.blockReason || "no reason given") + ")."), { http: 502 }); }
 }
-// keys take turns. One that's at its limit, refused or broken is skipped and the next one tried
-async function ask(s: Settings, system: string, user: string, schema: J): Promise<Reply> {
+// keys take turns. One that's at its limit, refused or broken is skipped and the next one tried, then the next model. hard: a rare job for a stronger model
+async function ask(s: Settings, system: string, user: string, schema: J, hard = false): Promise<Reply> {
   const all = keys(s.provider); if (!all.length) throw new Say("No AI key is saved yet. An admin adds one in Supabase.", 503);
   if (s.provider !== "gemini" && (!env("AI_URL") || !s.model)) throw new Say("The AI service needs AI_URL in Supabase and a model name in the console.", 503);
-  const from = turn++, order = all.map((_, i) => all[(from + i) % all.length]), ready = order.filter((k) => (rest.get(k) || 0) < Date.now()); let last: J = null;
-  for (const k of ready.length ? ready : order.slice(0, 1)) {
-    try { const r = await once(s, k, system, user, schema); rest.delete(k); return r; }
-    catch (e) { last = e; const h = (e as J).http; console.error("ai", s.provider, "key", all.indexOf(k) + 1, h || "", String((e as Error).message).slice(0, 200)); if (h === 429) rest.set(k, Date.now() + 1000 * Math.min(600, (e as J).wait || 30)); else if (h === 401 || h === 403) rest.set(k, Date.now() + 60000); if (h === 400 || h === 404) break; }
+  const from = turn++, order = all.map((_, i) => all[(from + i) % all.length]), end = Date.now() + 100000, tries = models(s, hard).flatMap((m) => order.map((k) => ({ m, k, id: m + " " + k })));
+  const ready = tries.filter((t) => (rest.get(t.id) || 0) < Date.now()), skip = new Set<string>(); let last: J = null;
+  for (const t of ready.length ? ready : tries.slice(0, 1)) {
+    if (skip.has(t.m) || skip.has(t.k)) continue; const ms = end - Date.now(); if (ms < 5000) break;
+    try { const r = await once({ ...s, model: t.m, think: true }, t.k, system, user, schema, Math.min(60000, ms)); rest.delete(t.id); return r; }
+    catch (e) { last = e; const h = (e as J).http; console.error("ai", s.provider, t.m, "key", all.indexOf(t.k) + 1, h || "", String((e as Error).message).slice(0, 200));
+      if (h === 429) rest.set(t.id, Date.now() + 1000 * Math.min(600, (e as J).wait || 30)); else if (h === 401 || h === 403) skip.add(t.k); else if (h === 400 || h === 404) skip.add(t.m); }
   }
   const h = last?.http;
-  throw Object.assign(new Say(h === 429 ? "The AI has hit its limit on every key. Wait a minute and try again." : h === 401 || h === 403 ? "The AI service refused the key. An admin has to check it." : h === 404 ? "The AI service doesn't know that model. An admin has to check its name." : h === 400 ? "The AI service refused the request. An admin can see why in the console." : "The AI didn't answer. Try again in a minute.", h === 429 ? 429 : 502), { why: `${h || ""} ${last?.message || last}`.trim() });
+  throw Object.assign(new Say(h === 429 ? "The AI has hit its limit on every key and model. Wait a minute and try again. If that doesn't help, it's the daily limit." : h === 401 || h === 403 ? "The AI service refused the key. An admin has to check it." : h === 404 ? "The AI service doesn't know that model. An admin has to check its name." : h === 400 ? "The AI service refused the request. An admin can see why in the console." : "The AI didn't answer. Try again in a minute.", h === 429 ? 429 : 502), { why: `${h || ""} ${last?.message || last}`.trim() });
 }
 // runs one job and always closes it, so a failure doesn't use up the day's limit
 async function job(j: J, work: () => Promise<{ out: J; tin: number; tout: number; marks?: J }>) {
@@ -109,7 +115,7 @@ async function key(b: J, auth: string, apikey: string) {
   const j = await rpc("ai_start", { p_task: "key", p_n: Math.ceil(qs.length / 5) }, auth, apikey);
   return job(j, async () => {
     const r = await ask(j, KEY, JSON.stringify({ questions: qs.map((q: J, i: number) => ({ number: i + 1, kind: String(q.kind), marks: +q.marks || 1, question: plain(q.stem).slice(0, 1500), ...(Array.isArray(q.options) ? { options: q.options.map((o: J) => plain(o).slice(0, 300)) } : {}) })), answer_key: text }),
-      obj({ results: list(obj({ number: I, option: I, accepted: list(S), points: list(obj({ for: S, marks: N })), solution: S, note: S })) }));
+      obj({ results: list(obj({ number: I, option: I, accepted: list(S), points: list(obj({ for: S, marks: N })), solution: S, note: S })) }), true);
     return { out: { results: Array.isArray(r.json?.results) ? r.json.results : [] }, tin: r.tin, tout: r.tout };
   });
 }
@@ -168,7 +174,7 @@ async function tryKeys(auth: string, apikey: string) {
   const j = await rpc("ai_start", { p_task: "try" }, auth, apikey);
   return job(j, async () => {
     const out = []; let tin = 0, tout = 0; if (j.provider !== "gemini" && (!env("AI_URL") || !j.model)) throw new Say("This service needs AI_URL in Supabase and a model name here.");
-    for (const k of keys(j.provider)) try { const r = await once(j, k, "Reply with the word asked for.", "The word is: ready", obj({ word: S })); tin += r.tin; tout += r.tout; rest.delete(k); out.push({ ok: true }); } catch (e) { out.push({ ok: false, why: `${(e as J).http || ""} ${(e as Error).message}`.trim().slice(0, 200) }); }
+    for (const k of keys(j.provider)) try { const r = await once({ ...j, model: j.model || MODEL }, k, "Reply with the word asked for.", "The word is: ready", obj({ word: S })); tin += r.tin; tout += r.tout; out.push({ ok: true }); } catch (e) { out.push({ ok: false, why: `${(e as J).http || ""} ${(e as Error).message}`.trim().slice(0, 200) }); }
     return { out: { model: j.model || MODEL, keys: out }, tin, tout };
   });
 }

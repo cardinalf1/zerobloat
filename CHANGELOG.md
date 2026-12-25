@@ -7,7 +7,12 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.6.0 (PR 16)
+## 2.6.1 (PR 17)
+- Fixed "UPDATE requires a WHERE clause" when saving the AI settings.
+- The AI picks its own Gemini model: a light one with a high daily limit for marking, a stronger one for reading answer keys. When one reaches its limit, another takes over.
+- One bad key no longer stops the other from being used.
+
+## 2.6.0 (PR 16, 9e63430)
 - Simpler pages for teachers. A class has six tabs instead of eight: modules, backups and files moved into Settings.
 - Overview shows only what needs doing: answers to mark, what to teach next, and who to have a word with.
 - New work asks for a title, a due date and questions. Notes, opening times, reading time, grades and full screen are under More options, and writing or pasting your own questions opens when you want it.

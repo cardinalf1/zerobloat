@@ -76,7 +76,7 @@ const bkSay = r => (r.added ? `${r.added.toLocaleString()} questions added. Dril
 /* a bank as JSON. True when it was one */
 async function importBank(data){
   const L = data && data.questions; if (!Array.isArray(L) || data.chapters || !(data.kind === 'zerobloat-bank' || (L[0] && L[0].skillCode))) return false;
-  const m = modules.find(bbOn); if (!m) { toast('Add the SAT module first. The questions need lessons to hang on to.', 5000); return true; }
+  const m = modules.find(bbOn); if (!m) { toast('These questions belong to the SAT, which isn\'t in your library. Ask whoever runs the site for it.', 5000); return true; }
   const t = toast('Reading your question bank…', 60000); try { toast(bkSay((data.uid_aliases && (m.uid_aliases = {...data.uid_aliases, ...m.uid_aliases}), await addBank(m, L))), 6000); } finally { t.remove(); } return true;
 }
 /* the Blackbook tab when there are no questions yet */

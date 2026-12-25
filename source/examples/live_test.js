@@ -34,7 +34,7 @@ const PARTS = {
     r = await P('while True: print("x"*1000)'); check('endless printing is stopped', r.end === 'flood' && r.out.length < 250000, r.end + r.out.length);
     r = await P('b=[]\nwhile True: b.append(bytearray(50_000_000))'); check('memory is capped', /MemoryError/.test(r.err) || r.end !== 'done', JSON.stringify(r).slice(0, 300)); r = await P('print("alive")'); check('and the next run works', r.out === 'alive\n', JSON.stringify(r));
     r = await P('import tensorflow'); check('missing packages are explained', /tensorflow is not available here/i.test(r.err), r.err);
-    r = await P('import pandas'); check('a library with no internet says so', r.end === 'broken' && /needs the internet once/.test(r.why), JSON.stringify(r).slice(0, 300));
+    await pg.context().setOffline(true); r = await P('import pandas'); await pg.context().setOffline(false); check('a library with no internet says so', r.end === 'broken' && /needs the internet once/.test(r.why), JSON.stringify(r).slice(0, 300));
     r = await P('import math, statistics, json, re, datetime, collections, csv, itertools\nclass A:\n  def __repr__(s): return "é✓"\nprint(A(), math.comb(5,2), statistics.mean([1,2]))'); check('standard library and accents', r.out === 'é✓ 10 1.5\n', JSON.stringify(r));
     check('no page errors (Python)', !pg.errs.length, pg.errs);
   },

@@ -83,9 +83,11 @@ no('a student can\'t release it', lambda: call('ann', 'class_assignment_edit', p
 T2 = call('teach', 'class_assign', p_class=C, p={'kind': 'test', 'title': 'Later', 'items': [mcq], 'opens_at': q("select now()+interval '1 hour'"), 'due_at': due}); no('a test can\'t be opened early', lambda: call('ann', 'work_open', p_assignment=T2, p_start=True), "isn't open yet")
 # the full SAT bank
 cb = I(kind='mcq', options=['a', 'b'], answer=0); cb['q']['id'] = 'cb-1'; cb['mid'] = 'sat-digital'
-no('full SAT questions need the right, even if the flag is left off', lambda: call('teach', 'class_assign', p_class=C, p={'kind': 'homework', 'title': 'x', 'items': [cb], 'due_at': due}), 'full SAT')
+no('full SAT questions need the right, even if the flag is left off', lambda: call('teach', 'class_assign', p_class=C, p={'kind': 'homework', 'title': 'x', 'items': [cb], 'due_at': due}), 'from the SAT')
 call('boss', 'admin_set_full_sat', p_user=ID['teach'], p_on=True); F = call('teach', 'class_assign', p_class=C, p={'kind': 'homework', 'title': 'SAT', 'items': [cb], 'due_at': due})
 no('and a student without it can\'t open them', lambda: call('ann', 'work_open', p_assignment=F), 'full SAT'); call('boss', 'admin_set_full_sat', p_user=ID['ann'], p_on=True); ok(call('ann', 'work_open', p_assignment=F)['mode'] == 'do', 'one with it can')
+own = I(kind='mcq', options=['a', 'b'], answer=0); own['mid'] = 'sat-digital'; F2 = call('teach', 'class_assign', p_class=C, p={'kind': 'homework', 'title': 'SAT lesson', 'items': [], 'lessons': [{'mid': 'sat-digital', 'cid': 'c', 'sid': 's', 'title': 't'}], 'due_at': due}); F3 = call('teach', 'class_assign', p_class=C, p={'kind': 'homework', 'title': 'SAT own', 'items': [own], 'due_at': due})
+ok(q(f"select bool_and(needs_full) from private.assignments where id in ('{F2}','{F3}')") == 't', 'SAT lessons and the original questions count as SAT too')
 # modules and practice
 f = f"{ID['teach']}/class/{'a' * 40}.gz"; no('a module needs its file', lambda: call('teach', 'class_module_add', p_class=C, p_src='mine-a', p_title='Mine', p_file=f, p_hash='a' * 40), "didn't arrive")
 q(f"insert into storage.objects(bucket_id,name,metadata) values('modules','{f}','{{\"size\":10}}')"); call('teach', 'class_module_add', p_class=C, p_src='mine-a', p_title='Mine', p_file=f, p_hash='a' * 40)

@@ -1,5 +1,5 @@
-"""Makes the public SAT module that ships with the app: the lessons and the questions written for zeroBloat (source "Original"), nothing from a question bank (ids starting cb-).
-usage: lessons_only.py FULL_MODULE.json modules/sat-digital.zbmod.json
+"""Makes the SAT lessons module for the website (private: never commit its output): the lessons and the questions written for zeroBloat (source "Original"), nothing from a question bank (ids starting cb-).
+usage: lessons_only.py FULL_MODULE.json OUT.zbmod.json
 Lessons, their built-in checks, mug cards, glossary and syllabus stay. Fails if any bank text is left in."""
 import html, json, re, sys
 src, out = sys.argv[1:3]

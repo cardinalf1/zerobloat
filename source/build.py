@@ -2,10 +2,9 @@
 """Build zeroBloat into one self-contained HTML file.
 
 usage:
-  python3 build.py                      -> zerobloat/zeroBloat.html, the default app: SAT lessons built in, no questions
+  python3 build.py                      -> zerobloat/zeroBloat.html, the default app, with no modules in it
   python3 build.py --bundle             -> zerobloat/zeroBloat_with_modules.html, every *.zbmod.json one folder below zerobloat/ built in
-  python3 build.py OUT.html [MOD ...]   -> custom output; the listed modules instead of the SAT lessons
-  --empty     no modules at all
+  python3 build.py OUT.html [MOD ...]   -> custom output; with the listed modules built in
   --no-dict   leave out the WordNet dictionary (assets/wordnet.zbdict, ~5.6 MB)
   --desmos PATH  embed a Desmos calculator.js you have (PRIVATE builds only: never share or commit a file built this way;
                  by default no Desmos copy or key is in the file and each person adds their own key in Settings)
@@ -37,8 +36,7 @@ if web:
 bundle = '--bundle' in flags
 root = os.path.dirname(here)
 out = args[0] if args else os.path.join(root, 'zeroBloat_with_modules.html' if bundle else 'zeroBloat.html')
-DEFAULT = [os.path.join(root, 'modules', 'sat-digital.zbmod.json')]   # the app ships with the SAT lessons (no questions)
-mods = args[1:] or (([] if '--empty' in flags or web else DEFAULT) if not bundle else sorted(p for p in glob.glob(os.path.join(root, '*', '*.zbmod.json')) if '/source/' not in p.replace(os.sep, '/')))
+mods = args[1:] or ([] if not bundle else sorted(p for p in glob.glob(os.path.join(root, '*', '*.zbmod.json')) if '/source/' not in p.replace(os.sep, '/')))
 src = lambda n: open(os.path.join(here, 'src', n), encoding='utf-8').read()
 asset = lambda n: os.path.join(here, 'assets', n)
 jsonsafe = lambda o: json.dumps(o, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')   # \/ is a valid JSON escape

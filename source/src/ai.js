@@ -7,7 +7,7 @@ const Ai = {
 };
 const aiDo = {teacher: a => ['admin_set_teacher', {p_user: a.user, p_on: a.on}], full_sat: a => ['admin_set_full_sat', {p_user: a.user, p_on: a.on}], suspend: a => ['admin_set_suspended', {p_user: a.user, p_on: a.on, ...(a.on ? {p_reason: a.text} : {})}], class_member: a => ['admin_class_member', {p_class: a.class, p_username: a.name, p_on: a.on}],
   reject: a => ['admin_decide', {p_submission: a.id, p_approve: false, p_reason: a.text}], hide_module: a => ['moderate', {p_module: a.id, p_hide: a.on}]};
-const aiSay = a => ({teacher: () => a.on ? `Make <b>${esc(a.name)}</b> a teacher` : `Stop <b>${esc(a.name)}</b> being a teacher`, full_sat: () => a.on ? `Give <b>${esc(a.name)}</b> the full SAT` : `Take the full SAT away from <b>${esc(a.name)}</b>`, suspend: () => a.on ? `Suspend <b>${esc(a.name)}</b>${a.text ? `, because: ${esc(a.text)}` : ''}` : `Let <b>${esc(a.name)}</b> back in`,
+const aiSay = a => ({teacher: () => a.on ? `Make <b>${esc(a.name)}</b> a teacher` : `Stop <b>${esc(a.name)}</b> being a teacher`, full_sat: () => a.on ? `Give <b>${esc(a.name)}</b> the SAT` : `Take the SAT away from <b>${esc(a.name)}</b>`, suspend: () => a.on ? `Suspend <b>${esc(a.name)}</b>${a.text ? `, because: ${esc(a.text)}` : ''}` : `Let <b>${esc(a.name)}</b> back in`,
   class_member: () => a.on ? `Add <b>${esc(a.name)}</b> to <b>${esc(a.title)}</b>` : `Take <b>${esc(a.name)}</b> out of <b>${esc(a.title)}</b>`, reject: () => `Reject <b>${esc(a.title)}</b>, because: ${esc(a.text)}`, hide_module: () => `${a.on ? 'Hide' : 'Show'} <b>${esc(a.title)}</b>`}[a.what]());
 AD.talk = [];
 async function adAI(box){

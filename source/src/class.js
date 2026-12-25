@@ -121,6 +121,7 @@ function viewClass(p){
   }
   crumbs([['Library', '#/'], ['Class']]);
   const T = Cls.teaching(), S = [...Cls.invited(), ...Cls.joined()], t = Cls.teacher();
+  const typed = ['clnew', 'cljoin'].map(k => { const i = $('#' + k + ' input'); return i && i.value ? [k, i.value, i === document.activeElement] : null; }).filter(Boolean);   // this page can be drawn again while someone types
   app().innerHTML = `<h1>${t ? 'Your classes' : 'Class'}</h1>
     ${t ? `<div class="clgrid">${T.map(c => `<a class="card clcard" href="#/class/${esc(c.id)}"><h3>${esc(c.name)}</h3><div class="small muted">${clS(c.students, 'student')}${c.archived ? ', archived' : ''}. Code <span class="mono">${clCode(c.code)}</span></div>
         <dl class="trio"><div><dt>Average</dt><dd>${c.avg == null ? '–' : c.avg + '%'}</dd></div><div><dt>Open work</dt><dd>${c.open}</dd></div><div><dt>To mark</dt><dd>${c.to_mark}</dd></div></dl>${c.leaving ? `<p class="small clwarn">Back up before ${clDay(c.leaving)}.</p>` : ''}</a>`).join('')}</div>
@@ -128,6 +129,7 @@ function viewClass(p){
     ${S.length ? (t ? '<h2>Classes you\'re in</h2>' : '') + `<div class="clgrid">${S.map(c => { const due = clToDo().filter(x => x.c.id === c.id).length; return `<a class="card clcard" href="#/class/${esc(c.id)}"><h3>${esc(c.name)}</h3><div class="small muted">${esc(c.teacher)}</div><p>${c.state === 'invited' ? 'You\'ve been added. Join to see the work.' : due ? clS(due, 'thing') + ' to do' : 'Nothing due.'}</p></a>`; }).join('')}</div>` : ''}
     <h2>Join a class</h2><form class="row mkbar" id="cljoin" data-online><input class="inp mono" name="c" maxlength="14" placeholder="Class code" aria-label="Class code" autocomplete="off" autocapitalize="characters" required><button class="btn${t || S.length ? '' : ' pri'}">Find it</button></form><p class="small muted">Your teacher gives you the code. You'll see what gets shared before you join.</p>
     ${online() ? '' : '<p class="small muted">You\'re offline. Homework you already have still works.</p>'}`;
+  typed.forEach(([k, v, on]) => { const i = $('#' + k + ' input'); if (i) { i.value = v; if (on) i.focus(); } });
   $('#cljoin').onsubmit = e => { e.preventDefault(); const c = e.target.c.value.replace(/[^A-Za-z0-9]/g, ''); if (c) location.hash = '#/join/' + c.toUpperCase(); };
   const f = $('#clnew'); if (f) f.onsubmit = async e => { e.preventDefault(); const b = $('button', f); b.disabled = true; try { const id = await Cloud.rpc('class_create', {p_name: f.n.value}); await Cls.refresh(); location.hash = '#/class/' + id; } catch(x) { toast(x.message, 5000); b.disabled = false; } };
   if (online() && !p.fresh) { const was = canon({...(Cls.data() || {}), now: 0}); Cls.all().then(() => { if (location.hash === '#/class' && canon({...(Cls.data() || {}), now: 0}) !== was && !/^INPUT$/.test((document.activeElement || {}).tagName)) { p.fresh = true; viewClass(p); } }).catch(() => {}); }
@@ -135,7 +137,7 @@ function viewClass(p){
 const clCode = c => esc(c.slice(0, 3) + '-' + c.slice(3));
 function clState(w){
   const q = Cls.work()[w.id]; if (q && q.done) return q.stuck ? 'Not handed in: ' + esc(q.stuck) : 'Handed in when you\'re back online';
-  if (w.locked) return 'Needs the full SAT. Tell your teacher.'; if (new Date(w.opens_at) > Date.now()) return 'Opens ' + clWhen(w.opens_at);
+  if (w.locked) return 'Needs the SAT, which your account doesn\'t have. Tell your teacher.'; if (new Date(w.opens_at) > Date.now()) return 'Opens ' + clWhen(w.opens_at);
   if (w.done_at) return w.can_retry ? 'You can have another go' : w.released ? (w.pct == null ? 'Handed in' : `<b>${w.pct}%</b>`) + (w.pending ? ', more to mark' : '') : 'Handed in. Results aren\'t out yet';
   return clDue(w);
 }

@@ -13,9 +13,10 @@ function viewFront(){
     <section class="fr-what"><h2>What's in it</h2><dl>
       <div><dt>Lessons in small screens</dt><dd>One idea at a time, with a question before the answer so you have to think first.</dd></div>
       <div><dt>Practice that remembers</dt><dd>Every wrong answer and every slow one is kept, so you see where the marks are going.</dd></div>
-      <div><dt>Digital SAT</dt><dd>Every skill on the test, taught from zero, with original practice questions.</dd></div>
+      <div><dt>Things that move</dt><dd>3D scenes you can turn, graphs with sliders, and Python and Java you can edit and run.</dd></div>
       <div><dt>Everything one key away</dt><dd>Press <kbd>/</kbd> for a dictionary, Wikipedia, sums and graphs without leaving the page.</dd></div>
       <div><dt>Any subject you like</dt><dd>Make a module for your own class with an AI, or add one from the marketplace. Each one there is checked first.</dd></div>
+      <div><dt>Classes</dt><dd>Join with a code. Homework, tests and exams from your teacher turn up next to your own work.</dd></div>
       <div><dt>On every device</dt><dd>Your progress, modules and theme follow your account, and it keeps working when the internet doesn't.</dd></div></dl></section>
     <section class="fr-look"><h2>Make it yours</h2><p class="muted">Pick a look. It comes with you when you sign up.</p><div class="fr-themes">${['bubblegum', 'chalk', 'mocha', 'gruvbox', 'synthwave', 'notebook'].map(id => window.ZBT.themes.find(t => t.id === id)).filter(Boolean).map(t => `<button class="fr-th" data-frt="${esc(t.id)}" aria-pressed="${t.id === window.ZBT.current().id}" style="--b:${t.c.bg};--t:${t.c.text};--a:${t.c.acc};--l:${t.c.line2}"><i></i>${esc(t.name)}</button>`).join('')}</div></section>
     <section class="fr-end"><h2>Ready?</h2><div class="row"><a class="btn pri big" href="#/account/new" data-online>Make an account</a><a class="btn big" href="#/account" data-online>Sign in</a></div><p class="small muted">Under 18? Check with a parent first. ${LOGNOTE}</p><p class="small dim">zeroBloat ${APP_VERSION}</p></section></div>`;

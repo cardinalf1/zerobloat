@@ -7,10 +7,17 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.6.1 (PR 19)
+## 2.7.1 (PR 19)
 - Fixed "UPDATE requires a WHERE clause" when saving the AI settings.
 - The AI picks its own Gemini model: a light one with a high daily limit for marking, a stronger one for reading answer keys. When one reaches its limit, another takes over.
 - One bad key no longer stops the other from being used.
+- A class code you're typing no longer disappears when the page refreshes itself.
+
+## 2.7.0 (PR 18, b7beee5)
+- The SAT is only for people the admin picks. One switch per person in Admin > People covers the lessons, the 222 original questions, drills, tests and the admin's bank. The server checks it, so a new account sees no SAT at all. Taken back, it leaves the person's device the next time they sync; their answers stay in their account.
+- Teachers with the SAT can still set it for a class, but only students who have it can open that work.
+- The SAT lessons are no longer in the repository or the downloadable app. The default file now has no modules in it. An admin puts new lessons in from Admin > Storage.
+- The front page for signed-out visitors talks about the app only.
 
 ## 2.6.0 (PR 16, 9e63430)
 - Simpler pages for teachers. A class has six tabs instead of eight: modules, backups and files moved into Settings.

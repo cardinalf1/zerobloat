@@ -267,7 +267,6 @@ class ZbScanner implements Iterator<String>, java.io.Closeable {
             for (var k = 1; !hit.length && k < 32 && fr[0] && !/^(org\.|java\.|Zb)/.test(fr[0].className); k++) { hit = Array.from(D.deobfuscate([at[i] - k])).filter(function(f){ return mine(f) && f.className === fr[0].className && (f.method || f.methodName) === (fr[0].method || fr[0].methodName); }); near = 'near '; }
             hit.forEach(function(f){ n++; where += '\n\tat ' + f.className + '.' + (f.method || f.methodName) + '(' + near + 'line ' + (f.line || f.lineNumber) + ')'; });
           }
-          if (!n) (String(e.stack || '').match(/[\w$.]+::[\w$<>]+/g) || []).forEach(function(f){ if (n < 12 && !/^(org\.|java\.|Zb)/.test(f)) { n++; where += '\n\tat ' + f.replace('::', '.'); } });   // Safari gives names but no positions
           } catch(x) {}
         emit('err', 'Exception in thread "main" ' + (T ? T[1] : msg) + where + '\n');
       } finally { Math.random = random; }

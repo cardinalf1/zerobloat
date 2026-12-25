@@ -15,7 +15,7 @@ The app shows its version at the bottom of the home page and writes it into ever
 - 3D scenes: vectors, planes, surfaces, solids, fields and molecules that turn, zoom, move and answer to sliders.
 - Any block or question can have a "Run it live" or "See it in 3D" button. The module prompt, skill and format guide explain both, and the skill's checker covers them.
 - Interactives now really have no network. The guide always said so, but some requests could get out.
-- Java can't catch a null or a wrong array index yet. The program stops with the right message instead.
+- Java can't catch a null or a wrong array index yet. The program stops with the right message instead. Safari doesn't say which line a Java error is on.
 
 ## 2.4.0 (PR 14, 3605264)
 - Exams: a paper with sections, instructions, "answer any 2 of 3", marks, reading time, a time limit, grades and an answer key. It can ask for full screen.

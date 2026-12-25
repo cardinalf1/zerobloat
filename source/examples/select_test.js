@@ -68,8 +68,8 @@ const PARTS = {
     srv.close();
   },
   async locks(b){
-    const p = await open(b); await p.evaluate(() => { location.hash = `#/m/${__zb.modules()[0].id}/practice`; }); await p.click('[data-act=go]'); await p.waitForSelector('.stem'); await p.wait(300);
-    await p.drag('.stem', '[A-Za-z]{3,} [a-z]+'); ok('practice: only copy', await p.bub() === 'Copy', await p.bub()); await p.shot('practice');
+    const p = await open(b); await p.evaluate(() => { location.hash = `#/m/${__zb.modules()[0].id}/practice`; }); await p.click('[data-act=go]'); await p.waitForSelector('.stem'); await p.wait(300);   // questions are picked at random, so the words to highlight are put in
+    await p.evaluate(() => document.querySelector('.stem').insertAdjacentHTML('afterbegin', '<p>Some words to highlight.</p>')); await p.drag('.stem', 'words to highlight'); ok('practice: only copy', await p.bub() === 'Copy', await p.bub()); await p.shot('practice');
     ok('practice: no Translate panel either', await p.evaluate(() => { __zb.openPanel('tr', 'price'); return !document.querySelector('.zpanel:not([hidden])'); }));
     await p.evaluate(() => { document.querySelector('#app').innerHTML = '<div id="clt"><p class="stem">What is meant by marginal cost here?</p><textarea id="ans">some words here</textarea></div>'; }); await p.drag('.stem', 'What is meant'); ok('a test or exam: nothing', await p.bub() === null, await p.bub());
     await p.dblclick('#ans', {position: {x: 30, y: 20}}); await p.wait(150); ok('nor in its answer box', await p.bub() === null, await p.bub());

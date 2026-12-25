@@ -32,16 +32,24 @@ const Tr = (() => {
   const size = async pair => mb(total(filesOf(pair)) + (await engineKept() ? 0 : TR_META.engine.size));
   async function remove(pair){ await DB.del('tr:' + pair); if (loaded === pair) stop(); }
 
-  /* the worker: started when needed, closed after two quiet minutes, because a loaded language takes a few hundred MB of memory */
+  /* the worker sits in a hidden frame with no origin and no network, like the code runner's: Safari won't start a worker made by a page opened from a file.
+     It is started when needed, closed after two quiet minutes, because a loaded language takes a few hundred MB of memory */
+  const CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src blob:";
+  const BOX = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${CSP}"><script>var w;onmessage=function(e){if(e.source!==parent)return;if(w)return w.postMessage(e.data);w=new Worker(URL.createObjectURL(new Blob([e.data.box],{type:'text/javascript'})));w.onmessage=function(m){parent.postMessage({zbtr:m.data},'*')};w.onerror=function(x){parent.postMessage({zbtr:{broken:String(x.message||'the worker did not start')}},'*')}}<\/script>`;
   let w = null, loaded = '', n = 0, wait = new Map(), idle = 0, chain = Promise.resolve();
-  function stop(){ clearTimeout(idle); if (w) w.terminate(); w = null; loaded = ''; wait.forEach(x => x.no(err('Stopped.', 'stop'))); wait.clear(); }
-  const ask = (m) => new Promise((ok, no) => { const id = ++n; wait.set(id, {ok, no}); w.postMessage({id, ...m}); });
+  function stop(){ clearTimeout(idle); if (w) w.remove(); w = null; loaded = ''; wait.forEach(x => x.no(err('Stopped.', 'stop'))); wait.clear(); }
+  const ask = (m) => new Promise((ok, no) => { const id = ++n; wait.set(id, {ok, no}); w.contentWindow.postMessage({id, ...m}, '*'); });
+  addEventListener('message', e => {
+    if (!w || e.source !== w.contentWindow || !e.data || !e.data.zbtr) return; const d = e.data.zbtr;
+    if (d.broken) { wait.forEach(x => x.no(new Error(d.broken))); return stop(); }
+    const x = wait.get(d.id); if (!x) return; wait.delete(d.id); if (d.ok) x.ok(String(d.s)); else x.no(new Error(String(d.s)));
+  });
   async function ready(pair){
     if (!w) {
       const buf = await engineKept(); if (!buf) throw err('', 'need');
-      const u = URL.createObjectURL(new Blob([document.getElementById('zb-trbox').textContent], {type: 'text/javascript'})), my = w = new Worker(u); URL.revokeObjectURL(u);
-      my.onmessage = e => { const x = wait.get(e.data.id); if (!x) return; wait.delete(e.data.id); e.data.ok ? x.ok(e.data.s) : x.no(new Error(e.data.s)); };
-      my.onerror = e => { if (w === my) { wait.forEach(x => x.no(new Error('worker: ' + (e.message || 'did not start')))); stop(); } };
+      const f = w = document.createElement('iframe'); f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.className = 'runbox'; f.title = 'Translator'; f.srcdoc = BOX;
+      await new Promise(ok => { f.onload = ok; document.body.appendChild(f); }); if (w !== f) throw err('Stopped.', 'stop');
+      f.contentWindow.postMessage({box: document.getElementById('zb-trbox').textContent}, '*');
       await ask({engine: buf});
     }
     if (loaded !== pair) { const files = await DB.get('tr:' + pair); if (!files) throw err('', 'need'); loaded = ''; await ask({load: pair, files}); loaded = pair; }

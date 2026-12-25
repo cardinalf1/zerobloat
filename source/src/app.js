@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -681,7 +681,7 @@ const slowFor = (q, kind) => q.expected_latency_ms || q.slowMs || HES_SLOW[kind 
 /* opts (Blackbook drills): drill = save the spot so it can be resumed, end = hold every answer back until the results,
    limitMs = a countdown for the whole set (it keeps counting past zero), resume = the saved spot */
 function runSession(m, items, label, opts = {}){
-  const back = opts.resume;
+  const back = opts.resume, skip = opts.work ? opts.work.skip : 0;
   const sess = {id: back ? back.sid : uid(), mid: m.id, ts: back ? back.ts : Date.now(), qids: items.map(o => o.q.id), label: label || ''}; lock(true);
   const results = back ? P.attempts.filter(a => a.sid === back.sid) : [];
   let i = back ? back.i : 0, st = null, tick = null;
@@ -690,6 +690,7 @@ function runSession(m, items, label, opts = {}){
   const clock = ms => { if (!opts.limitMs) return fmtT(ms); const left = opts.limitMs - used() - ms, s = Math.floor(Math.abs(left) / 1000); return (left < 0 ? 'over by ' : '') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   function finish(){
     clearInterval(tick); document.onkeydown = null; allowCalc(false); lock(false);
+    if (opts.work) return opts.work.finish(i >= items.length);
     sess.end = Date.now(); sess.n = results.length; if (results.length) P.sessions.push(sess); if (opts.drill) delete P.open; saveProgress();
     showResults(m, results, sess);
   }
@@ -707,7 +708,7 @@ function runSession(m, items, label, opts = {}){
       <div class="row" style="margin-top:12px" id="sub"><button class="btn pri" data-c="sure">Submit · sure <span class="kbd">↵</span></button><button class="btn" data-c="unsure">Submit · unsure</button><button class="btn ghost" data-c="guess">Guess</button></div>`;
     else body = `<textarea id="ans" placeholder="Write or outline your answer (optional), then reveal and mark yourself. Honestly. No “close enough”."></textarea>
       <div class="row" style="margin-top:12px" id="sub"><button class="btn pri" data-c="sure">Reveal · I know this</button><button class="btn" data-c="unsure">Reveal · unsure</button><button class="btn ghost" data-c="guess">Reveal · no idea</button></div>`;
-    app().innerHTML = `<div class="qwrap${q.passage ? ' split' : ''}"><div class="qhead"><span>${esc(c.title)}</span><div class="qprog bar"><i style="width:${pct(i,items.length)}%"></i></div><span>${i+1} / ${items.length}</span><span id="clk" class="mono">${clock(0)}</span>${math ? '<button class="btn sm ghost" data-x="calc" title="Desmos">Calculator</button><button class="btn sm ghost" data-x="ref">Reference</button>' : ''}<button class="btn sm ghost" data-x="flag" title="Flag for later">${flagged?'⚑ Flagged':'⚐ Flag'}</button><button class="btn sm ghost" data-x="end">End</button></div>
+    app().innerHTML = `<div class="qwrap${q.passage ? ' split' : ''}"><div class="qhead"><span>${esc(c.title)}</span><div class="qprog bar"><i style="width:${pct(i+skip,items.length+skip)}%"></i></div><span>${i+1+skip} / ${items.length+skip}</span><span id="clk" class="mono">${clock(0)}</span>${math ? '<button class="btn sm ghost" data-x="calc" title="Desmos">Calculator</button><button class="btn sm ghost" data-x="ref">Reference</button>' : ''}${opts.work ? '' : `<button class="btn sm ghost" data-x="flag" title="Flag for later">${flagged?'⚑ Flagged':'⚐ Flag'}</button>`}<button class="btn sm ghost" data-x="end">${opts.work ? 'Save and stop' : 'End'}</button></div>
       <div class="row small" style="margin-bottom:8px">${q.marks?`<span class="pill">${q.marks} mark${q.marks>1?'s':''}</span>`:''}${lvPill(q)}<span class="pill">${kind === 'numerical' && q.accepted ? 'grid-in' : esc(kind)}</span>${q.source?`<span class="pill ${isPYQ(q)?'acc':''}">${esc(q.source)}</span>`:''}</div>
       ${q.passage ? `<div class="qcols"><div class="qpass md">${qfmt(q, q.passage)}</div><div>` : ''}<div class="stem md">${qfmt(q, q.stem)}</div>${q.blocks ? '<div id="qb"></div>' : ''}<div id="qbody">${body}</div><div id="fb"></div>${q.passage ? '</div></div>' : ''}</div>`;
     window.scrollTo(0, 0);
@@ -742,7 +743,7 @@ function runSession(m, items, label, opts = {}){
       return;
     }
   }
-  function record(a){ st.done = true; if (opts.drill) a.mode = 'drill'; P.attempts.push(a); results.push(a); if (P.open && opts.drill) P.open.i = i + 1; saveProgress(); }
+  function record(a){ st.done = true; if (opts.work) { results.push(a); return opts.work.record(a, items[i]); } if (opts.drill) a.mode = 'drill'; P.attempts.push(a); results.push(a); if (P.open && opts.drill) P.open.i = i + 1; saveProgress(); }
   function feedback(a, q){
     clearInterval(tick);
     $('#sub').innerHTML = '';
@@ -899,7 +900,7 @@ function mergeProgress(src){
   P.attempts.sort((a,b) => a.ts - b.ts);
   return added;
 }
-const bareModule = m => { const c = {...m}; delete c._bundled; delete c._cloud; delete c._from; ['_shared', '_bank', '_full', '_preview'].forEach(k => delete c[k]); return c; };
+const bareModule = m => { const c = {...m}; delete c._bundled; delete c._cloud; delete c._from; ['_shared', '_bank', '_full', '_preview', '_cls'].forEach(k => delete c[k]); return c; };
 function modulesChanged(){ SUBJ = null; buildGlossary(); SINDEX = null; }
 async function importText(text, name){
   let data;
@@ -938,12 +939,17 @@ let lastHash = null;
 function route(){
   if (location.hash !== lastHash) { lastHash = location.hash; setTimeout(() => window.scrollTo(0, 0), 0); }   // a new page starts at the top
   if (window.Dz) setTimeout(() => Dz.cleanup(), 0);
-  document.onkeydown = globalKeys; app().onclick = app().oninput = app().onchange = app().onkeydown = null; if (LOCK) lock(false);
+  document.onkeydown = globalKeys; app().onclick = app().onsubmit = app().oninput = app().onchange = app().onkeydown = null; if (LOCK) lock(false);
   const parts = location.hash.replace(/^#\/?/,'').split('/').filter(Boolean).map(decodeURIComponent);
+  if (parts[0] === 'join' && parts[1]) Cls.keepCode(parts[1]);   // a class link still works after signing in or making an account
   try {
     if (needsLogin()) return parts[0] === 'account' ? viewSignIn(parts[1]) : viewFront();
     if (parts[0] === 'admin') return viewAdmin(parts[1]);
+    if (!parts.length && Cls.code()) { location.hash = '#/join/' + Cls.code(); return; }
     if (!parts.length) return viewHome();
+    if (parts[0] === 'join') return viewJoin(parts[1]);
+    if (parts[0] === 'work') return viewWork(parts[1]);
+    if (parts[0] === 'class') return viewClass(parts.slice(1));
     if (parts[0] === 'settings') return viewSettings();
     if (parts[0] === 'make') return viewMake();
     if (parts[0] === 'account') return viewAccount(parts[1]);
@@ -980,7 +986,7 @@ document.addEventListener('click', e => {
 /* ---------- boot ---------- */
 /* modules and progress for whoever is signed in (or nobody), from this device */
 async function loadState(){
-  document.documentElement.classList.toggle('gated', needsLogin());
+  document.documentElement.classList.toggle('gated', needsLogin()); await Cls.load();
   if (needsLogin()) { modules = []; P = blankProgress(); return; }   // nothing is loaded, and nothing saved here before is touched, until someone signs in
   modules = ((await DB.get(AK('modules'))) || []).filter(m => !m._preview);
   P = (await DB.get(AK('progress'))) || blankProgress();
@@ -1003,7 +1009,7 @@ async function boot(){
   window.addEventListener('hashchange', route);
   route();
   Cloud.start();
-  window.__zb = {modules: () => modules, progress: () => P, md, importText, importFile, gloss: () => GLOSS, smartSearch, loadDict, dictLookup, Wiki, connectZim, Cloud, safeModule};
+  window.__zb = {modules: () => modules, progress: () => P, md, importText, importFile, gloss: () => GLOSS, smartSearch, loadDict, dictLookup, Wiki, connectZim, Cloud, safeModule, Cls};
 }
 boot();
 })();

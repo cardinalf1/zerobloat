@@ -39,14 +39,17 @@ The "Continue with Google" button shows up on the website by itself once Supabas
 - **Log.** `private.logs` keeps 30 days, tidied hourly, up to 400,000 entries (about 110 MB; the oldest sync entries go first). Failed sign-ins and page errors are reported by the app, so a changed app could leave those out. Supabase's own API logs last 1 day on the free plan.
 - **Lost login.** An admin makes a one-use code that lasts a day. Only its hash is stored.
 - **Suspended** people are signed out, and every table and file refuses them.
+- **Classes.** An admin ticks **Teacher** for someone in the console. Everything about classes sits in schema `private` and is reached only through functions that check who's asking (`supabase/migrations/20261224120000_classes.sql`). A teacher sees a student only while they're in the class, only once permission is ticked, and only the last 30 days: work the teacher set, plus practice in modules given to the class since the student joined. Practice isn't copied, it's read from the student's own answers. Module copies for a class go to `<teacher>/class/` and get an id made by the server, so a teacher can't use another module's id to read private practice.
+- **Tests** are marked in the database. A question goes out with a fixed list of fields and no answers, the clock is the server's, and a test left open is closed with whatever was saved. Homework shows answers as people go, so it holds them.
+- **Two months.** Class results: 30 days for the teacher, days 31 to 60 for an admin (`#/admin/classes`), then deleted by an hourly job.
 - **Safety.** `source/src/safe.js` cleans every module file before it's drawn, interactives run in a sandboxed frame, and the website's content security policy limits where the page can connect.
 
 ## Limits
 
 Per account: 100 modules, 5 MB per module zipped, 15 MB per question bank zipped, 40 MB in total. The site stops taking files at 900 MB of the free 1 GB. Free Supabase projects pause after a week without activity and have no backups.
 
-Students under 18: check what India's DPDP Act asks for (a parent's consent) before opening sign-ups widely.
+Students under 18: check what India's DPDP Act asks for (a parent's consent) before opening sign-ups widely. Teachers confirm a parent's permission for each student before results show, and can print a slip to sign. The app records the tick, not the paper.
 
 ## Tests
 
-`source/examples/cloud_test.js` covers sign-up, two-device sync, settings, banks, full SAT access, approvals, the console, suspending, hostile modules and going offline. It needs a stand-in for Supabase and never touches the live project.
+`source/examples/cloud_test.js` covers sign-up, two-device sync, settings, banks, full SAT access, approvals, the console, suspending, hostile modules and going offline. `source/examples/classes_test.js` runs a class from the first code to the parents' report, and `classes_rules_test.py` checks straight against Postgres who can read and change what. They need a stand-in for Supabase and never touch the live project.

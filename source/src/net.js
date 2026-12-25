@@ -1,5 +1,5 @@
 /* ---------- online check, shared by Wikipedia, accounts and the marketplace ----------
-   window.Net = {online, check(), on(fn)}. `online` starts from navigator.onLine and follows the online/offline
+   window.Net = {online, check(), up(), on(fn)}. `online` starts from navigator.onLine and follows the online/offline
    events; check() makes a real request and updates it. It only says the internet is reachable: every feature
    that fetches should still fall back on its own failure. */
 const Net = (() => {
@@ -7,6 +7,7 @@ const Net = (() => {
   const N = {online: navigator.onLine !== false};
   const set = v => { v = !!v; if (v === N.online) return; N.online = v; subs.forEach(f => { try { f(v); } catch(e) { console.error(e); } }); };
   N.on = fn => { subs.add(fn); return () => subs.delete(fn); };
+  N.up = () => set(true);
   let pending = null;
   N.check = () => pending || (pending = (async () => {
     if (navigator.onLine === false) { set(false); return false; }

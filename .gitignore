@@ -22,3 +22,6 @@ node_modules/
 /tm_*.png
 source/s_*.jpg
 _libs/
+
+# the SAT module is private
+modules/sat-*

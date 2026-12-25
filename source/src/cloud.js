@@ -196,10 +196,19 @@ const Cloud = (() => {
     }
     return changed;
   }
-  /* lessons everyone signed in gets, kept once on the server */
+  /* the SAT lessons, kept once on the server. The server only lists them for people an admin gave the SAT to */
+  let shared = [];
+  /* taken back: the lessons leave this device too. Answers stay in the account, and so does a bank of the person's own */
+  async function dropShared(notes){
+    let n = 0;
+    for (const m of modules.slice()) if (m._shared && !shared.includes(m.id)) {
+      if (ownCount(m) && await bankHash(m) !== m._bank) { notes.push(`Your question bank for “${modTitle(m)}” hasn't been saved yet.`); continue; }
+      modules.splice(modules.indexOf(m), 1); n++; }
+    return n;
+  }
   async function syncShared(me){
-    let changed = 0;
-    for (const r of await send('/rest/v1/shared_modules?select=mid,version,hash,file', {auth: true})) {
+    let changed = 0; const rows = await send('/rest/v1/shared_modules?select=mid,version,hash,file', {auth: true}); shared = rows.map(r => r.mid);
+    for (const r of rows) {
       if (hiddenMods().includes(r.mid)) continue;
       const L = realMod(r.mid); if (L && (!L._bundled || L._shared === r.hash)) continue;
       if (L && !L._shared && L.version === r.version) { L._shared = r.hash; changed++; continue; }   // the downloaded app has the same copy built in
@@ -207,6 +216,11 @@ const Cloud = (() => {
       if (L) L.version = ''; addModule(d, true); realMod(r.mid)._shared = r.hash; changed++;
     }
     return changed;
+  }
+  /* the admin's new version of the SAT lessons. A bank never goes along */
+  async function setLessons(m){
+    const p = await pack(m), file = `shared/sat-digital-${p.h}.gz`; await putFile(file, new Blob([await p.zip()], {type: 'application/gzip'}));
+    const old = await rpc('admin_set_lessons', {p_title: modTitle(m), p_version: String(m.version || ''), p_hash: p.h}); if (old) await dropFile(old); modsDirty = true; soon(500);
   }
   async function upload(m, extra){
     if (!/^[A-Za-z0-9][A-Za-z0-9._~-]{0,99}$/.test(m.id)) throw new Error(`“${modTitle(m)}” has an id the server can't store: ${m.id}`);
@@ -266,7 +280,8 @@ const Cloud = (() => {
     }
     for (const m of modules) if (m._from && m._from.pending && !lib.some(l => l.module && l.module.id === m._from.id)) {
       try { await addLib(m._from.id, m.id); } catch(e) { if (!e.status) throw e; } delete m._from.pending; changed++; }
-    changed += await syncBanks(me, notes);
+    changed += await syncBanks(me, notes); if (uid() !== me) return changed;
+    changed += await dropShared(notes);
     if (changed) { await DB.set(AK('modules'), modules); modulesChanged(); await writeProgress(); }
     modsDirty = false; err = notes[0] || '';
     return changed;
@@ -345,7 +360,7 @@ const Cloud = (() => {
   const password = async (name, pass) => { name = name.trim().toLowerCase(); let t; try { t = await send('/auth/v1/token?grant_type=password', {body: {email: mail(name), password: pass}}); } catch(e) { if (e.code === 'invalid_credentials') report('signin_failed', '', {who: name}); throw e; } return enter(t, name); };
   /* what the server says this person may do. It checks again every time, so this only decides which buttons show */
   let may = {};
-  async function access(){ may = {}; if (uid() && online() && !S.dead) try { may = await rpc('my_access'); } catch(e) {} const b = $('#adminbtn'); if (b) b.hidden = !may.admin; Cls.badge(); if (may.admin && /^#\/account$/.test(location.hash) && !document.querySelector('.modal')) route(); return may; }
+  async function access(){ const had = may.full_sat; may = {}; if (uid() && online() && !S.dead) try { may = await rpc('my_access'); if (had !== undefined && had !== may.full_sat) { modsDirty = true; soon(500); } } catch(e) {} const b = $('#adminbtn'); if (b) b.hidden = !may.admin; Cls.badge(); if (may.admin && /^#\/account$/.test(location.hash) && !document.querySelector('.modal')) route(); return may; }
 
   async function googleGo(){
     const v = b64url(crypto.getRandomValues(new Uint8Array(48))); sessionStorage.setItem('zb_pkce', v);
@@ -362,7 +377,7 @@ const Cloud = (() => {
   }
 
   return {
-    uid, status, show, run, soon, password, googleGo, guestStuff, takeGuest, upload, download, addLib, place, pack, putFile, dropFile, mine, bankCount, ownCount, submit, report, access, may: () => may, send, rpc, account, COLS, switchTo,
+    uid, status, show, run, soon, password, googleGo, guestStuff, takeGuest, upload, download, addLib, place, pack, putFile, dropFile, mine, bankCount, ownCount, setLessons, submit, report, access, may: () => may, send, rpc, account, COLS, switchTo,
     me: () => S, google: () => google,
     touch: () => soon(3000), touchModules: () => { modsDirty = true; soon(3000); },
     signup: (u, p) => account({do: 'signup', username: u, password: p}),
@@ -479,7 +494,7 @@ function viewAccount(tab){
     <section class="setc"><h2>Sync</h2><p id="syncline">${esc(Cloud.status())}</p><p class="small muted">Everything is saved to your account: answers, stats, lessons read, card ratings, notes, tests, your modules and question banks, your theme and all your settings. This device keeps a copy so the app works offline. Files you load for this device only, like a Wikipedia download or a Desmos copy, stay here.</p>
       ${me.dead ? '<button class="btn pri" data-ac="again">Sign in again</button>' : '<button class="btn" data-ac="sync" data-online>Sync now</button>'}</section>
     <section class="setc" data-online><h2>Classes</h2><p class="small muted">${may.teacher ? 'You can make classes, set homework and tests, and see how everyone is doing.' : 'Got a code from your teacher? Join their class here.'}</p><a class="btn" href="#/class">${may.teacher ? 'Open your classes' : 'Join a class'}</a></section>
-    <section class="setc"><h2>Your modules</h2><p>${n ? `${n} of your own.` : 'None of your own yet.'}${banks ? ` Question bank: ${banks.toLocaleString()} questions.` : ''}${may.full_sat && !may.admin ? ' You have the full SAT.' : ''} Only you can see them until one is approved for the marketplace.</p><div class="row"><a class="btn" href="#/market/mine">Manage my modules</a><a class="btn" href="#/market" data-online>Browse the marketplace</a></div></section>
+    <section class="setc"><h2>Your modules</h2><p>${n ? `${n} of your own.` : 'None of your own yet.'}${banks ? ` Question bank: ${banks.toLocaleString()} questions.` : ''}${may.full_sat && !may.admin ? ' You have the SAT.' : ''} Only you can see them until one is approved for the marketplace.</p><div class="row"><a class="btn" href="#/market/mine">Manage my modules</a><a class="btn" href="#/market" data-online>Browse the marketplace</a></div></section>
     ${me.google ? '' : `<section class="setc" data-online><h2>Password</h2><form class="acf" id="acpw"><label>New password<input class="inp" type="password" name="p" autocomplete="new-password" minlength="8" maxlength="72" required></label><p class="acerr" role="alert"></p><button class="btn">Change password</button></form>
       <p class="small muted">Lost your recovery code? <button class="btn sm ghost" data-ac="code">Get a new one</button> The old one stops working.</p></section>`}
     <section class="setc"><h2>Sign out</h2><button class="btn" data-ac="out">Sign out</button><p class="small muted">Your things come off this device and are there when you sign in again. It checks first that everything has been saved.</p></section>

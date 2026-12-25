@@ -6,8 +6,8 @@ zeroBloat is still one offline file that needs no account. The website is the sa
 |---|---|
 | The app | GitHub Pages, built by `.github/workflows/pages.yml` on every push to `main` |
 | Accounts, synced progress, module listings | Supabase Postgres (`supabase/migrations`) |
-| Shared SAT lessons, module files and question banks, gzipped | Supabase Storage, bucket `modules` (private) |
-| Activity log, admins, full SAT access | Supabase Postgres, schema `private` (not reachable from the web) |
+| SAT lessons, module files and question banks, gzipped | Supabase Storage, bucket `modules` (private) |
+| Activity log, admins, who has the SAT | Supabase Postgres, schema `private` (not reachable from the web) |
 | Sign-up, recovery codes, account deletion | Supabase edge function `account` (`supabase/functions/account`) |
 
 ## Turn the website on (once)
@@ -38,11 +38,11 @@ Google counts its limits per project, so two keys only add up if they come from 
 ## How it works
 
 - **The account is the real copy.** Progress, modules, banks, theme, custom themes and settings are saved to Supabase. The device keeps a copy per account in IndexedDB so the site works offline, and signing out clears it (with a warning if something hasn't been saved yet).
-- **Shared lessons.** `shared_modules` points at one copy of `modules/sat-digital.zbmod.json`. The `account` function fetches it from `main` when it changes: every 6 hours, or at once by sending it `{"do":"seed"}`.
+- **The SAT is by invitation.** The lessons, their 222 questions, the drills and the admin's bank come with one switch per person in **Admin > People**. The server lists and opens the files only for those people. Take it back and it leaves their device the next time they sync. There is one copy of the lessons, in `shared/`, and it isn't in this repository. An admin replaces it in **Admin > Storage**. A class can use SAT lessons and questions, but only students who have the SAT can open them.
 - **No email.** Supabase's built-in mail only reaches the project's own team, so accounts use a username, a password and a one-time recovery code. A username maps to an address ending in `.invalid`, which can never receive mail.
 - **Sync.** Every answer, read mark, card rating, flag, note, test and setting is one row in `items`. Devices ask for rows after the last revision they saw, then send what changed. The newest change to a row wins.
 - **Modules** are private, and nobody else can open them, admins included. Sending one to the marketplace puts a copy at `<owner>/review/`. An admin opens that copy and approves it or rejects it with a reason. A waiting or listed copy can't be swapped or deleted by its owner. Banks are stripped from anything sent in.
-- **Question banks** go to `<owner>/bank/<module>/`, and only the owner can open them. The exception is an admin's SAT bank, which people with full SAT access can open. Storage and table policies check that on every request, and the app drops the questions when access ends. Someone with access can still copy what they see.
+- **Question banks** go to `<owner>/bank/<module>/`, and only the owner can open them. The exception is an admin's SAT bank, which people given the SAT can open. Storage and table policies check that on every request, and the app drops the questions when access ends. Someone with access can still copy what they see.
 - **Reports.** Three different people reporting a module hides it until an admin looks. 
 - **Admins** get a console at `#/admin`. To make someone an admin: `insert into private.admins select id from profiles where username = 'NAME';`
 - **Log.** `private.logs` keeps 30 days, tidied hourly, up to 400,000 entries (about 110 MB; the oldest sync entries go first). Failed sign-ins and page errors are reported by the app, so a changed app could leave those out. Supabase's own API logs last 1 day on the free plan.
@@ -65,4 +65,4 @@ Students under 18: check what India's DPDP Act asks for (a parent's consent) bef
 
 ## Tests
 
-`source/examples/cloud_test.js` covers sign-up, two-device sync, settings, banks, full SAT access, approvals, the console, suspending, hostile modules and going offline. `source/examples/classes_test.js` runs a class from the first code to the parents' report, and `classes_stats_test.js` checks the Analytics tab on a made-up class whose figures are known, and `classes_rules_test.py` checks straight against Postgres who can read and change what. `exams_test.js` and `exams_rules_test.py` do the same for exams and AI, with a made-up AI service. They need a stand-in for Supabase and never touch the live project.
+`source/examples/cloud_test.js` covers sign-up, two-device sync, settings, banks, SAT access, approvals, the console, suspending, hostile modules and going offline. `source/examples/classes_test.js` runs a class from the first code to the parents' report, and `classes_stats_test.js` checks the Analytics tab on a made-up class whose figures are known, and `classes_rules_test.py` checks straight against Postgres who can read and change what. `exams_test.js` and `exams_rules_test.py` do the same for exams and AI, with a made-up AI service. They need a stand-in for Supabase and never touch the live project.

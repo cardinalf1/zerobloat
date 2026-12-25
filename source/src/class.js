@@ -135,7 +135,7 @@ function viewClass(p){
 const clCode = c => esc(c.slice(0, 3) + '-' + c.slice(3));
 function clState(w){
   const q = Cls.work()[w.id]; if (q && q.done) return q.stuck ? 'Not handed in: ' + esc(q.stuck) : 'Handed in when you\'re back online';
-  if (w.locked) return 'Needs the full SAT. Tell your teacher.'; if (new Date(w.opens_at) > Date.now()) return 'Opens ' + clWhen(w.opens_at);
+  if (w.locked) return 'Needs the SAT, which your account doesn\'t have. Tell your teacher.'; if (new Date(w.opens_at) > Date.now()) return 'Opens ' + clWhen(w.opens_at);
   if (w.done_at) return w.can_retry ? 'You can have another go' : w.released ? (w.pct == null ? 'Handed in' : `<b>${w.pct}%</b>`) + (w.pending ? ', more to mark' : '') : 'Handed in. Results aren\'t out yet';
   return clDue(w);
 }

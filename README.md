@@ -33,17 +33,16 @@
 
 ## Get it
 
-Download [`dist/zeroBloat.html`](dist/zeroBloat.html) (SAT lessons built in) or [`dist/zeroBloat_with_economics.html`](dist/zeroBloat_with_economics.html) (ISC Class XII Economics instead), and open it in Chrome, Edge, Firefox or Safari. That's it. On the file page, use the download button ("Download raw file").
+Download [`dist/zeroBloat.html`](dist/zeroBloat.html) (no modules in it) or [`dist/zeroBloat_with_economics.html`](dist/zeroBloat_with_economics.html) (ISC Class XII Economics built in), and open it in Chrome, Edge, Firefox or Safari. That's it. On the file page, use the download button ("Download raw file").
 
 To add another module, go to Library, then **+ Add module**, and pick a `.zbmod.json` file such as [`modules/isc-xii-economics.zbmod.json`](modules/isc-xii-economics.zbmod.json).
 
-The SAT module comes with 228 lessons and 222 original questions for drills and the end of lessons. Timed tests open once you add a question bank of your own: Blackbook tab, then **Add a question bank**. It takes a `.blackbook` file with questions in it, or a JSON file you write ([format](MODULE_FORMAT.md#question-banks)). It is saved privately to your account, or only in your browser if you're using the file.
+The SAT module isn't in this repository. On the website it's only for accounts the admin gives it to.
 
 ## Modules
 
 | Module | Covers |
 |---|---|
-| [Digital SAT](modules/sat-digital.zbmod.json) | Every skill on the test, in 32 chapters: 228 short lessons with built-in checks, 134 mug cards, glossary, 222 original questions, and what to study first. Add your own question bank for timed tests. |
 | [ISC Class XII Economics](modules/isc-xii-economics.zbmod.json) | Paper I units (iv) to (vii): Laws of Returns, Cost and Revenue, Producer's Equilibrium, Forms of Market, Equilibrium under Perfect Competition. 141 original ISC-style questions, 101 mug cards, 106 glossary terms, interactive diagrams for every curve. |
 
 Want to write one? Read [`MODULE_FORMAT.md`](MODULE_FORMAT.md). The [`teacher-skill/`](teacher-skill/) folder has a Claude skill that builds and validates modules for you.
@@ -53,7 +52,7 @@ Want to write one? Read [`MODULE_FORMAT.md`](MODULE_FORMAT.md). The [`teacher-sk
 You need Python 3.9 or later. There are no other dependencies.
 
 ```sh
-python3 source/build.py                 # zeroBloat.html, with the SAT lessons built in
+python3 source/build.py                 # zeroBloat.html, with no modules in it
 python3 source/build.py OUT.html --empty   # no modules at all
 python3 source/build.py --bundle        # zeroBloat_with_modules.html, every module in modules/ built in
 python3 source/build.py OUT.html modules/isc-xii-economics.zbmod.json   # custom build
@@ -83,7 +82,7 @@ source/blackbook/  code taken from Blackbook: the test room and test builder, an
 econ/              ISC Economics module source and built module
 modules/           ready-to-import modules
 teacher-skill/     the zerobloat-module skill (SKILL.md + zip)
-dist/              prebuilt apps (SAT lessons, and Economics)
+dist/              prebuilt apps (empty, and with Economics)
 MODULE_FORMAT.md   module JSON spec
 ```
 

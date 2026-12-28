@@ -37,7 +37,7 @@ async def main():
       if route.request.method=='OPTIONS': return await route.fulfill(status=204, headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Range'})
       m=re.match(r'bytes=(\d+)-(\d+)',h); a,z=int(m.group(1)),int(m.group(2)); nranges[0]+=1
       await route.fulfill(status=206, headers={'Access-Control-Allow-Origin':'*','Access-Control-Expose-Headers':'Content-Range','Content-Range':f'bytes {a}-{z}/{len(ZB)}','Content-Type':'application/octet-stream'}, body=ZB[a:z+1])
-    await ctx.route(re.compile(r'https://simple\.wikipedia\.org/.*'), wp)
+    await ctx.route(re.compile(r'https://(en|simple)\.wikipedia\.org/.*'), wp)
     await ctx.route(re.compile(r'https://upload\.wikimedia\.org/.*'), up)
     await ctx.route(re.compile(r'https://zim\.test/.*'), zim)
     pg=await ctx.new_page(); errs=[]; pg.on('pageerror',lambda e: errs.append(str(e)))
@@ -65,20 +65,16 @@ async def main():
     await pg.click('[data-pm=right]'); await pg.wait_for_timeout(300); await pg.mouse.click(30, 600); await pg.wait_for_timeout(300)
     print('pinned stays open:', await pg.evaluate("!document.querySelector('#panel').hidden"))
     await pg.click('[data-pm=pop]'); await pg.wait_for_timeout(200)
-    # ---- shared copy
-    await pg.evaluate("document.querySelector('.zw-src').open=true")
-    await pg.fill('[data-wurl]','https://zim.test/rc.zim'); await pg.press('[data-wurl]','Tab'); await pg.wait_for_timeout(4000)
-    print('shared footer:', await pg.evaluate("document.querySelector('.zpanel .pb p.small').innerText.slice(0,70)"), 'ranges', nranges[0], 'title', await pg.evaluate("(document.querySelector('.zw-title')||{}).innerText"))
-    await pg.fill('#wq','Ray Charles'); await pg.wait_for_timeout(2500)
-    for l in await pg.query_selector_all('#wsug .sres'):
-      if (await l.inner_text()).strip()=='Ray Charles': await l.click(); break
-    await pg.wait_for_timeout(4000)
-    print('shared article:', await pg.evaluate("[document.querySelector('.zw-title').innerText, document.querySelectorAll('.zw-ib').length, [...document.querySelectorAll('.wart img')].filter(i=>i.naturalWidth>0).length]"), 'ranges', nranges[0])
-    await pg.screenshot(path='/tmp/lv/shared.png')
-    # ---- offline
-    await ctx.set_offline(True); await pg.wait_for_timeout(800)
+    # ---- the rule (Raghav, 2.13.2): online is always live Wikipedia, even with a file; offline is the file or nothing
+    await pg.evaluate("document.body.insertAdjacentHTML('beforeend','<input type=file id=zf>')")
+    await pg.set_input_files('#zf', ZIM); await pg.evaluate("__zb.connectZim(document.getElementById('zf').files[0])"); await pg.wait_for_timeout(2500)
+    await pg.click('[data-pt=wiki]'); await pg.wait_for_timeout(1500)
+    print('online with a file:', await pg.evaluate("document.querySelector('.zpanel .pb p.small').innerText.slice(0,40)"))
+    await ctx.set_offline(True); await pg.evaluate("__zb.Net && __zb.Net.check && __zb.Net.check()"); await pg.wait_for_timeout(1500)
+    await pg.click('[data-pt=search]'); await pg.click('[data-pt=wiki]'); await pg.wait_for_timeout(2000)
+    print('offline with a file:', await pg.evaluate("document.querySelector('.zpanel .pb p.small').innerText.slice(0,40)"), '| title', await pg.evaluate("(document.querySelector('.zw-title')||{}).innerText"))
     await pg.evaluate("__zb.Wiki.close()")
-    await pg.click('[data-pt=wiki]'); await pg.wait_for_timeout(1200)
+    await pg.click('[data-pt=search]'); await pg.click('[data-pt=wiki]'); await pg.wait_for_timeout(1200)
     print('offline page:', await pg.evaluate("document.querySelector('.zpanel .pb').innerText.slice(0,80)"))
     print('ERR',errs); await b.close()
 asyncio.run(main())

@@ -108,7 +108,7 @@ class RemoteZim {
    logged in get about 200 requests a minute per IP address, so articles are kept on the device (the last 80) and
    come back from there first, even offline. */
 const WikiLive = (() => {
-  const host = () => 'https://' + ((typeof prefs !== 'undefined' && prefs.wikiLang) || 'simple') + '.wikipedia.org';
+  const host = () => 'https://' + ((typeof prefs !== 'undefined' && prefs.wikiLang) || 'en') + '.wikipedia.org';
   const H = {'Api-User-Agent': 'zeroBloat (https://github.com/cardinalf1/zerobloat)'};
   const key = t => String(t).replace(/ /g, '_');
   async function json(u){ const r = await fetch(u, {headers: H}); if (!r.ok) throw new Error('Wikipedia said ' + r.status); return r.json(); }
@@ -129,5 +129,5 @@ const WikiLive = (() => {
       const html = await r.text(); remember(t, html); return {html};
     } catch(e) { if (c) return {html: c.html, cached: true}; throw e; }
   }
-  return {suggest, search, get, main: () => '@Main_Page', title: () => host().replace('https://', '').replace('.wikipedia.org', '') === 'simple' ? 'Simple English Wikipedia' : 'Wikipedia (' + host().slice(8) + ')'};
+  return {suggest, search, get, main: () => '@Main_Page', title: () => host() === 'https://en.wikipedia.org' ? 'Wikipedia' : host() === 'https://simple.wikipedia.org' ? 'Simple English Wikipedia' : 'Wikipedia (' + host().slice(8) + ')'};
 })();

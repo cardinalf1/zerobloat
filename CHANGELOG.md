@@ -7,7 +7,13 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.15.0
+## 2.16.0
+- The `/` panel's tab pill is smaller: it hugs its icons and grows as the open tab's name slides out, with a springy pop on the icon. Hovering a tab peeks at its name. Reduced motion turns the animation off.
+- The tabs never get cut off. In a narrow window or a thin floating panel the tools take the top row and the tabs share a full row; very narrow panels show icons only.
+- Translate has a clear **Google Translate** button, always there. It opens Google Translate in a new tab with your text and languages filled in (nothing goes to Google until you press it).
+- Wikipedia shows the whole English article. Pages saved before 2.14.0 were Simple English copies and could be shown again for up to a week; saved pages are now kept per wiki, so the full article is fetched.
+
+## 2.15.0 (PR 28, 073ada5)
 - The `/` panel looks better. Tabs are icons in one tidy row, and the tab you're on shows its name (wide panels show every name). Docking, ＋ and close sit together in one toolbar with matching icons. School mode is a switch, and the Back and Swap buttons match the rest. Plain buttons inside the panel get a soft, bordered look in every theme.
 - Pin a floating panel anywhere (Raghav): the pin button keeps it where you dragged it. Clicks elsewhere and Esc leave it open until you unpin or close it, and a pinned panel has an accent ring. The main panel's pin is saved in your settings. Docked panels don't need a pin.
 - New test: `source/examples/panel_pin_test.py`.

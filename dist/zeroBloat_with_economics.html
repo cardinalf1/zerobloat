@@ -1126,23 +1126,30 @@ html[data-style=pop] .runb,html[data-style=brutal] .runb{border:2px solid var(--
 @keyframes selin{from{opacity:0;transform:scale(.94)}}
 @media (pointer:coarse){.selbub button{padding:15px 14px}}
 @media (prefers-reduced-motion:reduce){.selbub{animation:none}}
-.trbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}.trl{flex:1;font-weight:600;min-width:0}.trl.en{flex:none}.trl:last-child{text-align:right}.trsel{max-width:100%;font-weight:600}
+.trbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}.trgtrow{margin:-2px 0 10px}.trl{flex:1;font-weight:600;min-width:0}.trl.en{flex:none}.trl:last-child{text-align:right}.trsel{max-width:100%;font-weight:600}
 .trin{min-height:84px}.trout{margin-top:12px}.trres{font-size:18px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:10px}
 .trneed{border:1px solid var(--line2);border-radius:var(--r);padding:14px 16px}.trneed p{margin:4px 0 12px}.trneed .bar{margin-top:10px}.trbad{color:var(--bad)}
 .trfoot{margin-top:18px;border-top:1px solid var(--line);padding-top:8px}.trfoot summary{cursor:pointer}.trfoot .row{justify-content:space-between}
 @media (max-width:560px){.zpanel .ph{flex-wrap:wrap;justify-content:flex-end}.zpanel .ptabs{order:2;flex:1 0 100%;flex-wrap:nowrap;touch-action:pan-x;scrollbar-width:none}.zpanel .ptabs button{flex:none}}
 
-/* ---------- / panel header and controls (2.15.0): icon tabs, one toolbar, pin anywhere ---------- */
+/* ---------- / panel header and controls (2.15.0, livelier 2.16.0) ----------
+   The tab pill hugs its icons and grows as a tab's name slides out: the open tab shows its name, hovering one peeks at it. */
 .zpanel .ph{gap:8px;padding:8px 8px 8px 10px;align-items:center}
-.zpanel .ptabs{flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:3px;padding:2px;background:color-mix(in srgb,var(--bg2) 70%,transparent);border:1px solid var(--line);border-radius:calc(var(--r)*.7)}
+.zpanel .ptabs{flex:0 1 auto;min-width:0;margin-right:auto;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:1px;padding:3px;background:color-mix(in srgb,var(--bg2) 70%,transparent);border:1px solid var(--line);border-radius:var(--pill)}
 .zpanel .ptabs::-webkit-scrollbar{display:none}
-.zpanel .ptabs .ptab{display:inline-flex;align-items:center;gap:6px;flex:none;height:32px;padding:0 9px;border:0;border-radius:calc(var(--r)*.55);background:none;color:var(--muted);font:600 13px var(--font);cursor:pointer;transition:background .15s,color .15s}
-.zpanel .ptabs .ptab span{display:none}
-.zpanel .ptabs .ptab.on span{display:inline}
-.zpanel .ptabs .ptab:hover{color:var(--text);background:color-mix(in srgb,var(--card2) 70%,transparent)}
-.zpanel .ptabs .ptab.on{background:var(--card);color:var(--acc-t);box-shadow:0 1px 0 var(--line2),0 0 0 1px var(--line2)}
-.zpanel .ptabs .ptab svg{flex:none}
-@container (min-width:900px){.zpanel .ptabs .ptab span{display:inline}}
+.zpanel .ptabs .ptab{display:inline-flex;align-items:center;gap:0;flex:none;height:30px;padding:0 8px;border:0;border-radius:var(--pill);background:none;color:var(--muted);font:600 13px var(--font);cursor:pointer;
+  transition:background .2s,color .2s,padding .35s cubic-bezier(.34,1.56,.64,1),gap .35s cubic-bezier(.34,1.56,.64,1)}
+.zpanel .ptabs .ptab span{display:inline-block;max-width:0;opacity:0;overflow:hidden;white-space:nowrap;transition:max-width .4s cubic-bezier(.34,1.56,.64,1),opacity .25s}
+.zpanel .ptabs .ptab:hover span,.zpanel .ptabs .ptab:focus-visible span{max-width:9em;opacity:1}
+.zpanel .ptabs .ptab:hover,.zpanel .ptabs .ptab:focus-visible{gap:6px;padding:0 11px 0 9px;color:var(--text);background:color-mix(in srgb,var(--card2) 70%,transparent)}
+.zpanel .ptabs .ptab.on{gap:6px;padding:0 12px 0 9px;background:var(--acc);color:var(--on-acc);box-shadow:0 2px 0 color-mix(in srgb,var(--acc) 55%,#000)}
+.zpanel .ptabs .ptab.on span{max-width:9em;opacity:1;animation:zbTabName .45s cubic-bezier(.34,1.56,.64,1)}
+.zpanel .ptabs .ptab.on svg{animation:zbTabPop .45s cubic-bezier(.34,1.56,.64,1)}
+.zpanel .ptabs .ptab:active svg{transform:scale(.85)}
+.zpanel .ptabs .ptab svg{flex:none;transition:transform .15s}
+@keyframes zbTabName{from{max-width:0;opacity:0}}
+@keyframes zbTabPop{0%{transform:scale(.6) rotate(-12deg)}60%{transform:scale(1.18) rotate(4deg)}100%{transform:none}}
+@container (min-width:900px){.zpanel .ptabs .ptab span{max-width:9em;opacity:1}.zpanel .ptabs .ptab{gap:6px}}
 .zpanel{container-type:inline-size}
 .zpanel .ptools{display:inline-flex;align-items:center;gap:2px;flex:none}
 .zpanel .pmodes{margin:0 2px;display:inline-flex;gap:1px;padding:2px;border:1px solid var(--line);border-radius:calc(var(--r)*.7);background:color-mix(in srgb,var(--bg2) 70%,transparent)}
@@ -1171,7 +1178,26 @@ html[data-style=pop] .runb,html[data-style=brutal] .runb{border:2px solid var(--
 .zpanel .pb .btn.ghost:hover{background:var(--card2);border-color:var(--acc)}
 .zpanel .pb .btn.sm{min-height:30px}
 html[data-style=brutal] .pico,html[data-style=brutal] .zpanel .ptabs .ptab,html[data-style=brutal] .zpanel .ptabs,html[data-style=brutal] .zpanel .pmodes{border-radius:0}
-@media (prefers-reduced-motion:reduce){.pico,.ptab,.ptoggle i,.ptoggle i::after{transition:none}}
+@media (prefers-reduced-motion:reduce){.pico,.zpanel .ptabs .ptab,.zpanel .ptabs .ptab span,.zpanel .ptabs .ptab svg,.ptoggle i,.ptoggle i::after{transition:none;animation:none}}
+
+/* Google Translate, always one press away in the Translate tab */
+.trgt{display:inline-flex;align-items:center;gap:7px;margin-left:auto;padding:6px 12px 6px 8px;border:1px solid var(--line2);border-radius:var(--pill);background:var(--card);color:var(--text);font:600 13px var(--font);text-decoration:none;white-space:nowrap;transition:border-color .15s,transform .15s}
+.trgt:hover{border-color:var(--acc);text-decoration:none;transform:translateY(-1px)}
+.trgt[aria-disabled=true]{opacity:.5;pointer-events:none}
+.trgt .gt-g{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:conic-gradient(#ea4335 0 25%,#fbbc05 0 50%,#34a853 0 75%,#4285f4 0);color:#fff;font:800 11px/1 var(--font)}
+html[data-style=brutal] .zpanel .ptabs,html[data-style=brutal] .zpanel .ptabs .ptab,html[data-style=brutal] .trgt{border-radius:0}
+
+/* narrow panels (a small window or a thin floating panel): the tools take the top row and the pill gets a whole row of its own, where every tab shares the width, so nothing is cut off */
+@container (max-width:560px){
+  .zpanel .ph{flex-wrap:wrap;row-gap:6px}
+  .zpanel .ptabs{order:2;flex:1 0 100%;margin-right:0;overflow:hidden;display:flex}
+  .zpanel .ptabs .ptab{flex:1 1 0;min-width:28px;justify-content:center;padding:0 4px}
+  .zpanel .ptabs .ptab.on{flex:2.2 1 auto;padding:0 10px 0 7px}
+  .zpanel .ptabs .ptab:not(.on):hover span,.zpanel .ptabs .ptab:not(.on):focus-visible span{max-width:0;opacity:0}
+  .zpanel .ptabs .ptab:not(.on):hover{gap:0;padding:0 4px}
+  .zpanel .ptools{margin-left:auto}
+}
+@container (max-width:330px){.zpanel .ptabs .ptab.on span{max-width:0;opacity:0}.zpanel .ptabs .ptab.on{gap:0;flex:1.3 1 0;padding:0 4px}}
 </style>
 <script>/* zeroBloat themes. Runs in <head> before anything paints, so a saved theme never flashes the default first.
    A theme sets every colour token, its type, corners and page texture, plus a "style" that changes how the app
@@ -2007,7 +2033,7 @@ onmessage = e => { const d = e.data; line = line.then(async () => {
 <script>/* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.15.0';
+const APP_VERSION = '2.16.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3463,7 +3489,8 @@ const Cloud = (() => {
     const old = ACCT; clearTimeout(timer); clearTimeout(saveTimer); saveTimer = null; keep(null); ACCT = '';
     for (const k of ['progress', 'modules', 'hiddenBundled', 'prefs', 'classes', 'work', 'drafts']) await DB.del(k + '@' + old);
     for (const k of (await DB.get('wlIdx')) || []) await DB.del('wl:' + k);   // Wikipedia pages they read
-    for (const k of ['wlIdx', 'prefs']) await DB.del(k);
+    for (const k of (await DB.get('wl2Idx')) || []) await DB.del('wl2:' + k);
+    for (const k of ['wlIdx', 'wl2Idx', 'prefs']) await DB.del(k);
     try { ['zb_theme', 'zb_custom_themes'].forEach(k => localStorage.removeItem(k)); } catch(e) {}
     history.replaceState(null, '', '#/'); location.reload();   // nothing of theirs stays in memory either
     await new Promise(() => {});
@@ -6397,10 +6424,12 @@ const WikiLive = (() => {
   async function json(u){ const r = await fetch(u, {headers: H}); if (!r.ok) throw new Error('Wikipedia said ' + r.status); return r.json(); }
   async function suggest(q, n){ const d = await json(host() + '/w/rest.php/v1/search/title?q=' + encodeURIComponent(q) + '&limit=' + (n || 10)); return (d.pages || []).map(p => ({path: '@' + p.key, title: p.title, desc: p.description})); }
   async function search(q, n){ const d = await json(host() + '/w/rest.php/v1/search/page?q=' + encodeURIComponent(q) + '&limit=' + (n || 20)); return (d.pages || []).map(p => ({path: '@' + p.key, title: p.title, snippet: (p.excerpt || '').replace(/<span class="searchmatch">(.*?)<\/span>/g, '<b>$1</b>')})); }
-  async function cached(t){ try { const c = await DB.get('wl:' + key(t)); return c && c.html ? c : null; } catch(e) { return null; } }
+  // saved copies are kept per wiki, so a short Simple English copy from before 2.14 never stands in for the full English article
+  const ck = t => host().slice(8) + ':' + key(t);
+  async function cached(t){ try { const c = await DB.get('wl2:' + ck(t)); return c && c.html ? c : null; } catch(e) { return null; } }
   async function remember(t, html){
-    try { await DB.set('wl:' + key(t), {html, at: Date.now()}); const idx = (await DB.get('wlIdx') || []).filter(x => x !== key(t)); idx.push(key(t));
-      while (idx.length > 80) await DB.set('wl:' + idx.shift(), null); await DB.set('wlIdx', idx); } catch(e) {}
+    try { await DB.set('wl2:' + ck(t), {html, at: Date.now()}); const idx = (await DB.get('wl2Idx') || []).filter(x => x !== ck(t)); idx.push(ck(t));
+      while (idx.length > 80) await DB.set('wl2:' + idx.shift(), null); await DB.set('wl2Idx', idx); } catch(e) {}
   }
   async function get(t){
     const c = await cached(t);
@@ -7297,29 +7326,31 @@ async function trPage(pb, arg){
   let lang = Tr.langs[prefs.trTo] ? prefs.trTo : 'hi', back = trBack(lang, text), seq = 0, tmr = 0;
   const opts = codes.map(k => `<option value="${k}">${esc(Tr.langs[k].name)} · ${esc(Tr.langs[k].own)}</option>`).join('');
   pb.innerHTML = `<div class="trbar"><span class="trl" data-a></span><button type="button" class="pico pbox" data-swap title="Swap the languages" aria-label="Swap the languages">${P_ICON.swap}</button><span class="trl" data-b></span></div>
+    <div class="row trgtrow"><a class="trgt" data-gtb target="_blank" rel="noopener noreferrer" title="Opens Google Translate in a new tab, with your text filled in. That sends the text to Google."><span class="gt-g">G</span>Google Translate ↗</a></div>
     <textarea class="trin" rows="3" maxlength="${TR_MAX}" aria-label="Text to translate" placeholder="Type or paste something, or highlight text in a lesson and press Translate">${esc(text)}</textarea>
     <div class="trout" aria-live="polite"></div><div class="trfoot small muted"></div>`;
   const inp = $('.trin', pb), out = $('.trout', pb), foot = $('.trfoot', pb), alive = () => pb.isConnected && inp.isConnected, name = () => Tr.langs[lang].name;
   const pair = () => Tr.pairOf(lang, back), sel = `<select class="trsel" aria-label="Language">${opts}</select>`;
+  // the explicit Google Translate button: always there, carries whatever is typed, and opens Google only when pressed
+  const gtUrl = t => `https://translate.google.com/?sl=${back ? lang : 'en'}&tl=${back ? 'en' : lang}&op=translate${t ? '&text=' + encodeURIComponent(t.slice(0, 4500)) : ''}`;
+  const gtSync = () => { const a = $('[data-gtb]', pb); if (!a) return; a.href = gtUrl(inp.value.trim()); a.setAttribute('aria-disabled', !Net.online); a.title = Net.online ? 'Opens Google Translate in a new tab, with your text filled in. That sends the text to Google.' : 'Google Translate needs the internet.'; };
   function bar(){
     const a = $('[data-a]', pb), b = $('[data-b]', pb); a.innerHTML = back ? sel : 'English'; b.innerHTML = back ? 'English' : sel; $('.trsel', pb).value = lang; a.classList.toggle('en', !back); b.classList.toggle('en', back);
-    $('[data-swap]', pb).disabled = !Tr.filesOf(Tr.pairOf(lang, !back)); inp.lang = back ? lang : 'en'; inp.dir = back && lang === 'ur' ? 'rtl' : 'ltr';
+    $('[data-swap]', pb).disabled = !Tr.filesOf(Tr.pairOf(lang, !back)); inp.lang = back ? lang : 'en'; inp.dir = back && lang === 'ur' ? 'rtl' : 'ltr'; gtSync();
   }
   async function footer(){
     const kept = []; for (const k of codes) for (const p of Object.keys(Tr.langs[k].pairs)) if (await Tr.have(p)) kept.push([p, p.startsWith('en-') ? Tr.langs[k].name : Tr.langs[k].name + ' to English']);
     if (!alive()) return; foot.innerHTML = `<p>Translated on this device, so your text isn't sent anywhere. It gets things wrong sometimes, exam terms most of all. Google Translate is often better, but it opens Google's website and sends it the text.</p>` + (kept.length ? `<details><summary>Downloaded languages</summary>${kept.map(([p, n]) => `<div class="row"><span>${esc(n)}</span><button type="button" class="btn sm ghost" data-rm="${p}" aria-label="Remove ${esc(n)}">Remove</button></div>`).join('')}</details>` : '');
   }
-  // no free translation service fits (they want a card, or keep what's sent), but anyone can open Google's own page with the text filled in. Nothing goes there until the link is pressed
-  const google = t => { const u = `https://translate.google.com/?sl=${back ? lang : 'en'}&tl=${back ? 'en' : lang}&op=translate&text=${encodeURIComponent(t)}`; return t && Net.online && u.length < 7000 ? `<a class="btn sm" data-gt href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="Opens Google's website and sends it this text">Google Translate ↗</a>` : ''; };
   async function go(){
     const my = ++seq, p = pair(), t = inp.value.trim(), mine = () => my === seq && alive();
     if (Tr.busy(p)) return fetching(p);
     if (!await Tr.have(p)) { const s = await Tr.size(p); if (!mine()) return;
-      out.innerHTML = `<div class="trneed"><b>${esc(back ? name() + ' to English' : name())} is a one-time download (${s}).</b><p>After that it works with no internet.</p><button type="button" class="btn pri" data-get>Download ${esc(name())}</button> ${google(t)}</div>`; return; }
+      out.innerHTML = `<div class="trneed"><b>${esc(back ? name() + ' to English' : name())} is a one-time download (${s}).</b><p>After that it works with no internet.</p><button type="button" class="btn pri" data-get>Download ${esc(name())}</button></div>`; return; }
     if (!mine()) return; if (!t) { out.innerHTML = ''; return; }
     out.innerHTML = '<div class="muted small">Translating…</div>';
     try { const s = await Tr.run(p, t); if (!mine()) return;
-      out.innerHTML = `<div class="trres" lang="${back ? 'en' : lang}" dir="${!back && lang === 'ur' ? 'rtl' : 'ltr'}"></div><div class="row"><button type="button" class="btn sm" data-cp>Copy</button>${google(t)}</div>`; $('.trres', out).textContent = s; }
+      out.innerHTML = `<div class="trres" lang="${back ? 'en' : lang}" dir="${!back && lang === 'ur' ? 'rtl' : 'ltr'}"></div><div class="row"><button type="button" class="btn sm" data-cp>Copy</button></div>`; $('.trres', out).textContent = s; }
     catch(e) { if (!mine() || e.k === 'stop') return; if (e.k === 'need') { await Tr.remove(p); return go(); } out.innerHTML = `<div class="small trbad">${esc(e.message)}</div>`; }
   }
   async function fetching(p){
@@ -7328,7 +7359,7 @@ async function trPage(pb, arg){
     try { const d = Tr.download(p, draw); const b = Tr.busy(p); if (b) draw(b.at); await d; if (mine()) { footer(); go(); } }
     catch(e) { if (mine()) out.innerHTML = `<div class="trneed"><p class="trbad">${esc(e.message)}</p><button type="button" class="btn" data-get>Try again</button></div>`; }
   }
-  inp.addEventListener('input', () => { pb._trText = inp.value; clearTimeout(tmr); tmr = setTimeout(go, 500); });
+  inp.addEventListener('input', () => { pb._trText = inp.value; gtSync(); clearTimeout(tmr); tmr = setTimeout(go, 500); });
   pb.onchange = e => { if (!e.target.matches('.trsel')) return; lang = prefs.trTo = e.target.value; savePrefs(); if (!Tr.filesOf(pair())) back = false; bar(); go(); };
   pb.onclick = async e => {
     if (e.target.closest('[data-get]')) return fetching(pair());

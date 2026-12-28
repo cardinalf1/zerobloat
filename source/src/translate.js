@@ -78,29 +78,31 @@ async function trPage(pb, arg){
   let lang = Tr.langs[prefs.trTo] ? prefs.trTo : 'hi', back = trBack(lang, text), seq = 0, tmr = 0;
   const opts = codes.map(k => `<option value="${k}">${esc(Tr.langs[k].name)} · ${esc(Tr.langs[k].own)}</option>`).join('');
   pb.innerHTML = `<div class="trbar"><span class="trl" data-a></span><button type="button" class="pico pbox" data-swap title="Swap the languages" aria-label="Swap the languages">${P_ICON.swap}</button><span class="trl" data-b></span></div>
+    <div class="row trgtrow"><a class="trgt" data-gtb target="_blank" rel="noopener noreferrer" title="Opens Google Translate in a new tab, with your text filled in. That sends the text to Google."><span class="gt-g">G</span>Google Translate ↗</a></div>
     <textarea class="trin" rows="3" maxlength="${TR_MAX}" aria-label="Text to translate" placeholder="Type or paste something, or highlight text in a lesson and press Translate">${esc(text)}</textarea>
     <div class="trout" aria-live="polite"></div><div class="trfoot small muted"></div>`;
   const inp = $('.trin', pb), out = $('.trout', pb), foot = $('.trfoot', pb), alive = () => pb.isConnected && inp.isConnected, name = () => Tr.langs[lang].name;
   const pair = () => Tr.pairOf(lang, back), sel = `<select class="trsel" aria-label="Language">${opts}</select>`;
+  // the explicit Google Translate button: always there, carries whatever is typed, and opens Google only when pressed
+  const gtUrl = t => `https://translate.google.com/?sl=${back ? lang : 'en'}&tl=${back ? 'en' : lang}&op=translate${t ? '&text=' + encodeURIComponent(t.slice(0, 4500)) : ''}`;
+  const gtSync = () => { const a = $('[data-gtb]', pb); if (!a) return; a.href = gtUrl(inp.value.trim()); a.setAttribute('aria-disabled', !Net.online); a.title = Net.online ? 'Opens Google Translate in a new tab, with your text filled in. That sends the text to Google.' : 'Google Translate needs the internet.'; };
   function bar(){
     const a = $('[data-a]', pb), b = $('[data-b]', pb); a.innerHTML = back ? sel : 'English'; b.innerHTML = back ? 'English' : sel; $('.trsel', pb).value = lang; a.classList.toggle('en', !back); b.classList.toggle('en', back);
-    $('[data-swap]', pb).disabled = !Tr.filesOf(Tr.pairOf(lang, !back)); inp.lang = back ? lang : 'en'; inp.dir = back && lang === 'ur' ? 'rtl' : 'ltr';
+    $('[data-swap]', pb).disabled = !Tr.filesOf(Tr.pairOf(lang, !back)); inp.lang = back ? lang : 'en'; inp.dir = back && lang === 'ur' ? 'rtl' : 'ltr'; gtSync();
   }
   async function footer(){
     const kept = []; for (const k of codes) for (const p of Object.keys(Tr.langs[k].pairs)) if (await Tr.have(p)) kept.push([p, p.startsWith('en-') ? Tr.langs[k].name : Tr.langs[k].name + ' to English']);
     if (!alive()) return; foot.innerHTML = `<p>Translated on this device, so your text isn't sent anywhere. It gets things wrong sometimes, exam terms most of all. Google Translate is often better, but it opens Google's website and sends it the text.</p>` + (kept.length ? `<details><summary>Downloaded languages</summary>${kept.map(([p, n]) => `<div class="row"><span>${esc(n)}</span><button type="button" class="btn sm ghost" data-rm="${p}" aria-label="Remove ${esc(n)}">Remove</button></div>`).join('')}</details>` : '');
   }
-  // no free translation service fits (they want a card, or keep what's sent), but anyone can open Google's own page with the text filled in. Nothing goes there until the link is pressed
-  const google = t => { const u = `https://translate.google.com/?sl=${back ? lang : 'en'}&tl=${back ? 'en' : lang}&op=translate&text=${encodeURIComponent(t)}`; return t && Net.online && u.length < 7000 ? `<a class="btn sm" data-gt href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="Opens Google's website and sends it this text">Google Translate ↗</a>` : ''; };
   async function go(){
     const my = ++seq, p = pair(), t = inp.value.trim(), mine = () => my === seq && alive();
     if (Tr.busy(p)) return fetching(p);
     if (!await Tr.have(p)) { const s = await Tr.size(p); if (!mine()) return;
-      out.innerHTML = `<div class="trneed"><b>${esc(back ? name() + ' to English' : name())} is a one-time download (${s}).</b><p>After that it works with no internet.</p><button type="button" class="btn pri" data-get>Download ${esc(name())}</button> ${google(t)}</div>`; return; }
+      out.innerHTML = `<div class="trneed"><b>${esc(back ? name() + ' to English' : name())} is a one-time download (${s}).</b><p>After that it works with no internet.</p><button type="button" class="btn pri" data-get>Download ${esc(name())}</button></div>`; return; }
     if (!mine()) return; if (!t) { out.innerHTML = ''; return; }
     out.innerHTML = '<div class="muted small">Translating…</div>';
     try { const s = await Tr.run(p, t); if (!mine()) return;
-      out.innerHTML = `<div class="trres" lang="${back ? 'en' : lang}" dir="${!back && lang === 'ur' ? 'rtl' : 'ltr'}"></div><div class="row"><button type="button" class="btn sm" data-cp>Copy</button>${google(t)}</div>`; $('.trres', out).textContent = s; }
+      out.innerHTML = `<div class="trres" lang="${back ? 'en' : lang}" dir="${!back && lang === 'ur' ? 'rtl' : 'ltr'}"></div><div class="row"><button type="button" class="btn sm" data-cp>Copy</button></div>`; $('.trres', out).textContent = s; }
     catch(e) { if (!mine() || e.k === 'stop') return; if (e.k === 'need') { await Tr.remove(p); return go(); } out.innerHTML = `<div class="small trbad">${esc(e.message)}</div>`; }
   }
   async function fetching(p){
@@ -109,7 +111,7 @@ async function trPage(pb, arg){
     try { const d = Tr.download(p, draw); const b = Tr.busy(p); if (b) draw(b.at); await d; if (mine()) { footer(); go(); } }
     catch(e) { if (mine()) out.innerHTML = `<div class="trneed"><p class="trbad">${esc(e.message)}</p><button type="button" class="btn" data-get>Try again</button></div>`; }
   }
-  inp.addEventListener('input', () => { pb._trText = inp.value; clearTimeout(tmr); tmr = setTimeout(go, 500); });
+  inp.addEventListener('input', () => { pb._trText = inp.value; gtSync(); clearTimeout(tmr); tmr = setTimeout(go, 500); });
   pb.onchange = e => { if (!e.target.matches('.trsel')) return; lang = prefs.trTo = e.target.value; savePrefs(); if (!Tr.filesOf(pair())) back = false; bar(); go(); };
   pb.onclick = async e => {
     if (e.target.closest('[data-get]')) return fetching(pair());

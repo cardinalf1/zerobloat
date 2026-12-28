@@ -351,7 +351,8 @@ const Cloud = (() => {
     const old = ACCT; clearTimeout(timer); clearTimeout(saveTimer); saveTimer = null; keep(null); ACCT = '';
     for (const k of ['progress', 'modules', 'hiddenBundled', 'prefs', 'classes', 'work', 'drafts']) await DB.del(k + '@' + old);
     for (const k of (await DB.get('wlIdx')) || []) await DB.del('wl:' + k);   // Wikipedia pages they read
-    for (const k of ['wlIdx', 'prefs']) await DB.del(k);
+    for (const k of (await DB.get('wl2Idx')) || []) await DB.del('wl2:' + k);
+    for (const k of ['wlIdx', 'wl2Idx', 'prefs']) await DB.del(k);
     try { ['zb_theme', 'zb_custom_themes'].forEach(k => localStorage.removeItem(k)); } catch(e) {}
     history.replaceState(null, '', '#/'); location.reload();   // nothing of theirs stays in memory either
     await new Promise(() => {});

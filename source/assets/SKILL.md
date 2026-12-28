@@ -12,18 +12,29 @@ Your deliverable is that one file, valid JSON, ready to import. Hand it over as 
 ## 0. Gather the inputs first
 Ask for, or use what was given:
 - **Board, class, subject**, and which chapters or units to cover.
-- **The official syllabus** (PDF or text). It is the scope. Nothing outside it goes in, and nothing in it is left out.
+- **The official syllabus** (PDF or text). It is the scope. Nothing outside it goes in, and nothing in it is left out (rule zero, below).
 - **Marks distribution / paper pattern** (from the syllabus or a specimen paper).
 - **Question sources**: past papers (PYQs), specimen papers, textbook exercises, the teacher's own questions. Note exactly where each came from.
 - Optional: the teacher's notes, preferred textbook, things students always get wrong.
 If the syllabus is missing, ask for it. Do not invent a syllabus.
 
 ## 1. Core principles (non-negotiable)
+### Rule zero: the syllabus and nothing else
+This beats every other rule here, including "detailed" and "teach what the papers ask".
+- **Teach only what the official syllabus lists**, for this exact board, class and year. Every screen, block, interactive, program, 3D scene, `mug` card, glossary term and question serves a syllabus line you can point to. The test: could the examiner ask this under that exact line? If not, delete it.
+- **Sources fill the lines in. They never add lines.** Notes, textbooks, past papers, websites and other boards' material (a GCSE or IB book used for an ISC module) cover more than the syllabus. Take only what answers a listed point and leave the rest out, however interesting it is. No "beyond the syllabus", "extra" or "good to know" parts, not even marked optional.
+- **Obey the limits in the wording.** "Meaning only", "in brief", "excluding" and "derivation not required" are limits. If the syllabus names certain items, teach those and not their neighbours. If a line is vague, read it narrowly and let questions set on this syllabus show how deep it goes.
+- **Detail goes down, not sideways.** A listed point gets everything a full-marks answer needs. A fact, date, name, cause or formula that no full-marks answer on a listed point needs is out.
+- **Not extra:** an everyday example or a joke that explains a listed point, and a one-line reminder of an earlier idea when a listed point can't be followed without it. Neither gets its own lesson, card or question.
+- **Past-paper questions on topics that aren't in this syllabus are dropped**, even if the paper is real.
+- **Only the user can widen the scope**, by naming the off-syllabus topic and saying they want it anyway. If a chapter or topic they list isn't in the syllabus, tell them before you build it.
+- **Every lesson names its line.** `covers` on a lesson holds the exact words copied from the chapter's `syllabus` that it teaches (a list if there are several). No words to copy means no lesson.
+
 1. **If it can be a curve, it's a curve you can move.** Every graphable concept gets an `interactive` (or `plot`) block where students drag sliders or points and watch the curves, numbers and equilibrium change live. Show a live table or readout next to the curve so the graph and the arithmetic stay linked. A static diagram is the fallback, not the default. This matters most in Economics (TP/AP/MP, cost curves, AR/MR, MC = MR, demand and supply shifts, short-run vs long-run equilibrium), Physics, Maths and Chemistry, and applies everywhere.
 2. **Voice: funny and memorable everywhere, serious in definitions, zero swearing.** Everything outside a definition teaches through humour, and the joke has to *carry the idea*: the funny bit IS the rule, the trap or the reason, so remembering the joke means remembering the content. Example of the target: "MC is the drama queen of the cost family: it crashes first, bottoms out first, then cuts through AC exactly at AC's lowest point like it planned the whole thing." A random meme or pop-culture bit that says nothing about the concept is banned (it eats attention and teaches nothing). Tone: a witty teacher who talks like a person, short sentences, everyday words, playful teasing of the *mistake* ("Wrong. MP was the slope. You gave me the total. Bold choice."). Not hyped, no emoji spam, no all-caps walls. Write fresh lines for each concept instead of stock phrases. **Classroom-clean**: no swear words at all (not even mild ones), no insults aimed at the student, nothing aimed at real groups. Funny never replaces precise: every joke sits next to the plain, correct explanation. **Serious zones** (no jokes): `def` callouts, `mug` answers, law and formula statements, model answers and the lines of a derivation. Write these exactly as the examiner wants them (say "learn this word for word", then give it). Jokes go *around* those blocks, never inside them.
 3. **Zero bloat.** No intros, no "in this chapter we will learn". Every line teaches, tests or warns.
 4. **Complete and detailed.** Every definition, assumption, feature, reason, distinction, diagram-drawing step and formula in the syllabus is covered. Worked numericals for every numerical type. "Give reasons" and "distinguish between" questions get full treatment.
-5. **Lessons teach what the papers ask.** Read the PYQs first, then make sure every lesson covers what those questions actually test.
+5. **Lessons teach what the papers ask.** Read the PYQs first, then make sure every lesson covers what those questions actually test, as far as this syllabus lists it.
 6. **Every question has a solving method.** Each solution says how to approach that type of question (what to write first, which diagram, how marks are split), then gives the full answer.
 7. **No repeated questions.** Drop duplicates and near-duplicates (same question reworded, or the same numbers). If a PYQ appears in several years, keep one and list all its years in `source`.
 8. **Honest sources.** A question is a PYQ only if it came from a paper the user gave you. Your own questions start their `source` with `Original`.
@@ -114,12 +125,12 @@ The app groups every module with the same `board` + `class` + `subject` into one
   "id": "laws-of-returns", "title": "Laws of Returns",
   "syllabus": "markdown: this chapter's syllabus text, verbatim",
   "marks": 6, "priority": "high",
-  "submodules": [ { "id": "returns-to-a-factor", "title": "Returns to a factor", "blocks": [ BLOCK ] } ],
+  "submodules": [ { "id": "returns-to-a-factor", "title": "Returns to a factor", "covers": ["exact words from the chapter syllabus"], "blocks": [ BLOCK ] } ],
   "mug": [ { "q": "State the Law of Variable Proportions", "a": "markdown answer, exam wording" } ],
   "questions": [ QUESTION ]
 }
 ```
-- `submodules` are the lessons, in reading order, each short and focused. Every lesson has at least one thing to play with (`interactive`, `plot` or `steps`) and at least one check (`predict`, `mcq`, `cloze`, `faded`, `sort` or `chain`).
+- `submodules` are the lessons, in reading order, each short and focused. `covers` is the syllabus wording the lesson teaches, copied from the chapter's `syllabus` (rule zero). Every lesson has at least one thing to play with (`interactive`, `plot` or `steps`) and at least one check (`predict`, `mcq`, `cloze`, `faded`, `sort` or `chain`).
 - `mug` ("mug ts up") is the rote list: every definition, law statement, formula, list of features or assumptions, and diagram label the exam wants word for word. The app turns it into flashcards.
 
 ### Blocks
@@ -278,7 +289,7 @@ Add a top-level `glossary` array so the app links terms in every lesson: hover s
 ```json
 "glossary": [ { "term": "Marginal cost", "aliases": ["MC"], "def": "under 200 characters, exam wording", "md": "markdown term page", "chapter": "cost-revenue", "lesson": "sr-costs" } ]
 ```
-Include every term the syllabus names. ALL-CAPS aliases (MC, TFC) only match in caps. Avoid generic aliases like "Entry" or "Cost".
+Include every term the syllabus names, and no terms from outside it. ALL-CAPS aliases (MC, TFC) only match in caps. Avoid generic aliases like "Entry" or "Cost".
 
 ### Questions (scored, with hesitation analytics)
 ```json
@@ -304,7 +315,7 @@ Include every term the syllabus names. ALL-CAPS aliases (MC, TFC) only match in 
 - Mix the kinds to match the real paper, and cover every question type the papers use for each topic.
 
 ## 4. Workflow
-1. Read the syllabus and all question sources. List every syllabus point, then map each PYQ to a point.
+1. Read the syllabus and all question sources. List every syllabus point with its limits, then map each PYQ and each topic in the sources to a point. Whatever maps to nothing is out: don't plan it, don't write it.
 2. Plan chapters and lessons that follow the syllabus order, with ids. Show the teacher the plan in a few lines if they're around; otherwise go ahead.
 3. Write the lessons the section 2 way: concrete situation, then diagram or table, then formal definition; a `screen` block per idea; a `predict` block before each interactive or plot; worked `steps`, then `faded`, then solo practice; `cloze` for every must-learn definition; `basis` for distinctions; `anatomy` for long answers; `chain` for give-reasons; `def`, `trap` and `rule` callouts only. Every syllabus point gets covered.
    **Optional Desmos (app 1.2+):** you can use a `desmos` block for a live Desmos graph in a lesson, or add `"desmos": {"expressions": [...], "bounds": {...}}` to a question so its solution shows the graph. Use it where it helps (inequalities, regressions, families of curves, transformations, "solve it in Desmos" methods). Don't force it.
@@ -313,7 +324,8 @@ Include every term the syllabus names. ALL-CAPS aliases (MC, TFC) only match in 
 5. Write `mug` cards for everything that must be memorised.
 6. Add PYQs (deduplicated, with sources and model answers), then original questions to fill any gaps (including the cloze, faded-step and interleaved method-picker questions from section 2), each with a how-to-solve method and full solution.
 7. Fill in `syllabus` (whole subject), `priorities`, `exam` and `about`.
-8. Validate (below), fix everything it reports, and hand over the file.
+8. **Scope pass (delete).** Go through every screen, block, card, glossary term and question and find its syllabus line. Delete whatever has none, and whatever goes past a limit in the wording. Delete it, don't shorten it or mark it optional. Then check the other way: every syllabus line is taught.
+9. Validate (below), fix everything it reports, and hand over the file.
 
 For big modules, build the JSON with a script (Python dicts, one file per chapter, merged at the end) rather than by hand. Keep interactives as separate .html files that the script inlines.
 
@@ -330,6 +342,7 @@ for g in m.get('glossary', []):
     elif len(g['def']) > 200: err.append('glossary def over 200 chars: ' + g['term'])
 if not m.get('glossary'): print('note: no glossary, so no term links')
 qids, stems, cids = set(), {}, set()
+flat = lambda t: ' '.join(re.sub(r'[^\w\s]', ' ', str(t or '').lower()).split())
 for c in m['chapters']:
     if c['id'] in cids: err.append('duplicate chapter id ' + c['id'])
     cids.add(c['id'])
@@ -338,6 +351,10 @@ for c in m['chapters']:
     for s in c.get('submodules', []):
         if s['id'] in sids: err.append(c['id'] + ': duplicate lesson id ' + s['id'])
         sids.add(s['id'])
+        cov = s.get('covers') or []
+        if not cov: err.append(s['id'] + ': no covers, so which syllabus words does this lesson teach?')
+        for w in [cov] if isinstance(cov, str) else cov:
+            if not flat(w) or flat(w) not in flat(c.get('syllabus')): err.append(s['id'] + ': covers is not in the chapter syllabus word for word: ' + str(w)[:80])
         for b in s.get('blocks', []):
             if b.get('type') not in ('md', 'callout', 'table', 'steps', 'interactive', 'plot', 'mcq', 'image', 'screen', 'predict', 'cloze', 'faded', 'sort', 'chain', 'anatomy', 'basis', 'desmos', 'run', 'scene3d'):
                 err.append(s['id'] + ': unknown block ' + str(b.get('type')))
@@ -364,6 +381,9 @@ for c in m['chapters']:
                 err.append(s['id'] + ': cloze block ' + str(i) + ' has no [[keywords]]')
         if not any(b.get('type') in ('interactive', 'plot', 'steps', 'desmos', 'run', 'scene3d') for b in s.get('blocks', [])):
             print('note: lesson with nothing to play with:', c['id'], s['id'])
+    taught = ' '.join(flat(w) for s in c.get('submodules', []) for w in ([s['covers']] if isinstance(s.get('covers'), str) else s.get('covers') or []))
+    for part in re.split(r'[;\n]|\.\s', str(c.get('syllabus') or '')):
+        if flat(part) and flat(part) not in taught: print('note: is this syllabus line taught?', c['id'], '|', part.strip()[:80])
     for q in c.get('questions', []):
         if q['id'] in qids: err.append('duplicate question id ' + q['id'])
         qids.add(q['id'])
@@ -406,4 +426,4 @@ Also check each `interactive` by eye: valid HTML, no external URLs, the JS refer
 Then run the learning-science audit by eye on every lesson: concrete -> diagram -> formal order; worked -> faded -> solo for each method; labels on the diagram, no legends; boxes only for `def` and `trap` (rules as `rule` strips); every `mcq`/`predict` has feedback for every option; voice pass done (funny outside definitions, serious inside).
 
 ## 6. Hand-over message
-Tell the teacher in a few lines: the file name, what it covers (chapters, number of lessons, interactives, questions, PYQs and mug cards), anything from the syllabus you couldn't cover and why, and how to load it: open zeroBloat, Library, Import module, pick the file. To update it later, keep the same `id`, change `version`, and re-import. Students' progress is kept.
+Tell the teacher in a few lines: the file name, what it covers (chapters, number of lessons, interactives, questions, PYQs and mug cards), anything from the syllabus you couldn't cover and why, the topics in their sources you left out because the syllabus doesn't list them (names only, one line), and how to load it: open zeroBloat, Library, Import module, pick the file. To update it later, keep the same `id`, change `version`, and re-import. Students' progress is kept.

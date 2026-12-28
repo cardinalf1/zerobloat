@@ -7,7 +7,13 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.11.0
+## 2.12.0
+- Modules teach the syllabus and nothing else. The prompt on the Make a module page, the module skill and `MODULE_FORMAT.md` now start with that rule: notes, textbooks, past papers and other boards' books only fill in what the syllabus lists, and everything else in them is deleted.
+- The prompt no longer lets the AI work from a syllabus it remembers. If it can't find the official one, it asks for it.
+- Each lesson names the syllabus words it teaches in `covers`. The skill's validator rejects a lesson whose words aren't in the chapter's syllabus, and points out syllabus lines no lesson covers. Modules without `covers` still import and work as before.
+- New test: `source/examples/scope_test.js`.
+
+## 2.11.0 (PR 23, aba37f8)
 - One flow for homework, tests and exams: add questions, students hand in, check the answers, send the grades back. The work's own page always shows the next step.
 - Adding questions is one page. Write one, paste a whole paper with or without its answer key, or pick from a module. If the paper is messy, the AI can sort it into questions. It never makes up an answer that isn't there.
 - Written questions need an answer key before graded work can be set.

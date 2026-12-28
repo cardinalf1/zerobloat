@@ -7,7 +7,7 @@ const CLASSES = {ISC: ['XI', 'XII'], ICSE: ['IX', 'X'], CBSE: ['IX', 'X', 'XI', 
 const SUBJECTS = ['Physics', 'Chemistry', 'Mathematics', 'Biology', 'Economics', 'Accounts', 'Business Studies', 'Commerce', 'Computer Science', 'Artificial Intelligence', 'History', 'Geography', 'Political Science', 'Psychology', 'Sociology', 'English Literature', 'English Language'];
 const GOALS = {pass: ['Pass comfortably', 'Every syllabus point, the common question types, about 20 questions per chapter.', 20],
                score: ['Score high', 'Every syllabus point in depth, every question type, about 40 questions per chapter.', 40],
-               top: ['Go for full marks', 'Everything, plus the tricky and rare question types, about 60 questions per chapter.', 60]};
+               top: ['Go for full marks', 'Every syllabus point in full depth, plus the tricky and rare question types, about 60 questions per chapter.', 60]};
 const VOICES = {clean: ['Funny, classroom-clean', 'Jokes that carry the idea. Good for sharing with a class.'],
                 genz: ['Make it funny', 'Gen Z texting energy that roasts the mistake, not you. Definitions stay in exam wording.'],
                 plain: ['Plain and serious', 'Clear and friendly, no jokes.']};
@@ -52,7 +52,7 @@ const STEPS = [
    html: a => choice('voice', VOICES, a.voice) + `<label class="f"><span>Anything you always get wrong or want extra help with? (optional)</span><textarea data-f="weak" rows="3" placeholder="e.g. I mix up MC and AC, and I lose marks on diagram labels">${esc(a.weak)}</textarea></label>`,
    ok: () => ''},
   {k: 'Material', q: 'What can you attach for the AI?', show: a => { const n = MATS.filter(([k]) => a.mats[k]).length; return n ? n + ' kinds of file' : 'Nothing'; },
-   html: a => `<p class="hint">More real material means fewer made-up facts. Tick what you'll attach to the chat. If you tick nothing, the AI works from what it knows and marks every question as its own.</p><div class="checks">${MATS.map(([k, l]) => `<label class="check"><input type="checkbox" data-mat="${k}" ${a.mats[k] ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`,
+   html: a => `<p class="hint">More real material means fewer made-up facts. Tick what you'll attach to the chat. The module teaches only what the official syllabus lists. If you don't attach the syllabus, the AI looks it up, and asks you for it if it can't find it.</p><div class="checks">${MATS.map(([k, l]) => `<label class="check"><input type="checkbox" data-mat="${k}" ${a.mats[k] ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>`,
    ok: () => ''},
   {k: 'AI', q: 'Which AI will you paste this into?', show: a => AIS[a.ai][0],
    html: a => `<p class="hint">zeroBloat doesn't write the module itself. It writes one long message for you, called a <b>prompt</b>, and an AI chatbot (like Claude or ChatGPT) reads it and builds the module. On the next screen you'll <b>copy</b> the prompt and <b>paste</b> it into the chatbot's message box. Copy puts the text on your clipboard (an invisible holding spot), and paste drops it wherever you click: press <kbd>Ctrl</kbd>+<kbd>V</kbd> on Windows, <kbd>⌘</kbd>+<kbd>V</kbd> on a Mac, or press and hold in the box and tap <b>Paste</b> on a phone. Then send it like any chat message and wait for the AI to finish.</p>` + choice('ai', AIS, a.ai), ok: () => ''},
@@ -62,7 +62,7 @@ function mkPrompt(a){
   const list = a.chapters.split('\n').map(x => x.trim()).filter(Boolean);
   const skill = String(embedded('zb-skill') || '').replace(/^---[\s\S]*?---\s*/, '').trim();
   const L = [];
-  L.push('Build me a zeroBloat study module. This message has everything you need: my answers, how to hand the file back, and the full instructions for making a module (the zerobloat-module skill) at the end. Follow those instructions exactly. Where my answers below are more specific than the instructions, my answers win.', '');
+  L.push('Build me a zeroBloat study module. This message has everything you need: my answers, how to hand the file back, and the full instructions for making a module (the zerobloat-module skill) at the end. Follow those instructions exactly. Where my answers below are more specific than the instructions, my answers win, except that nothing outside the syllabus goes in.', '');
   L.push('## My answers');
   L.push(`- Board: ${a.board.trim()}`, `- Class: ${a.cls.trim()}`, `- Subject: ${a.subject.trim()}`);
   L.push(a.scope === 'all' ? '- Cover: the whole syllabus, every chapter in syllabus order.' : '- Cover only these chapters, in this order:\n' + list.map(x => '  - ' + x).join('\n'));
@@ -70,17 +70,24 @@ function mkPrompt(a){
   L.push(`- Depth: ${g[0].toLowerCase()}. ${g[1]}`);
   if (a.exam) L.push(`- My exam is on ${a.exam}. Fill in the module's \`exam\` field and put the highest-weight chapters first in \`priorities\`.`);
   if (a.pyq.trim()) L.push(`- Use past papers from ${a.pyq.trim()} where you have them.`);
-  if (a.weak.trim()) L.push(`- Things I get wrong, so give them extra screens, traps and questions: ${a.weak.trim()}`);
+  if (a.weak.trim()) L.push(`- Things I get wrong, so give them extra screens, traps and questions where the syllabus lists them: ${a.weak.trim()}`);
+  L.push('', '## Only the syllabus');
+  L.push('Rule zero in the instructions beats everything else in this message. Teach only what the official syllabus for this exact board, class and year lists, and stop where its wording stops ("meaning only", "in brief", named items).',
+    '- My notes, textbooks, past papers, websites and books for other boards usually cover more than the syllabus. Use them to explain the listed points, and delete everything else they contain. No extra, "beyond the syllabus" or "good to know" parts, even marked optional.',
+    '- Drop past paper questions on topics this syllabus does not list.',
+    '- Cover every listed point in full. Depth means more on the listed points, never more topics.',
+    '- If something I asked for above is not in the syllabus, tell me before you build it.',
+    '- Before you hand it over, go through every screen, card, glossary term and question, find its syllabus line, and delete whatever has none. Then list, by name only, the topics you left out.');
   L.push('', '## Use exactly these values');
   L.push(`- "id": "${id}"`, `- "board": "${a.board.trim()}"`, `- "class": "${a.cls.trim()}"`, `- "subject": "${a.subject.trim()}"`, '- "version": "1.0.0"');
   L.push('zeroBloat merges modules with the same board, class and subject into one subject, so copy those three exactly.');
   L.push('', '## Research first');
   L.push(`Before you plan, search the web (turn on web search or browsing if you have it) and download or open as much real material as you can find for ${a.board.trim()} ${a.cls.trim()} ${a.subject.trim()}: the current official syllabus, the latest specimen or sample paper, as many past papers as you can${a.pyq.trim() ? ` (${a.pyq.trim()})` : ''}, and their marking schemes or official answers.`,
     'Check that each one is proper before you use it: it comes from the board\'s official website or a well-known, trusted publisher; it is for this exact board, class, subject and year; and it is the real paper, not a guess, a "predicted paper" or a copy with changes. Throw away anything you can\'t check.',
-    'Then, before you build anything, give me a short list of what you used (with links), the syllabus year, and anything you could not find or check. A question counts as a past paper question (PYQ) only if it came from a paper you checked or one I attached; this overrides rule 8 of the instructions. If you cannot use the web at all, say so in one line and carry on with my attachments and what you know.');
+    'Then, before you build anything, give me a short list of what you used (with links), the syllabus year, and anything you could not find or check. A question counts as a past paper question (PYQ) only if it came from a paper you checked or one I attached; this overrides rule 8 of the instructions. If you cannot use the web at all, say so in one line and carry on with my attachments. If you have no official syllabus from the web or from me, stop and ask me to paste it. Do not write one from memory.');
   L.push('', '## What I am giving you');
   L.push(mats.length ? `I have attached ${andList(mats)}. Read all of it before you plan. Questions from the papers I attached, or real papers you found and checked, are PYQs: label them with the exact paper and question number. Everything else you write is "Original".`
-    : `I have not attached anything. Use what you find in the research step, plus your own knowledge of the current official ${a.board.trim()} ${a.cls.trim()} ${a.subject.trim()} syllabus. Tell me at the start which syllabus year you are using and anything you are unsure about. Only questions from real papers you found and checked count as PYQs; every other question's \`source\` starts with "Original".`);
+    : `I have not attached anything. Find the current official ${a.board.trim()} ${a.cls.trim()} ${a.subject.trim()} syllabus in the research step and use it as the scope. Tell me at the start which syllabus year you are using and anything you are unsure about. Only questions from real papers you found and checked count as PYQs; every other question's \`source\` starts with "Original".`);
   L.push('', '## Voice');
   if (a.voice === 'clean') L.push('Use the voice in rule 2 of the instructions: funny and classroom-clean.');
   if (a.voice === 'plain') L.push('Replace rule 2 of the instructions with this: plain, friendly and clear, with short sentences and no jokes. Everything else about definitions, mug answers and model answers stays as written. Ignore the "voice pass" in the workflow.');

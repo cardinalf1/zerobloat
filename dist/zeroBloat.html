@@ -7344,6 +7344,7 @@ async function trPage(pb, arg){
   }
   async function go(){
     const my = ++seq, p = pair(), t = inp.value.trim(), mine = () => my === seq && alive();
+    gtSync();
     if (Tr.busy(p)) return fetching(p);
     if (!await Tr.have(p)) { const s = await Tr.size(p); if (!mine()) return;
       out.innerHTML = `<div class="trneed"><b>${esc(back ? name() + ' to English' : name())} is a one-time download (${s}).</b><p>After that it works with no internet.</p><button type="button" class="btn pri" data-get>Download ${esc(name())}</button></div>`; return; }

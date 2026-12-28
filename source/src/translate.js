@@ -77,7 +77,7 @@ async function trPage(pb, arg){
   const text = String(arg || pb._trText || '').slice(0, TR_MAX); if (/[\u0900-\u097f]/.test(text) && trBack('hi', text) && arg) prefs.trTo = 'hi';
   let lang = Tr.langs[prefs.trTo] ? prefs.trTo : 'hi', back = trBack(lang, text), seq = 0, tmr = 0;
   const opts = codes.map(k => `<option value="${k}">${esc(Tr.langs[k].name)} · ${esc(Tr.langs[k].own)}</option>`).join('');
-  pb.innerHTML = `<div class="trbar"><span class="trl" data-a></span><button type="button" class="btn sm ghost" data-swap title="Swap the languages" aria-label="Swap the languages">⇄</button><span class="trl" data-b></span></div>
+  pb.innerHTML = `<div class="trbar"><span class="trl" data-a></span><button type="button" class="pico pbox" data-swap title="Swap the languages" aria-label="Swap the languages">${P_ICON.swap}</button><span class="trl" data-b></span></div>
     <textarea class="trin" rows="3" maxlength="${TR_MAX}" aria-label="Text to translate" placeholder="Type or paste something, or highlight text in a lesson and press Translate">${esc(text)}</textarea>
     <div class="trout" aria-live="polite"></div><div class="trfoot small muted"></div>`;
   const inp = $('.trin', pb), out = $('.trout', pb), foot = $('.trfoot', pb), alive = () => pb.isConnected && inp.isConnected, name = () => Tr.langs[lang].name;

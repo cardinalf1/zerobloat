@@ -116,7 +116,9 @@ function placePanel(p){
   p.classList.toggle('pop', mode === 'pop'); p.classList.toggle('dock-left', mode === 'left'); p.classList.toggle('dock-right', mode === 'right');
   if (mode === 'pop') Object.assign(p.style, {left: g.x + 'px', top: g.y + 'px', width: g.w + 'px', height: g.h + 'px', right: '', bottom: ''});
   else Object.assign(p.style, {left: mode === 'left' ? '0px' : '', right: mode === 'right' ? '0px' : '', top: '', bottom: '0px', width: pw(p) + 'px', height: ''});
-  $$('[data-pm]', p).forEach(b => b.classList.toggle('on', b.dataset.pm === mode));
+  $$('[data-pm]', p).forEach(b => { b.classList.toggle('on', b.dataset.pm === mode); b.setAttribute('aria-pressed', b.dataset.pm === mode); });
+  const pin = $('[data-ppin]', p), pinned = isPinned(p); p.classList.toggle('pinned', pinned);
+  if (pin) { pin.hidden = mode !== 'pop'; pin.classList.toggle('on', pinned); pin.setAttribute('aria-pressed', pinned); pin.title = pinned ? 'Pinned here. Press to let a click elsewhere hide it again' : 'Pin it here: clicking elsewhere won\'t hide it'; }
   p.style.setProperty('--ph', p.getBoundingClientRect().height + 'px');
   bodyDock();
   if (window.Dz) Dz.resize();
@@ -149,13 +151,37 @@ function closePanel(p){
   if (PANEL === p) PANEL = openPanels().sort((a, b) => (+b.style.zIndex || 0) - (+a.style.zIndex || 0))[0] || null;
   bodyDock();
 }
+/* panel icons: one stroke set, so every tab and control reads the same in every theme */
+const PI = (d, extra = '') => `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${extra}>${d}</svg>`;
+const P_ICON = {
+  search: PI('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+  dict: PI('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h6"/>'),
+  tr: PI('<path d="M4 6h9M8.5 4v2c0 4-2 7-5 9M6 10c1.5 2.5 3.5 4 6 5"/><path d="m13 21 4-9 4 9M14.5 18h5"/>'),
+  wiki: PI('<path d="m3 6 3.5 12L10 9l2 0 3.5 9L19 6"/><path d="M2 6h3M19 6h3"/>'),
+  graph: PI('<path d="M3 3v18h18"/><path d="M6 16c3 0 4-9 7-9s3 6 6 6"/>'),
+  calc: PI('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>'),
+  code: PI('<path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>'),
+  ref: PI('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>'),
+  term: PI('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/>'),
+  left: PI('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M5.5 8h1M5.5 11h1" />'),
+  pop: PI('<rect x="6" y="6" width="14" height="12" rx="2"/><path d="M3 15V5a2 2 0 0 1 2-2h11"/>'),
+  right: PI('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/><path d="M17.5 8h1M17.5 11h1"/>'),
+  pin: PI('<path d="M9 4h6l-1 5 4 4H6l4-4z"/><path d="M12 13v7"/>'),
+  plus: PI('<path d="M12 5v14M5 12h14"/>'),
+  close: PI('<path d="M6 6l12 12M18 6 6 18"/>'),
+  back: PI('<path d="m15 6-6 6 6 6"/>'),
+  swap: PI('<path d="M7 7h12l-3-3M17 17H5l3 3"/>')
+};
+/* a floating panel can be pinned where it is: clicks elsewhere (and Esc) leave it alone until it's unpinned or closed */
+const isPinned = p => modeOf(p) === 'pop' && !!(p._primary && !LOCK ? prefs.panelPin : p._pinned);
+function setPinned(p, on){ if (p._primary && !LOCK) { prefs.panelPin = on; savePrefs(); } else p._pinned = on; placePanel(p); }
 function renderPanel(p){
   p = p || PANEL || primaryPanel();
   if (window.Dz) Dz.park(p);
   const tab = p._tab || 'search', arg = p._arg;
   const tabs = LOCK ? CALC_TABS : [['search','Search'],['dict','Dictionary'],['tr','Translate'],['wiki','Wikipedia'],['graph','Graph'],['calc','Calculator'],['code','Code'], ...(tab === 'ref' ? [['ref','Reference']] : [])];
-  p.innerHTML = `<div class="ph" title="Drag to move. Drop on the left or right edge to pin."><div class="ptabs">${tabs.map(([k,n]) => `<button class="${tab===k?'on':''}" data-pt="${k}">${n}</button>`).join('')}${tab==='term'?'<button class="on">Term</button>':''}</div>
-    <span class="pmodes" role="group" aria-label="Where the panel sits"><button data-pm="left" title="Pin to the left">◧</button><button data-pm="pop" title="Float as a popup">❐</button><button data-pm="right" title="Pin to the right">◨</button></span>${LOCK ? '' : '<button class="btn sm ghost" data-pnew title="Open another panel">＋</button>'}<button class="btn sm ghost" data-pc title="Close (Esc)">✕</button></div><div class="pb"></div>
+  p.innerHTML = `<div class="ph" title="Drag to move. Drop on the left or right edge to dock it."><div class="ptabs" role="tablist">${tabs.map(([k,n]) => `<button class="ptab${tab===k?' on':''}" data-pt="${k}" role="tab" aria-selected="${tab===k}" title="${n}" aria-label="${n}">${P_ICON[k] || ''}<span>${n}</span></button>`).join('')}${tab==='term'?`<button class="ptab on" role="tab" aria-selected="true">${P_ICON.term}<span>Term</span></button>`:''}</div>
+    <span class="ptools"><button class="pico" data-ppin title="Pin it here: clicking elsewhere won't hide it" aria-label="Pin it here" aria-pressed="false">${P_ICON.pin}</button><span class="pmodes" role="group" aria-label="Where the panel sits"><button class="pico" data-pm="left" title="Dock on the left" aria-label="Dock on the left">${P_ICON.left}</button><button class="pico" data-pm="pop" title="Float" aria-label="Float">${P_ICON.pop}</button><button class="pico" data-pm="right" title="Dock on the right" aria-label="Dock on the right">${P_ICON.right}</button></span>${LOCK ? '' : `<button class="pico" data-pnew title="Open another panel" aria-label="Open another panel">${P_ICON.plus}</button>`}<button class="pico" data-pc title="Close" aria-label="Close">${P_ICON.close}</button></span></div><div class="pb"></div>
     <div class="pgrip" title="Drag to resize"></div><div class="pcorner" title="Drag to resize"></div>`;
   const pb = $('.pb', p); p.dataset.tab = tab;
   const tabRow = $('.ptabs', p), onTab = $('.on', tabRow); if (onTab && tabRow.scrollWidth > tabRow.clientWidth) tabRow.scrollLeft = onTab.offsetLeft - tabRow.offsetLeft - 40;   // a phone scrolls the tabs sideways
@@ -210,11 +236,12 @@ document.addEventListener('click', e => {
   if (!p) return;
   const t = e.target.closest('[data-pt]'); if (t) { p._tab = t.dataset.pt; p._arg = null; front(p); renderPanel(p); return; }
   const m = e.target.closest('[data-pm]'); if (m) { dockPanel(p, m.dataset.pm); savePrefs(); return; }
+  if (e.target.closest('[data-ppin]')) { const on = !isPinned(p); setPinned(p, on); toast(on ? 'Pinned. It stays put until you unpin or close it.' : 'Unpinned. A click elsewhere hides it again.'); return; }
   if (e.target.closest('[data-pnew]')) { openPanel('search', null, {fresh: true}); return; }
   if (e.target.closest('[data-pc]')) { closePanel(p); return; }
-  const a = e.target.isConnected && e.target.closest('a[href^="#/"]'); if (a && modeOf(p) === 'pop') closePanel(p);
+  const a = e.target.isConnected && e.target.closest('a[href^="#/"]'); if (a && modeOf(p) === 'pop' && !isPinned(p)) closePanel(p);
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { const top = openPanels().sort((a, b) => (+b.style.zIndex || 0) - (+a.style.zIndex || 0))[0]; if (top) stashPanel(top); const t = tipEl(); if (t) t.hidden = true; } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const top = openPanels().filter(p => !isPinned(p)).sort((a, b) => (+b.style.zIndex || 0) - (+a.style.zIndex || 0))[0]; if (top) stashPanel(top); const t = tipEl(); if (t) t.hidden = true; } });
 
 function termPage(pb, gi){
   const g = GLOSS[gi]; if (!g) { pb.innerHTML = '<div class="muted">That term ghosted us. Rude.</div>'; return; }
@@ -352,7 +379,7 @@ document.addEventListener('pointerdown', e => {
   if (path.some(n => n.classList && (n.classList.contains('zpanel') || n.classList.contains('modal') || n.classList.contains('toast') || n.classList.contains('selbub')) || n.id === 'tip' || n.id === 'dockhint')) return;
   // things that open or change a panel keep it, so their own click can reuse it
   if (e.target.closest && e.target.closest('#search,[data-act=desmos],a.gl,[data-look],[data-wiki],[data-term]')) return;
-  openPanels().filter(p => modeOf(p) === 'pop').forEach(stashPanel);
+  openPanels().filter(p => modeOf(p) === 'pop' && !isPinned(p)).forEach(stashPanel);
 }, true);
 
 /* ---------- dictionary (WordNet) ---------- */
@@ -448,8 +475,8 @@ async function wikiPage(pb, arg){
   const api = wikiApi(src), inf = src === 'live' ? null : Wiki.info();
   const name = src === 'live' ? WikiLive.title() : inf.title;
   const about = src === 'live' ? 'live, online' : src === 'shared' ? 'shared copy, online' : `${(inf.size/1e9).toFixed(2)} GB on this device · ${inf.fulltext ? 'full-text search' : 'title search'}`;
-  pb.innerHTML = `<div class="row"><input id="wq" class="sq" style="flex:1" placeholder="Search ${esc(name)}" autocomplete="off"><button class="btn sm ghost" data-wb title="Back">◂</button></div><div id="wsug"></div><div id="wart"></div>
-    <p class="small dim">${esc(name)} · ${esc(about)} <button class="btn sm ghost" data-zs title="Hides adult articles, pictures and slurs. The file isn't changed.">School mode: ${wSafe() ? 'on' : 'off'}</button></p>
+  pb.innerHTML = `<div class="row"><input id="wq" class="sq" style="flex:1" placeholder="Search ${esc(name)}" autocomplete="off"><button class="pico pbox" data-wb title="Back" aria-label="Back">${P_ICON.back}</button></div><div id="wsug"></div><div id="wart"></div>
+    <p class="small dim">${esc(name)} · ${esc(about)} <button class="ptoggle${wSafe() ? ' on' : ''}" data-zs role="switch" aria-checked="${wSafe()}" title="Hides adult articles, pictures and slurs. The file isn't changed."><i></i>School mode</button></p>
     <details class="small dim zw-src"><summary>Wikipedia source</summary><p>Online, this reads the full English Wikipedia, with school mode filtering it. Offline, it reads your own <code>.zim</code> file, or nothing.</p>
       <div class="row" style="margin-top:6px">${Wiki.ready() && !Wiki.info().remote ? '<button class="btn sm ghost" data-zx>Disconnect my file</button>' : '<button class="btn sm ghost" data-zp>Connect my own .zim file (for offline)</button>'}</div></details>`;
   const inp = $('#wq', pb), sug = $('#wsug', pb), art = $('#wart', pb);

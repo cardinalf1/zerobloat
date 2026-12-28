@@ -7,9 +7,14 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.14.1
+## 2.15.1
 - Chapter numbers are solid instead of outlined. The outline showed the seams where a digit's shapes overlap, and neighbouring digits ran into each other.
 - "Chapter" sits above the number, so both line up with the chapter's title.
+
+## 2.15.0 (PR 28, 073ada5)
+- The `/` panel looks better. Tabs are icons in one tidy row, and the tab you're on shows its name (wide panels show every name). Docking, ＋ and close sit together in one toolbar with matching icons. School mode is a switch, and the Back and Swap buttons match the rest. Plain buttons inside the panel get a soft, bordered look in every theme.
+- Pin a floating panel anywhere (Raghav): the pin button keeps it where you dragged it. Clicks elsewhere and Esc leave it open until you unpin or close it, and a pinned panel has an accent ring. The main panel's pin is saved in your settings. Docked panels don't need a pin.
+- New test: `source/examples/panel_pin_test.py`.
 
 ## 2.14.0 (PR 27, 8784b1b)
 - Wikipedia follows one rule (Raghav): online, it's always the full English Wikipedia (en.wikipedia.org), live, with school mode filtering it, even when a `.zim` file is loaded. Offline, it's your own `.zim` file, or nothing. The source picker and the shared copy are gone. Live articles kept on the device aren't shown offline.

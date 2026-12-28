@@ -1122,3 +1122,44 @@ html[data-style=pop] .runb,html[data-style=brutal] .runb{border:2px solid var(--
 .trneed{border:1px solid var(--line2);border-radius:var(--r);padding:14px 16px}.trneed p{margin:4px 0 12px}.trneed .bar{margin-top:10px}.trbad{color:var(--bad)}
 .trfoot{margin-top:18px;border-top:1px solid var(--line);padding-top:8px}.trfoot summary{cursor:pointer}.trfoot .row{justify-content:space-between}
 @media (max-width:560px){.zpanel .ph{flex-wrap:wrap;justify-content:flex-end}.zpanel .ptabs{order:2;flex:1 0 100%;flex-wrap:nowrap;touch-action:pan-x;scrollbar-width:none}.zpanel .ptabs button{flex:none}}
+
+/* ---------- / panel header and controls (2.15.0): icon tabs, one toolbar, pin anywhere ---------- */
+.zpanel .ph{gap:8px;padding:8px 8px 8px 10px;align-items:center}
+.zpanel .ptabs{flex:1;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:3px;padding:2px;background:color-mix(in srgb,var(--bg2) 70%,transparent);border:1px solid var(--line);border-radius:calc(var(--r)*.7)}
+.zpanel .ptabs::-webkit-scrollbar{display:none}
+.zpanel .ptabs .ptab{display:inline-flex;align-items:center;gap:6px;flex:none;height:32px;padding:0 9px;border:0;border-radius:calc(var(--r)*.55);background:none;color:var(--muted);font:600 13px var(--font);cursor:pointer;transition:background .15s,color .15s}
+.zpanel .ptabs .ptab span{display:none}
+.zpanel .ptabs .ptab.on span{display:inline}
+.zpanel .ptabs .ptab:hover{color:var(--text);background:color-mix(in srgb,var(--card2) 70%,transparent)}
+.zpanel .ptabs .ptab.on{background:var(--card);color:var(--acc-t);box-shadow:0 1px 0 var(--line2),0 0 0 1px var(--line2)}
+.zpanel .ptabs .ptab svg{flex:none}
+@container (min-width:900px){.zpanel .ptabs .ptab span{display:inline}}
+.zpanel{container-type:inline-size}
+.zpanel .ptools{display:inline-flex;align-items:center;gap:2px;flex:none}
+.zpanel .pmodes{margin:0 2px;display:inline-flex;gap:1px;padding:2px;border:1px solid var(--line);border-radius:calc(var(--r)*.7);background:color-mix(in srgb,var(--bg2) 70%,transparent)}
+.pico{display:inline-grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:calc(var(--r)*.55);background:none;color:var(--muted);cursor:pointer;transition:background .15s,color .15s,transform .1s}
+.pico:hover{color:var(--text);background:var(--card2)}
+.pico:active{transform:scale(.92)}
+.pico:focus-visible,.ptab:focus-visible,.ptoggle:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.pico.on{color:var(--acc-t);background:var(--card2)}
+.pmodes .pico{width:28px;height:28px}
+.pico[hidden]{display:none}
+.pico.pbox{border:1px solid var(--line2);background:var(--card);flex:none;width:38px;height:auto;align-self:stretch}
+.pico[data-ppin].on svg{fill:currentColor}
+.pico[data-ppin].on svg path:last-child{fill:none}
+.pico[data-pc]:hover{color:var(--bad)}
+/* a pinned float gets a ring in the accent, so you can tell it won't hide */
+.zpanel.pop.pinned{box-shadow:0 0 0 2px var(--acc),0 30px 80px -20px #000a}
+/* switch-style toggle (school mode) */
+.ptoggle{display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 5px;border:1px solid var(--line2);border-radius:var(--pill);background:var(--card);color:var(--muted);font:600 12px var(--font);cursor:pointer;vertical-align:middle}
+.ptoggle i{width:26px;height:16px;border-radius:99px;background:var(--line2);position:relative;transition:background .15s}
+.ptoggle i::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--card);transition:transform .15s}
+.ptoggle.on{color:var(--text)}
+.ptoggle.on i{background:var(--ok)}
+.ptoggle.on i::after{transform:translateX(10px)}
+/* plain buttons inside the panel get the same soft, bordered look */
+.zpanel .pb .btn.ghost{border-color:var(--line2);color:var(--text);background:color-mix(in srgb,var(--card2) 55%,transparent)}
+.zpanel .pb .btn.ghost:hover{background:var(--card2);border-color:var(--acc)}
+.zpanel .pb .btn.sm{min-height:30px}
+html[data-style=brutal] .pico,html[data-style=brutal] .zpanel .ptabs .ptab,html[data-style=brutal] .zpanel .ptabs,html[data-style=brutal] .zpanel .pmodes{border-radius:0}
+@media (prefers-reduced-motion:reduce){.pico,.ptab,.ptoggle i,.ptoggle i::after{transition:none}}

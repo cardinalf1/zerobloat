@@ -14,7 +14,7 @@ const Net = (() => {
     try {
       const c = new AbortController(), t = setTimeout(() => c.abort(), 5000);
       // either one answering counts: schools block some sites, and one of them being down isn't the internet being down
-      await Promise.any(['https://rtohgtwswxurjtdwarqy.supabase.co/auth/v1/health', 'https://simple.wikipedia.org/api/rest_v1/'].map(u => fetch(u, {method: 'HEAD', mode: 'no-cors', cache: 'no-store', signal: c.signal})));
+      await Promise.any(['https://rtohgtwswxurjtdwarqy.supabase.co/auth/v1/health', 'https://en.wikipedia.org/api/rest_v1/'].map(u => fetch(u, {method: 'HEAD', mode: 'no-cors', cache: 'no-store', signal: c.signal})));
       clearTimeout(t); set(true); return true;
     } catch(e) { set(false); return false; }
     finally { setTimeout(() => pending = null, 0); }

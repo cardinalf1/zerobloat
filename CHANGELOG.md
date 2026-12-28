@@ -16,7 +16,11 @@ The app shows its version at the bottom of the home page and writes it into ever
 - Graph formulas that start with a minus sign, like `-x^2`, now draw.
 - New: `source/src/easy.js`, `source/examples/easy_test.js`, and "zeroBloat text" in `MODULE_FORMAT.md`.
 
-## 2.16.0
+## 2.16.1 (PR 26, b13352d)
+- Chapter numbers are solid instead of outlined. The outline showed the seams where a digit's shapes overlap, and neighbouring digits ran into each other.
+- "Chapter" sits above the number, so both line up with the chapter's title.
+
+## 2.16.0 (PR 29, 3fa3b5a)
 - The `/` panel's tab pill is smaller: it hugs its icons and grows as the open tab's name slides out, with a springy pop on the icon. Hovering a tab peeks at its name. Reduced motion turns the animation off.
 - The tabs never get cut off. In a narrow window or a thin floating panel the tools take the top row and the tabs share a full row; very narrow panels show icons only.
 - Translate has a clear **Google Translate** button, always there. It opens Google Translate in a new tab with your text and languages filled in (nothing goes to Google until you press it).

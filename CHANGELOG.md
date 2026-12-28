@@ -13,7 +13,7 @@ The app shows its version at the bottom of the home page and writes it into ever
 - A picture that still doesn't load leaves a note saying why: Wikimedia refused it (with the status), your network blocked upload.wikimedia.org, or this is a downloaded file, where Wikimedia refuses pictures because there's no referrer. The note links to the picture.
 - Tests: `wiki_img_test.py` now checks non-standard widths and the note; `wiki_online_test.py` checks the online/offline rule.
 
-## 2.13.0
+## 2.13.0 (PR 25, c8e07ab)
 - Clear levels inside a subject: **Subject, Unit, Chapter, Lesson**. A unit is one entry of the official syllabus, with its marks. A module is only the file chapters arrive in, so it is no longer shown as if it were a level.
 - The subject page puts chapters under their units, in syllabus order, whichever module they came from. It shows each unit's marks and how much of it is read, and says how many units on the syllabus have no chapters yet. Lesson pages, the home page, search, Practice and the teacher's question picker use the same levels, and Practice can take a whole unit at once.
 - Modules: `unit` on a chapter names its syllabus unit, and lessons are now called `lessons` in the file. Older modules need no change: `submodules` still works, and the app finds each chapter's unit from its `group` or its syllabus wording. Progress is untouched.

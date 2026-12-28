@@ -6,7 +6,7 @@
 
 ## What's in it
 
-- **Modules, not a fixed syllabus.** Each subject is a `.zbmod.json` module (board, class, subject, chapters). Import one from the Library and it shows up under its subject. Modules for the same board, class and subject merge into one subject.
+- **Modules, not a fixed syllabus.** Each subject is a `.zbmod.json` module (board, class, subject, chapters). Import one from the Library and it shows up under its subject. Modules for the same board, class and subject merge into one subject, and their chapters go under the units of its syllabus: Subject, Unit, Chapter, Lesson.
 - **Lessons as short screens** with predict-before-you-see gates, cloze, faded worked examples, sorting, cause-and-effect chains, labelled diagrams and inline feedback.
 - **Interactive diagrams everywhere.** If it can be a curve, it's a curve you can move: sliders, draggable points and live tables, sandboxed in iframes.
 - **Code you can run**: Python (with NumPy, pandas, matplotlib, seaborn, SciPy, SymPy and scikit-learn) and Java inside a lesson, with checks that mark the student's version. It runs in a sandbox on their own device, with no network and no access to the app. The Code tab in the side panel is a blank page for trying things.
@@ -77,7 +77,7 @@ Past-paper questions (PYQs) are not in this repository. If you have a question b
 ### Layout
 
 ```
-source/            app source: src/ (app.js, rich.js, blackbook.js, bbtest.js, bbloop.js, blocks.js, features.js, select.js, translate.js, desmos.js, home.js, maker.js, theme.js, zim.js, wiki.js, app.css, index.html),
+source/            app source: src/ (app.js, rich.js, levels.js, blackbook.js, bbtest.js, bbloop.js, blocks.js, features.js, select.js, translate.js, desmos.js, home.js, maker.js, theme.js, zim.js, wiki.js, app.css, index.html),
                    assets/ (dictionary, libzim, example module, bundled skill), fonts/, build.py,
                    examples/ (browser tests), tools/, skill-tools/ (generates the module skill)
 source/blackbook/  code taken from Blackbook: the test room and test builder, and its AI coach (switched off, nothing calls it)

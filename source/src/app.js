@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.12.0';
+const APP_VERSION = '2.13.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -53,7 +53,7 @@ function writeProgress(){ clearTimeout(saveTimer); saveTimer = null; if (needsLo
 function saveProgress(){ clearTimeout(saveTimer); saveTimer = setTimeout(writeProgress, 150); Cloud.touch(); }
 function saveModules(){ if (needsLogin()) return Promise.resolve(); Cloud.touchModules(); return DB.set(AK('modules'), modules); }
 const realMod = id => modules.find(m => m.id === id);
-/* subjects: every module with the same board + class + subject merges into one subject; its chapters sit side by side.
+/* subjects: every module with the same board + class + subject merges into one subject; its chapters sit under the syllabus units (levels.js).
    Progress stays keyed by the real module id + chapter id (c._mid / c._cid), so merging never loses analytics. */
 const slug = s => String(s == null ? '' : s).toLowerCase().replace(/^class\s*/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 let SUBJ = null, SUBJ_SIG = '';
@@ -73,8 +73,11 @@ function mergeSubject(key, ms){
   S.title = S.subject;
   ['exam', 'paper', 'study_plan', 'source_note', 'exam_mode'].forEach(k => { const m = ms.find(x => x[k]); if (m) S[k] = m[k]; });
   S._notes = ms.filter(m => m.about).map(m => ({title: m.title || m.id, md: m.about}));
-  const seen = {};
-  ms.forEach(m => (Array.isArray(m.syllabus) ? m.syllabus : []).forEach(u => { const k = slug(u.unit || u.title); if (seen[k]) { seen[k].in_module = seen[k].in_module || !!u.in_module; return; } seen[k] = {...u}; S.syllabus.push(seen[k]); }));
+  // the module that lists the most units sets their order, so a small module that names only its own unit can't jump the queue
+  const syls = ms.map(m => Array.isArray(m.syllabus) ? m.syllabus : []).sort((a, b) => b.length - a.length);
+  syls.forEach(l => l.forEach(u => { const n = unitName(u.unit || u.title), o = S.syllabus.find(x => sameUnit(unitName(x.unit || x.title), n)); if (o) { o.in_module = o.in_module || !!u.in_module; if (o.marks == null) o.marks = u.marks; return; } S.syllabus.push({...u}); }));
+  const no = u => +(/^Unit (\d+)$/.exec(unitName(u.unit || u.title).label) || [])[1];
+  if (S.syllabus.every(u => no(u))) S.syllabus.sort((a, b) => no(a) - no(b));
   if (!S.syllabus.length) { const t = ms.map(m => typeof m.syllabus === 'string' ? m.syllabus : '').filter(Boolean).join('\n\n'); S.syllabus = t || null; }
   const used = new Set();
   ms.forEach(m => m.chapters.forEach(c => {
@@ -82,6 +85,7 @@ function mergeSubject(key, ms){
     const v = {...c, id, _mid: m.id, _cid: c.id, _pack: m.title || m.id};
     S.chapters.push(v); S._ckey[m.id + '/' + c.id] = v;
   }));
+  subjUnits(S);
   const vid = (m, cid) => cid && (S._ckey[m.id + '/' + cid] || {}).id;
   ms.forEach(m => (m.priorities || []).forEach(p => S.priorities.push({...p, chapter: vid(m, p.chapter) || p.chapter})));
   ms.forEach(m => (m.glossary || []).forEach(g => S.glossary.push({...g, chapter: vid(m, g.chapter) || g.chapter})));
@@ -97,6 +101,8 @@ function normaliseModule(m){
   if (!m || typeof m !== 'object' || !m.id || !Array.isArray(m.chapters)) throw new Error('That is not a zeroBloat module. It needs an "id" and "chapters", and this file has the vibes of a grocery list.');
   m.chapters.forEach((c, ci) => {
     c.id = c.id || 'ch'+(ci+1);
+    if (Array.isArray(c.lessons) && !(c.submodules || []).length) c.submodules = c.lessons;   // the format says `lessons`; `submodules` is its old name and what the app keeps
+    delete c.lessons;
     c.submodules = c.submodules || [];
     c.submodules.forEach((s, si) => { s.id = s.id || 's'+(si+1); s.blocks = s.blocks || []; });
     c.mug = c.mug || [];
@@ -520,15 +526,18 @@ function nextLesson(m){ for (const c of m.chapters) for (const s of c.submodules
 function viewModule(m){
   crumbs([['Library','#/'],[modTitle(m)]]);
   const ov = subjDone(m), nx = nextLesson(m);
-  let h = modHeader(m) + `<div class="subj-sum"><div class="bar"><i style="width:${pct(ov,1)}%"></i></div><span class="small muted">${pct(ov,1)}% of lessons read · ${m.chapters.length} chapters</span><span class="spacer"></span>${nx ? `<a class="btn sm pri" href="#/m/${m.id}/c/${nx.c.id}/${nx.s.id}">Continue: ${esc(nx.s.title)} ▸</a>` : ''}</div>` + moduleTabs(m, '');
-  h += chapGroups(m).map(g => (g.name ? `<h2 class="chgroup">${esc(g.name)}</h2>` : '') + `<div class="grid">` + g.list.map(([c, i]) => {
+  let h = modHeader(m) + `<div class="subj-sum"><div class="bar"><i style="width:${pct(ov,1)}%"></i></div><span class="small muted">${pct(ov,1)}% of lessons read · ${levelCount(m)}</span><span class="spacer"></span>${nx ? `<a class="btn sm pri" href="#/m/${m.id}/c/${nx.c.id}/${nx.s.id}">Continue: ${esc(nx.s.title)} ▸</a>` : ''}</div>` + moduleTabs(m, '');
+  h += unitGroups(m).map(g => unitHead(m, g) + `<div class="grid">` + g.chapters.map(([c, i]) => {
     const ms = chapterMastery(m, c), pr = c.priority || (m.priorities||[]).find(p => p.chapter === c.id)?.level;
-    return `<a class="card" style="--cc:${chapColor(i)}" href="#/m/${m.id}/c/${c.id}"><div class="row" style="align-items:flex-start"><span class="cnum">${String(i+1).padStart(2,'0')}</span><span class="spacer"></span>${pr?`<span class="pill ${esc(pr)}">${esc(pr)}</span>`:''}${c.marks?`<span class="pill">${c.marks} mark${c.marks == 1 ? '' : 's'}</span>`:''}</div>
+    return `<a class="card" style="--cc:${chapColor(i)}" href="#/m/${m.id}/c/${c.id}"><div class="row" style="align-items:flex-start"><span class="lv">Chapter</span><span class="cnum">${String(i+1).padStart(2,'0')}</span><span class="spacer"></span>${pr?`<span class="pill ${esc(pr)}">${esc(pr)}</span>`:''}${c.marks?`<span class="pill">${c.marks} mark${c.marks == 1 ? '' : 's'}</span>`:''}</div>
       <h3 style="margin-top:14px;font-size:18px">${esc(c.title)}</h3>
-      <div class="small muted">${c.submodules.length} lessons · ${c.mug.length} mug cards${c.questions.length ? ` · ${c.questions.length} Qs` : ''}</div>
+      ${twin(m, c) ? `<div class="small dim">from ${esc(c._pack)}</div>` : ''}<div class="small muted">${nOf(c.submodules.length, 'lesson')} · ${nOf(c.mug.length, 'mug card')}${c.questions.length ? ` · ${c.questions.length} Qs` : ''}</div>
       <div class="bar" style="margin-top:12px"><i style="width:${pct(chapterDone(m, c) || 0,1)}%"></i></div>
       <div class="small dim" style="margin-top:6px">${c.submodules.length ? `Read ${pct(ms.read,1)}%` : 'No lessons'}${ms.mug!=null?` · Mug ${pct(ms.mug,1)}%`:''}${ms.total ? ` · Qs ${ms.seen}/${ms.total}` : ''}</div></a>`;
   }).join('') + '</div>').join('');
+  const left = (m.units || []).filter(u => !u.chapters.length).length;
+  if (left) h += `<p class="small muted unit-left"><a href="#/m/${m.id}/syllabus">${nOf(left, 'more unit')}</a> on the syllabus ${left === 1 ? 'has' : 'have'} no chapters here yet.</p>`;
+  if (m._mods && m._mods.length > 1) h += `<details class="about"><summary>Which module files this comes from</summary><ul class="small">${m._mods.map(x => `<li><b>${esc(x.title || x.id)}</b>: ${x.chapters.map(c => esc(c.title)).join(', ')}</li>`).join('')}</ul></details>`;
   if (m._notes && m._notes.length) h += m._notes.map(n => `<details class="about"><summary>Study notes · ${esc(n.title)}</summary><div class="md">${md(n.md)}</div></details>`).join('');
   app().innerHTML = h;
 }
@@ -539,9 +548,9 @@ function viewSyllabus(m){
   if (Array.isArray(syl) && syl.length) {
     const tot = syl.reduce((s,u) => s + (+u.marks||0), 0);
     h += `<p class="muted">The full ${esc(m.subject)} syllabus. Units with a ✓ have chapters in the app; each chapter's own syllabus lives on that chapter.</p>` + syl.map(u => {
-      const chs = m.chapters.filter(c => u.in_module && c.syllabus && slug(u.text||'').includes(slug(String(c.syllabus)).slice(0, 40)));
-      return `<section class="syl-card ${u.in_module ? 'in' : ''}"><header><h3>${u.in_module ? '<span class="tick-in">✓</span>' : ''}${inline(u.unit||u.title||'')}</h3><span class="spacer"></span>${u.marks!=null?`<span class="pill">${esc(u.marks)} marks${tot ? ` · ${pct(+u.marks, tot)}%` : ''}</span>`:''}</header>
-        ${fmtSyllabus(u.text||u.md||'')}${chs.length ? `<div class="syl-chs">In the app: ${chs.map(c => `<a href="#/m/${m.id}/c/${c.id}/syllabus">${esc(c.title)}</a>`).join(' · ')}</div>` : ''}</section>`; }).join('');
+      const un = (m.units || []).find(x => x.syl === u), chs = un ? un.chapters.map(x => x[0]) : [], has = u.in_module || chs.length;
+      return `<section class="syl-card ${has ? 'in' : ''}"><header><h3>${has ? '<span class="tick-in">✓</span>' : ''}${inline(u.unit||u.title||'')}</h3><span class="spacer"></span>${u.marks!=null?`<span class="pill">${esc(u.marks)} marks${tot ? ` · ${pct(+u.marks, tot)}%` : ''}</span>`:''}</header>
+        ${fmtSyllabus(u.text||u.md||'')}${chs.length ? `<div class="syl-chs">Chapters: ${chs.map(c => `<a href="#/m/${m.id}/c/${c.id}/syllabus">${esc(c.title)}</a>`).join(' · ')}</div>` : ''}</section>`; }).join('');
   } else if (syl) h += `<section class="syl-card">${fmtSyllabus(syl)}</section>`;
   else h += '<p class="muted">This subject has no whole-subject syllabus yet. Each chapter still has its own.</p>';
   if (m.source_note) h += `<p class="small dim">${inline(m.source_note)}</p>`;
@@ -574,7 +583,8 @@ function viewChapter(m, c, sid){
   const subs = c.submodules;
   const s = subs.find(x => x.id === sid) || (sid === 'syllabus' ? null : subs[0]);
   const showSyl = sid === 'syllabus' || !subs.length;
-  crumbs([['Library','#/'],[modTitle(m),'#/m/'+m.id],[c.title, '#/m/'+m.id+'/c/'+c.id],[showSyl ? 'Syllabus' : s.title]]);
+  const no = m.chapters.indexOf(c) + 1;
+  crumbs([['Library','#/'],[modTitle(m),'#/m/'+m.id],...unitCrumb(m, c),[c.title, '#/m/'+m.id+'/c/'+c.id],[showSyl ? 'Syllabus' : s.title]]);
   const rk = x => ck(m, c)+'/'+x.id;
   let side = `<a href="#/m/${m.id}/c/${c.id}/syllabus" class="${showSyl?'on':''}"><span class="tick">§</span>Syllabus</a><div class="grp">Lessons</div>` +
     subs.map((x,i) => `<a href="#/m/${m.id}/c/${c.id}/${x.id}" class="${!showSyl && x===s?'on':''}"><span class="tick ${P.read[rk(x)]?'done':''}">${P.read[rk(x)]?'✓':i+1}</span>${esc(x.title)}</a>`).join('') +
@@ -582,12 +592,12 @@ function viewChapter(m, c, sid){
   app().innerHTML = `<div class="chap" style="--cc:${chapColor(m.chapters.indexOf(c))}"><nav class="side">${side}</nav><article class="content" id="art"></article></div>`;
   const art = $('#art');
   if (showSyl) {
-    art.innerHTML = `<h1>${esc(c.title)}</h1><div class="row" style="margin:6px 0 18px">${c.marks?`<span class="pill">${c.marks} mark${c.marks == 1 ? '' : 's'}</span>`:''}${c.priority?`<span class="pill ${esc(c.priority)}">${esc(c.priority)} priority</span>`:''}</div><h2 style="margin-top:0">What the syllabus says for this chapter</h2><section class="syl-card in">${fmtSyllabus(c.syllabus)}</section>` +
+    art.innerHTML = `<div class="kick">Chapter ${no}</div><h1>${esc(c.title)}</h1><div class="row" style="margin:6px 0 18px">${c.marks?`<span class="pill">${c.marks} mark${c.marks == 1 ? '' : 's'}</span>`:''}${c.priority?`<span class="pill ${esc(c.priority)}">${esc(c.priority)} priority</span>`:''}</div><h2 style="margin-top:0">What the syllabus says for this chapter</h2><section class="syl-card in">${fmtSyllabus(c.syllabus)}</section>` +
       (subs.length ? `<div class="subnav"><span></span><a class="btn pri" href="#/m/${m.id}/c/${c.id}/${subs[0].id}">Start: ${esc(subs[0].title)} ▸</a></div>` : '');
     linkTerms(art); return;
   }
   const i = subs.indexOf(s);
-  art.innerHTML = `<div class="kick">${esc(c.title)} · lesson ${i+1} of ${subs.length}</div><h1>${esc(s.title)}</h1>`;
+  art.innerHTML = `<div class="kick">Chapter ${no}: ${esc(c.title)} · Lesson ${i+1} of ${subs.length}</div><h1>${esc(s.title)}</h1>`;
   const nav = document.createElement('div'); nav.className = 'subnav';
   renderScreens(art, s.blocks, rk(s), hide => { nav.hidden = !!hide; });
   const prev = subs[i-1], next = subs[i+1];
@@ -665,7 +675,7 @@ function viewPractice(m, cid){
     const pool = questionPool(m, cfg);
     const chip = (grp, val, label, on) => `<button class="chip ${on?'on':''}" data-g="${grp}" data-v="${esc(val)}">${label}</button>`;
     app().innerHTML = modHeader(m) + moduleTabs(m, 'practice') + `<div class="form">
-      <div class="f"><span>Chapters</span><div class="chips">${chip('ch','*','All',!cfg.chapters)}${chapGroups(m).map(g => (g.name ? `<span class="cg">${esc(g.name)}</span>` : '') + g.list.map(([c]) => chip('ch', c.id, esc(c.title), cfg.chapters && cfg.chapters.includes(c.id))).join('')).join('')}</div></div>
+      <div class="f"><span>Chapters</span><div class="chips">${chip('ch','*','All',!cfg.chapters)}${unitGroups(m).map(g => (g.name ? `<button type="button" class="cg" data-g="unit" data-v="${esc(g.id)}" title="Pick the whole unit"><span class="lv">${esc(unitTag(g))}</span> ${inline(g.name)}</button>` : '') + g.chapters.map(([c]) => chip('ch', c.id, esc(c.title), cfg.chapters && cfg.chapters.includes(c.id))).join('')).join('')}</div></div>
       ${hasLevels(m) ? `<div class="f"><span>Difficulty</span><div class="chips">${LEVELS.map(([v,l]) => chip('lv', v, l, cfg.lv.includes(v))).join('')}</div></div><div class="f"><span>Order</span><div class="chips">${[['mix','Shuffled'],['climb','Climb: easy to hard']].map(([v,l]) => chip('ord', v, l, cfg.order===v)).join('')}</div></div>` : ''}
       <div class="f"><span>Pick your poison</span><div class="chips">${[['mcq','MCQ'],['numerical','Numerical'],['short','Short answer'],['long','Long answer']].map(([v,l]) => chip('k', v, l, cfg.kinds.includes(v))).join('')}</div></div>
       <div class="f"><span>Source</span><div class="chips">${[['all','All'],['pyq','PYQs & board papers only'],['orig','Original only']].map(([v,l]) => chip('src', v, l, cfg.src===v)).join('')}</div></div>
@@ -678,6 +688,7 @@ function viewPractice(m, cid){
   app().onclick = e => {
     const c = e.target.closest('[data-g]');
     if (c) { const g = c.dataset.g, v = c.dataset.v;
+      if (g === 'unit') { const ids = unitGroups(m).find(u => u.id === v).chapters.map(x => x[0].id), s = new Set(cfg.chapters || []), on = ids.every(x => s.has(x)); ids.forEach(x => on ? s.delete(x) : s.add(x)); cfg.chapters = s.size ? [...s] : null; }
       if (g === 'ch') { if (v === '*') cfg.chapters = null; else { const s = new Set(cfg.chapters||[]); s.has(v) ? s.delete(v) : s.add(v); cfg.chapters = s.size ? [...s] : null; } }
       if (g === 'k') { const s = new Set(cfg.kinds); s.has(v) ? s.delete(v) : s.add(v); cfg.kinds = s.size ? [...s] : [v]; }
       if (g === 'lv') { const s = new Set(cfg.lv); s.has(v) ? s.delete(v) : s.add(v); cfg.lv = s.size ? [...s] : [v]; } if (g === 'ord') cfg.order = v;
@@ -820,7 +831,7 @@ function viewStats(m, cid){
   const s = summarise(atts);
   const sessions = P.sessions.filter(x => x.mid === m.id || (m._mids || []).includes(x.mid));
   let h = modHeader(m) + moduleTabs(m, 'stats');
-  h += `<div class="chips" style="margin-bottom:16px">${['', ...m.chapters.map(c=>c.id)].map(id => `<a class="chip ${id===(cid||'')?'on':''}" href="#/m/${m.id}/stats${id?'/'+id:''}">${id ? esc(chapById(m,id).title) : 'Whole module'}</a>`).join('')}</div>`;
+  h += `<div class="chips" style="margin-bottom:16px">${['', ...m.chapters.map(c=>c.id)].map(id => `<a class="chip ${id===(cid||'')?'on':''}" href="#/m/${m.id}/stats${id?'/'+id:''}">${id ? esc(chapById(m,id).title) : 'Whole subject'}</a>`).join('')}</div>`;
   h += bbStatsTabs(m); const more = bbStatsBody(m, cid, atts);
   if (!atts.length) { app().onclick = null; app().innerHTML = h + (more || `<div class="empty">No practice yet. Reading isn\'t revising. <a href="#/m/${m.id}/practice${cid?'/'+cid:''}">Start a set</a>, coward.</div>`); return; }
   const lat = Object.values(latestByQ(atts));
@@ -971,6 +982,7 @@ function route(){
       const m = modById(parts[1]); if (!m) { location.hash = '#/'; return; }
       const sub = parts[2];
       if (!sub) return viewModule(m);
+      if (sub === 'u') { viewModule(m); setTimeout(() => { const u = document.getElementById('unit-' + parts[3]); if (u) u.scrollIntoView({block: 'start'}); }, 30); return; }
       if (sub === 'syllabus') return viewSyllabus(m);
       if (sub === 'marks') return viewMarks(m);
       if (sub === 'mug') return viewMug(m, parts[3]);

@@ -41,8 +41,8 @@ const STEPS = [
    ok: a => a.subject.trim() ? '' : 'Type the subject.'},
   {k: 'Cover', q: 'What should it cover?', show: a => a.scope === 'all' ? 'The whole syllabus' : a.chapters.split('\n').filter(x => x.trim()).length + ' chapters',
    html: a => { const have = mkHave(a);
-     return `<div class="choices two"><button type="button" class="choice${a.scope === 'all' ? ' on' : ''}" data-pick="scope" data-v="all"><b>The whole syllabus</b><span>Every chapter, in syllabus order.</span></button><button type="button" class="choice${a.scope === 'some' ? ' on' : ''}" data-pick="scope" data-v="some"><b>Only some chapters</b><span>You list them below.</span></button></div>`
-     + (a.scope === 'some' ? `<label class="f"><span>One chapter or topic per line. Add sub-topics after a colon if you want only part of a chapter.</span><textarea data-f="chapters" rows="6" placeholder="Laws of Returns&#10;Cost and Revenue: only short-run costs&#10;Forms of Market">${esc(a.chapters)}</textarea></label>` : '')
+     return `<div class="choices two"><button type="button" class="choice${a.scope === 'all' ? ' on' : ''}" data-pick="scope" data-v="all"><b>The whole syllabus</b><span>Every unit and chapter, in syllabus order.</span></button><button type="button" class="choice${a.scope === 'some' ? ' on' : ''}" data-pick="scope" data-v="some"><b>Only some units or chapters</b><span>You list them below.</span></button></div>`
+     + (a.scope === 'some' ? `<label class="f"><span>One unit, chapter or topic per line. Add sub-topics after a colon if you want only part of a chapter.</span><textarea data-f="chapters" rows="6" placeholder="Laws of Returns&#10;Cost and Revenue: only short-run costs&#10;Forms of Market">${esc(a.chapters)}</textarea></label>` : '')
      + (have && a.scope === 'all' ? `<label class="toggle"><input type="checkbox" data-c="skipHave" ${a.skipHave ? 'checked' : ''}><span><b>Skip what I already have</b><small>${have.chapters.map(c => esc(c.title)).join(', ')}</small></span></label>` : ''); },
    ok: a => a.scope === 'some' && !a.chapters.trim() ? 'List at least one chapter, or pick the whole syllabus.' : ''},
   {k: 'Depth', q: 'How far do you want to go?', show: a => GOALS[a.goal][0],
@@ -65,7 +65,7 @@ function mkPrompt(a){
   L.push('Build me a zeroBloat study module. This message has everything you need: my answers, how to hand the file back, and the full instructions for making a module (the zerobloat-module skill) at the end. Follow those instructions exactly. Where my answers below are more specific than the instructions, my answers win, except that nothing outside the syllabus goes in.', '');
   L.push('## My answers');
   L.push(`- Board: ${a.board.trim()}`, `- Class: ${a.cls.trim()}`, `- Subject: ${a.subject.trim()}`);
-  L.push(a.scope === 'all' ? '- Cover: the whole syllabus, every chapter in syllabus order.' : '- Cover only these chapters, in this order:\n' + list.map(x => '  - ' + x).join('\n'));
+  L.push(a.scope === 'all' ? '- Cover: the whole syllabus, every chapter in syllabus order.' : '- Cover only these, in this order (each one is a unit, a chapter or a topic: find it in the syllabus and give it the level it has there):\n' + list.map(x => '  - ' + x).join('\n'));
   if (have && a.skipHave && a.scope === 'all') L.push(`- I already have these chapters in the app, so leave them out: ${have.chapters.map(c => c.title).join('; ')}.`);
   L.push(`- Depth: ${g[0].toLowerCase()}. ${g[1]}`);
   if (a.exam) L.push(`- My exam is on ${a.exam}. Fill in the module's \`exam\` field and put the highest-weight chapters first in \`priorities\`.`);
@@ -81,6 +81,9 @@ function mkPrompt(a){
   L.push('', '## Use exactly these values');
   L.push(`- "id": "${id}"`, `- "board": "${a.board.trim()}"`, `- "class": "${a.cls.trim()}"`, `- "subject": "${a.subject.trim()}"`, '- "version": "1.0.0"');
   L.push('zeroBloat merges modules with the same board, class and subject into one subject, so copy those three exactly.');
+  L.push('', '## Levels');
+  L.push('Every subject has four levels: Subject, Unit, Chapter, Lesson. A unit is one entry of the official syllabus with its marks, a chapter is one topic in it, and a lesson is one point learned in one sitting. The module is only the file. Follow "The levels" in the instructions, and put `unit` on every chapter, copied exactly from the unit names in the top-level `syllabus`.');
+  if (have && have.units.some(u => !u.off)) L.push('I already have modules for this subject. Where one of these units comes up, use this exact name so the chapters land together: ' + have.units.filter(u => !u.off).map(u => `"${u.syl ? u.syl.unit || u.syl.title : [u.label, u.name].filter(Boolean).join(': ')}"`).join('; ') + '.');
   L.push('', '## Research first');
   L.push(`Before you plan, search the web (turn on web search or browsing if you have it) and download or open as much real material as you can find for ${a.board.trim()} ${a.cls.trim()} ${a.subject.trim()}: the current official syllabus, the latest specimen or sample paper, as many past papers as you can${a.pyq.trim() ? ` (${a.pyq.trim()})` : ''}, and their marking schemes or official answers.`,
     'Check that each one is proper before you use it: it comes from the board\'s official website or a well-known, trusted publisher; it is for this exact board, class, subject and year; and it is the real paper, not a guess, a "predicted paper" or a copy with changes. Throw away anything you can\'t check.',

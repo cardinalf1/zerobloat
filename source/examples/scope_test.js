@@ -28,9 +28,9 @@ let bad = 0; const ok = (n, v, info = '') => { console.log((v ? 'ok   ' : 'FAIL 
   fs.writeFileSync(path.join(dir, 'v.py'), skill.match(/```python\n(import json, re, sys[\s\S]*?)```/)[1]);
   const run = change => { const m = JSON.parse(fs.readFileSync(path.join(root, 'source/assets/example-demand-supply.zbmod.json'), 'utf8')); change(m.chapters[0]); fs.writeFileSync(path.join(dir, 'm.json'), JSON.stringify(m)); const r = spawnSync('python3', ['-I', path.join(dir, 'v.py'), path.join(dir, 'm.json')], {encoding: 'utf8'}); return r.stdout + r.stderr; };
   let r = run(() => {}); ok('the example module passes', /^OK/m.test(r) && !/line taught/.test(r), r);
-  r = run(c => { c.submodules[0].covers = 'Price elasticity of demand'; }); ok('a lesson from outside the syllabus is rejected', /not in the chapter syllabus word for word/.test(r) && !/^OK/m.test(r), r);
-  r = run(c => { delete c.submodules[0].covers; }); ok('a lesson that names no syllabus words is rejected', /no covers/.test(r), r);
-  r = run(c => { c.submodules[0].covers = 'Meaning of equilibrium'; }); ok('an untaught syllabus line is pointed out', /line taught\? eq \| effect of shifts/.test(r) && /^OK/m.test(r), r);
+  r = run(c => { c.lessons[0].covers = 'Price elasticity of demand'; }); ok('a lesson from outside the syllabus is rejected', /not in the chapter syllabus word for word/.test(r) && !/^OK/m.test(r), r);
+  r = run(c => { delete c.lessons[0].covers; }); ok('a lesson that names no syllabus words is rejected', /no covers/.test(r), r);
+  r = run(c => { c.lessons[0].covers = 'Meaning of equilibrium'; }); ok('an untaught syllabus line is pointed out', /line taught\? eq \| effect of shifts/.test(r) && /^OK/m.test(r), r);
   r = run(c => { c.syllabus = '**Meaning** of equilibrium;\n- effect of shifts in demand and supply on equilibrium price and quantity'; }); ok('markdown and line breaks do not matter', /^OK/m.test(r) && !/line taught/.test(r), r);
   fs.rmSync(dir, {recursive: true}); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
 })();

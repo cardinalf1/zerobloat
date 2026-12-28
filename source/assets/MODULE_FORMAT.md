@@ -1,6 +1,6 @@
 # zeroBloat module format (v1)
 
-A **module** is one subject for one class and board (e.g. ISC Class XII Economics). It is a single plain-JSON file named `<id>.zbmod.json`. Import it from the app's Library (＋ Import module, or drag and drop). Importing a module with the same `id` replaces the old copy; analytics are kept because they are keyed by module id + question id.
+A **module** is a file of chapters for one subject, class and board (e.g. ISC Class XII Economics). It is a single plain-JSON file named `<id>.zbmod.json`. Import it from the app's Library (＋ Import module, or drag and drop). Importing a module with the same `id` replaces the old copy; analytics are kept because they are keyed by module id + question id.
 
 You never touch app code to make a module. Interactive diagrams are self-contained HTML documents inside the JSON.
 
@@ -44,14 +44,30 @@ This beats every other rule here, including "detailed" and "teach what the paper
 The app turns `syllabus` into the Syllabus tab and the marks-distribution bars, and `priorities` plus the student's own analytics into the ranked "What to do next" list. `chapter` inside a priority links it to a chapter id (optional but better).
 
 
+## The levels
+Every subject has the same four levels. Use these words and no others.
+
+| Level | What it is | Where it goes | Size |
+|---|---|---|---|
+| **Subject** | One board, class and subject | `board`, `class`, `subject` | |
+| **Unit** | One entry of the official syllabus, with its marks | `unit` in the top-level `syllabus`, and the same name in `unit` on each of its chapters | 1 to 8 chapters |
+| **Chapter** | One topic inside a unit, with its own flashcards and questions | `chapters` | 3 to 10 lessons |
+| **Lesson** | One point of the chapter's syllabus, learned in one sitting | `lessons` in a chapter | 5 to 15 minutes |
+
+- **A module is not a level.** It is the file that chapters arrive in. One module can hold a whole subject, one unit or a single chapter, and the app puts each chapter under its unit whichever file it came from.
+- **Every chapter says which unit it is in.** `unit` is copied exactly from the `unit` name in `syllabus`.
+- **Pick the level by what the thing is, not by how much there is to say.** A heading in the official syllabus is a unit. A topic you would revise and be tested on by itself is a chapter. One point of it is a lesson.
+- **Wrong level, and the fix:** a chapter with one lesson is usually a lesson of the chapter next to it. A chapter that takes in a whole unit with several topics gets split into those topics. A chapter with more than about 12 lessons is usually two chapters.
+- If the syllabus nests deeper than this (parts, sections, sub-units), the unit is the level the marks are given for, and the deeper headings become chapters.
+
 ## Subjects: how modules merge (app 1.0.2+)
 
-The app groups every module with the same `board` + `class` + `subject` into one **subject** (for example ISC · Class XII · Economics). Its chapters sit side by side under that subject, so a new Econ chapter can ship as its own small module and still land next to the others. Spell `board`, `class` and `subject` exactly the same in every module of a subject.
+The app groups every module with the same `board` + `class` + `subject` into one **subject** (for example ISC · Class XII · Economics). Each chapter goes under its unit, so a new Econ chapter can ship as its own small module and still land next to the others. Spell `board`, `class` and `subject` exactly the same in every module of a subject.
 
-- **Whole-subject syllabus:** the top-level `syllabus` array. List every unit with marks and set `in_module: true` on units that have chapters. Units from all modules of a subject merge by `unit` name, so repeating the full list in each module is fine.
+- **Whole-subject syllabus:** the top-level `syllabus` array. List every unit with marks and set `in_module: true` on units that have chapters. Units from all modules of a subject merge by `unit` name, so spell them the same in every module. Repeating the full list in each module is fine, and keeps the units in syllabus order.
 - **Chapter syllabus:** each chapter's own `syllabus` text, shown only on that chapter. Copy the official wording; the app formats it (topics, `;` lists, and scope notes like "(meaning only)" or "(diagram not required)" become tags). Markdown lists also work.
-- `title` names the module file (a "pack"), not the subject. `about` shows as collapsed study notes on the subject page.
-- Optional `order` (number) puts this module's chapters earlier or later within the subject.
+- `title` names the module file, not the subject and not a unit. `about` shows as collapsed study notes on the subject page.
+- Optional `order` (number) puts this module's chapters earlier or later within their unit. Units always follow the order of `syllabus`.
 - Progress is keyed by module `id` + chapter `id`, so keep both stable.
 
 ## Chapter
@@ -59,16 +75,19 @@ The app groups every module with the same `board` + `class` + `subject` into one
 ```json
 {
   "id": "laws-of-returns", "title": "Laws of Returns",
+  "unit": "Unit 3: Production",
   "syllabus": "markdown: the syllabus text for just this chapter, verbatim",
   "marks": 8,               // optional: exam weight, used for prioritising
   "priority": "high",       // optional: high | med | low
-  "submodules": [ { "id": "returns-to-a-factor", "title": "Returns to a factor", "covers": ["exact words from the chapter syllabus"], "blocks": [ BLOCK, ... ] } ],
+  "lessons": [ { "id": "returns-to-a-factor", "title": "Returns to a factor", "covers": ["exact words from the chapter syllabus"], "blocks": [ BLOCK, ... ] } ],
   "mug":       [ { "q": "Define marginal product", "a": "markdown answer" } ],
   "questions": [ QUESTION, ... ]
 }
 ```
 
-- **submodules** are the lessons, in reading order. `covers` is the syllabus wording the lesson teaches, copied from the chapter's `syllabus` (rule zero). The app doesn't show it. Keep each one short and focused.
+- `unit` (required) is the unit this chapter belongs to, copied exactly from the `unit` name in the top-level `syllabus`.
+  Chapters without one still work: the app looks at `group`, then matches the chapter's `syllabus` against each unit's `text`, then uses the module's only `in_module` unit. If nothing fits, the chapter goes under "Other chapters".
+- **lessons** are in reading order. (Before app 2.13 this field was called `submodules`. The app still reads that name, and still writes it in the modules and backups it exports.) `covers` is the syllabus wording the lesson teaches, copied from the chapter's `syllabus` (rule zero). The app doesn't show it. Keep each one short and focused.
 - **mug** ("mug ts up") is the rote-memorise list: definitions, statements of laws, formulas, lists of features, diagram labels. The app shows them as a read-through list and as flashcards rated Missed / Shaky / Knew it.
 
 ## Blocks (lesson content)
@@ -259,7 +278,7 @@ All optional. Use them for maths-heavy or passage-based exams (the SAT module do
 - `"accepted": ["7/2", "3.5"]` on a `numerical` question replaces `answer` for grid-ins. Students can type a fraction or a decimal; any equal value counts, and so does a non-terminating decimal cut at four or more places.
 - `"fmt": "html"` on a question means `passage`, `stem`, `options` and `solution` are HTML instead of markdown. Tables, `<u>`, inline `<svg>` and `data:` images work; scripts, links and outside resources are stripped. Maths inside is `\\(...\\)`. Put a `class="fig"` on an SVG drawn in dark ink so it gets a white card.
 - `"passage"` on a question shows a reading passage to the left of the question (above it on a phone).
-- `"group": "Math · Algebra"` on a chapter puts it under that heading on the subject page and in Practice. Chapters with the same `group` sit together.
+- `"group": "Math · Algebra"` on a chapter is only for the SAT module (see below). Everything else uses `unit`.
 
 ### SAT subjects: the Blackbook tab
 
@@ -321,6 +340,7 @@ Restoring merges: modules are added or replaced by id, attempts are deduplicated
 - **Optional Desmos (app 1.2+):** you can use a `desmos` block for a live Desmos graph in a lesson, or add `"desmos": {"expressions": [...], "bounds": {...}}` to a question so its solution shows the graph. Use it where it helps (inequalities, regressions, families of curves, transformations, "solve it in Desmos" methods). Don't force it.
 - **Live code and 3D (app 2.5+):** for computer science, data, statistics or any method a student should try, add a `run` block or a `live` button (Python or Java, with checks). For anything that lives in space (vectors, planes, solids, fields, molecules), add a `scene3d` block or a `view3d` button. Use them where they teach something, not in every lesson.
 1. Teach the official syllabus and nothing else (rule zero). Copy syllabus wording verbatim into `syllabus` / chapter `syllabus`.
+1b. Check the levels: every chapter has a `unit` from `syllabus`, and nothing sits a level too high or too low (see "The levels").
 2. Keep ids stable and lowercase-with-dashes. Bump `version` on every change.
 3. Every lesson needs at least one thing to play with, and every curve the syllabus mentions must be draggable (principle 1). No filler text.
 3b. Write in the zeroBloat voice (principle 2). Exam wording stays clean.

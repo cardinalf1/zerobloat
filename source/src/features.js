@@ -234,9 +234,10 @@ function buildIndex(){
   SINDEX = [];
   const push = (type, title, path, href, text, boost=0) => SINDEX.push({type, title, path, href, text, tl: title.toLowerCase(), xl: (title + ' ' + text).toLowerCase(), boost});
   subjects().forEach(m => {
-    push('Module', modTitle(m), [m.board, clsName(m.class)].filter(Boolean).join(' '), `#/m/${m.id}`, m.subject || '', 2);
+    push('Subject', modTitle(m), [m.board, clsName(m.class)].filter(Boolean).join(' '), `#/m/${m.id}`, m.subject || '', 2);
+    (m.units || []).filter(u => u.chapters.length).forEach(u => push('Unit', [u.label, u.name].filter(Boolean).join(': '), modTitle(m), `#/m/${m.id}/u/${u.id}`, u.chapters.map(x => x[0].title).join(', '), 2));
     m.chapters.forEach(c => {
-      push('Chapter', c.title, modTitle(m), `#/m/${m.id}/c/${c.id}`, stripMd(c.syllabus), 3);
+      push('Chapter', c.title, modTitle(m) + (c._unit ? ' › ' + c._unit.name : ''), `#/m/${m.id}/c/${c.id}`, stripMd(c.syllabus), 3);
       c.submodules.forEach(s => push('Lesson', s.title, modTitle(m) + ' › ' + c.title, `#/m/${m.id}/c/${c.id}/${s.id}`, stripMd(s.blocks.map(blockText).join(' ')), 2));
       c.mug.forEach(x => push('Mug card', stripMd(x.q), c.title, `#/m/${m.id}/mug/${c.id}`, stripMd(x.a), 1));
       c.questions.forEach(q => push('Question', (q.fmt ? qPlain(q) : stripMd(q.stem)).slice(0, 90), c.title + (q.source ? ' · ' + q.source : ''), `#/m/${m.id}/practice/${c.id}`, q.fmt ? '' : stripMd(q.solution), 0));
@@ -274,7 +275,7 @@ function snippet(text, q){
 function searchPage(pb, initial){
   pb.innerHTML = `<input id="sq" class="sq" placeholder="Search everything. Typos are fine, we got you." autocomplete="off" value="${esc(initial||'')}"><div class="sfilters chips"></div><div id="sr"></div>`;
   const inp = $('#sq', pb), sr = $('#sr', pb); let sel = 0, flat = [], filter = '';
-  const TYPES = ['Term','Lesson','Chapter','Mug card','Question','Module'];
+  const TYPES = ['Term','Lesson','Chapter','Mug card','Question','Unit','Subject'];
   async function run(){
     const q = inp.value.trim();
     if (q.length < 2) {
@@ -296,7 +297,7 @@ function searchPage(pb, initial){
     // quick answers: dictionary + wikipedia
     const dw = q.split(/\s+/).length <= 2 && DICT ? dictLookup(q) : null;
     if (dw && !filter) { flat.push({href: 'dict:' + dw.word}); h += `<div class="sgrp">Dictionary</div><a class="sres" data-i="${flat.length-1}"><b>${esc(dw.word)}</b> <span class="dim">${esc(dw.senses[0].pos)}</span><div class="small muted">${esc(dw.senses[0].def)}</div></a>`; }
-    (filter ? [filter] : TYPES).forEach(t => { if (!groups[t]) return; h += `<div class="sgrp">${t}s</div>`; groups[t].slice(0, filter ? 40 : 5).forEach(r => { flat.push(r); h += `<a class="sres" data-i="${flat.length-1}"><b>${esc(r.title)}</b><div class="p">${esc(r.path)}</div>${r.type !== 'Chapter' && r.type !== 'Module' ? `<div class="small muted">${snippet(r.text, q)}</div>` : ''}</a>`; }); if (!filter && groups[t].length > 5) h += `<button class="more" data-f="${t}">+${groups[t].length - 5} more ${t.toLowerCase()}s</button>`; });
+    (filter ? [filter] : TYPES).forEach(t => { if (!groups[t]) return; h += `<div class="sgrp">${t}s</div>`; groups[t].slice(0, filter ? 40 : 5).forEach(r => { flat.push(r); h += `<a class="sres" data-i="${flat.length-1}"><b>${esc(r.title)}</b><div class="p">${esc(r.path)}</div>${r.type !== 'Chapter' && r.type !== 'Subject' ? `<div class="small muted">${snippet(r.text, q)}</div>` : ''}</a>`; }); if (!filter && groups[t].length > 5) h += `<button class="more" data-f="${t}">+${groups[t].length - 5} more ${t.toLowerCase()}s</button>`; });
     if (Wiki.ready() && !filter) h += `<div class="sgrp">Wikipedia</div><div id="swiki" class="small muted">Digging through ${esc(Wiki.info().title)}…</div>`;
     if (!flat.length && !Wiki.ready()) h += `<div class="empty small">Nothing. Zero. Zilch. Try fewer words, or check the dictionary tab.</div>`;
     sr.innerHTML = h; sel = 0; mark();

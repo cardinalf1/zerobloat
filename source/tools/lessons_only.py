@@ -44,4 +44,4 @@ hits = sorted({' '.join(g) for s in strings(m) for w in [words(s)] for g in (tup
 assert not hits, f'{N} words in a row from a bank question: {hits[:5]}'
 for c, o in zip(m['chapters'], ours): c['questions'] = o
 json.dump(m, open(out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-print(f"{out}: {len(m['chapters'])} chapters, {sum(len(c['submodules']) for c in m['chapters'])} lessons, {own} questions, {len(text) / 1e6:.2f} MB, version {m['version']}")
+print(f"{out}: {len(m['chapters'])} chapters, {sum(len(c.get('submodules') or c.get('lessons') or []) for c in m['chapters'])} lessons, {own} questions, {len(text) / 1e6:.2f} MB, version {m['version']}")

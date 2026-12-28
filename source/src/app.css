@@ -200,8 +200,8 @@ a:hover{text-decoration-color:var(--acc)}
 .card{background:var(--card);border-color:var(--line);padding:20px 22px}
 a.card:hover{background:var(--card2);border-color:var(--line2);transform:translateY(-2px)}
 .grid{gap:18px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
-.cnum{font:800 54px/1 var(--display);color:transparent;-webkit-text-stroke:1.2px var(--muted);letter-spacing:-.04em}
-a.card:hover .cnum{-webkit-text-stroke-color:var(--acc-t)}
+/* solid, never outlined: the variable font's shapes overlap inside a digit, and a stroke shows every seam */
+.cnum{font:800 46px/1 var(--display);color:var(--cc,var(--text));letter-spacing:0;font-variant-numeric:lining-nums tabular-nums}
 .pill{font:500 10.5px/1.9 var(--mono);letter-spacing:.08em;text-transform:uppercase;border-radius:5px;padding:0 7px;border-color:var(--line2)}
 .pill.high{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line));background:color-mix(in srgb,var(--bad) 10%,var(--card))}
 .pill.med{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 40%,var(--line));background:color-mix(in srgb,var(--warn) 10%,var(--card))}
@@ -281,7 +281,7 @@ mark{background:var(--yel);color:var(--acc-t)}
 .hbar{padding:9px 0;border-bottom:1px solid var(--line)}
 .hbar:last-child{border-bottom:0}
 ::selection{background:var(--hl)}
-@media (max-width:820px){main{padding:26px 16px 80px}#top{padding:10px 14px}.chap{gap:20px}.cnum{font-size:42px}}
+@media (max-width:820px){main{padding:26px 16px 80px}#top{padding:10px 14px}.chap{gap:20px}.cnum{font-size:40px}}
 #crumbs{font:400 13px var(--font);letter-spacing:0}
 #crumbs a{text-decoration:none}
 .about{max-width:72ch;color:var(--muted)}
@@ -311,8 +311,6 @@ main{position:relative}
 .md h2::before,.md h3::before{content:none}
 .md h2,.md h3{padding-left:12px;border-left:3px solid var(--cc)}
 /* chapter colour */
-.cnum{-webkit-text-stroke:1.4px var(--cc);opacity:.9}
-a.card:hover .cnum{-webkit-text-stroke-color:var(--cc);opacity:1}
 a.card{border-top:2px solid color-mix(in srgb,var(--cc) 55%,transparent)}
 a.card:hover{border-color:var(--line2);border-top-color:var(--cc);background:var(--card2)}
 .card .bar>i,.chap .bar>i{background:var(--cc)}
@@ -864,7 +862,7 @@ html.light #sky .star i{color:var(--acc);text-shadow:0 0 5px color-mix(in srgb,v
 .unit{display:flex;align-items:flex-end;flex-wrap:wrap;gap:6px 14px;margin:38px 0 16px;padding-top:14px;border-top:2px solid var(--line2);scroll-margin-top:80px}
 .unit>div{min-width:0;flex:0 1 640px}.unit h2,html[data-style] .unit h2{margin:2px 0 0;padding:0;border:0;transform:none;font-size:23px;line-height:1.25;overflow-wrap:anywhere}.unit .pill{flex:none}
 .tabs+.unit{margin-top:22px;border-top:0;padding-top:0}
-.lv+.cnum{margin-left:-2px}.lv:has(+.cnum){align-self:flex-end;padding-bottom:3px}
+.cno{display:grid;gap:4px;justify-items:start}
 .unit-left{margin-top:26px}
 @media (max-width:640px){.subj-sum{flex-wrap:wrap}.subj-sum .bar{width:100%}.unit h2{font-size:20px}.unit>.spacer{display:none}}
 .subj-ch .un{padding:14px 2px 6px;font-size:12.5px;font-weight:650;line-height:1.35;color:var(--muted);border-bottom:1px solid var(--line)}

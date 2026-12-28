@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.13.0';
+const APP_VERSION = '2.13.1';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -529,7 +529,7 @@ function viewModule(m){
   let h = modHeader(m) + `<div class="subj-sum"><div class="bar"><i style="width:${pct(ov,1)}%"></i></div><span class="small muted">${pct(ov,1)}% of lessons read · ${levelCount(m)}</span><span class="spacer"></span>${nx ? `<a class="btn sm pri" href="#/m/${m.id}/c/${nx.c.id}/${nx.s.id}">Continue: ${esc(nx.s.title)} ▸</a>` : ''}</div>` + moduleTabs(m, '');
   h += unitGroups(m).map(g => unitHead(m, g) + `<div class="grid">` + g.chapters.map(([c, i]) => {
     const ms = chapterMastery(m, c), pr = c.priority || (m.priorities||[]).find(p => p.chapter === c.id)?.level;
-    return `<a class="card" style="--cc:${chapColor(i)}" href="#/m/${m.id}/c/${c.id}"><div class="row" style="align-items:flex-start"><span class="lv">Chapter</span><span class="cnum">${String(i+1).padStart(2,'0')}</span><span class="spacer"></span>${pr?`<span class="pill ${esc(pr)}">${esc(pr)}</span>`:''}${c.marks?`<span class="pill">${c.marks} mark${c.marks == 1 ? '' : 's'}</span>`:''}</div>
+    return `<a class="card" style="--cc:${chapColor(i)}" href="#/m/${m.id}/c/${c.id}"><div class="row" style="align-items:flex-start"><span class="cno"><span class="lv">Chapter</span><span class="cnum">${String(i+1).padStart(2,'0')}</span></span><span class="spacer"></span>${pr?`<span class="pill ${esc(pr)}">${esc(pr)}</span>`:''}${c.marks?`<span class="pill">${c.marks} mark${c.marks == 1 ? '' : 's'}</span>`:''}</div>
       <h3 style="margin-top:14px;font-size:18px">${esc(c.title)}</h3>
       ${twin(m, c) ? `<div class="small dim">from ${esc(c._pack)}</div>` : ''}<div class="small muted">${nOf(c.submodules.length, 'lesson')} · ${nOf(c.mug.length, 'mug card')}${c.questions.length ? ` · ${c.questions.length} Qs` : ''}</div>
       <div class="bar" style="margin-top:12px"><i style="width:${pct(chapterDone(m, c) || 0,1)}%"></i></div>

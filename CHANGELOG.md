@@ -7,7 +7,11 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.13.0
+## 2.13.1
+- Chapter numbers are solid instead of outlined. The outline showed the seams where a digit's shapes overlap, and neighbouring digits ran into each other.
+- "Chapter" sits above the number, so both line up with the chapter's title.
+
+## 2.13.0 (PR 25, c8e07ab)
 - Clear levels inside a subject: **Subject, Unit, Chapter, Lesson**. A unit is one entry of the official syllabus, with its marks. A module is only the file chapters arrive in, so it is no longer shown as if it were a level.
 - The subject page puts chapters under their units, in syllabus order, whichever module they came from. It shows each unit's marks and how much of it is read, and says how many units on the syllabus have no chapters yet. Lesson pages, the home page, search, Practice and the teacher's question picker use the same levels, and Practice can take a whole unit at once.
 - Modules: `unit` on a chapter names its syllabus unit, and lessons are now called `lessons` in the file. Older modules need no change: `submodules` still works, and the app finds each chapter's unit from its `group` or its syllabus wording. Progress is untouched.

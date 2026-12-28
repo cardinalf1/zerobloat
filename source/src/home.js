@@ -62,9 +62,9 @@ function viewHome(){
     h += `<div class="shelf"><h2 class="shelf-h">${esc(k)}</h2><div class="subjects">` + list.map(m => {
       const ov = subjDone(m), nx = nextLesson(m), qn = m.chapters.reduce((s,c) => s + c.questions.length, 0);
       return `<article class="subj">${spine(m)}<div class="subj-b"><a class="subj-main" href="#/m/${esc(m.id)}"><h3>${esc(m.subject)}</h3>
-        <div class="small muted">${m.chapters.length} chapter${m.chapters.length === 1 ? '' : 's'}, ${qn || !bbOn(m) ? `${qn} questions` : `${m.chapters.reduce((s, c) => s + c.submodules.length, 0)} lessons`}${m._mods.length > 1 ? `, ${m._mods.length} packs` : ''}</div></a>
+        <div class="small muted">${levelCount(m)}${qn ? ` · ${nOf(qn, 'question')}` : ''}</div></a>
         <div class="subj-pct"><div class="bar"><i style="width:${pct(ov,1)}%"></i></div><span class="mono small">${pct(ov,1)}%</span></div>
-        <ol class="subj-ch fscroll">${m.chapters.map((c, i) => { const cm = chapterDone(m, c); return `<li style="--cc:${chapColor(i)}"><a href="#/m/${esc(m.id)}/c/${esc(c.id)}"><span class="cdot"></span>${esc(c.title)}<span class="spacer"></span><span class="mono small dim">${cm == null ? '' : pct(cm,1) + '%'}</span></a></li>`; }).join('')}</ol>
+        <ol class="subj-ch fscroll">${unitGroups(m).map(u => (u.name && unitGroups(m).length > 1 ? `<li class="un" title="${esc(u.name)}">${u.label ? `<b>${esc(u.label)}</b> ` : ''}${inline(u.name)}</li>` : '') + u.chapters.map(([c, i]) => { const cm = chapterDone(m, c); return `<li style="--cc:${chapColor(i)}"><a href="#/m/${esc(m.id)}/c/${esc(c.id)}"><span class="cdot"></span>${esc(c.title)}<span class="spacer"></span><span class="mono small dim">${cm == null ? '' : pct(cm,1) + '%'}</span></a></li>`; }).join('')).join('')}</ol>
         ${nx ? `<a class="btn sm pri" href="#/m/${esc(m.id)}/c/${esc(nx.c.id)}/${esc(nx.s.id)}">Continue: ${esc(nx.s.title)} ▸</a>` : `<a class="btn sm" href="#/m/${esc(m.id)}/practice">Everything read. Go practise ▸</a>`}</div></article>`;
     }).join('') + '</div></div>';
   });
@@ -260,7 +260,7 @@ function bindFscroll(root){
     if (el._fs) return fscrollUpdate(el); el._fs = true;
     el.addEventListener('scroll', () => fscrollUpdate(el), {passive: true});
     if (el.scrollHeight > el.clientHeight + 4 && !(el.nextElementSibling && el.nextElementSibling.classList.contains('fsc-hint'))) {
-      const n = el.children.length, h = document.createElement('div'); h.className = 'fsc-hint'; h.innerHTML = `<i></i>Scroll for all ${n}`; el.after(h);
+      const n = $$(':scope > :not(.un)', el).length, h = document.createElement('div'); h.className = 'fsc-hint'; h.innerHTML = `<i></i>Scroll for all ${n}`; el.after(h);
       h.onclick = () => el.scrollBy({top: el.clientHeight * .8, behavior: 'smooth'});
     }
     fscrollUpdate(el);

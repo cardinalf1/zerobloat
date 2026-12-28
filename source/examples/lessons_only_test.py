@@ -30,7 +30,7 @@ async def main():
         text = lambda: pg.inner_text('#app')
         # ---- no bank
         check('only the SAT is built in, with its own questions and no bank', await pg.evaluate("__zb.modules().map(m => m.id).join()") == 'sat-digital' and await pg.evaluate(NQ) == OWN and await pg.evaluate("__zb.modules()[0].chapters.every(c => c.questions.every(q => /^or-/.test(q.id)))"))
-        await pg.evaluate("location.hash = '#/'"); await pg.wait_for_timeout(300); t = await text(); check('home shows the lessons', '32 chapters, 222 questions' in t); await shot('lo_home')
+        await pg.evaluate("location.hash = '#/'"); await pg.wait_for_timeout(300); t = await text(); check('home shows the lessons', '8 units · 32 chapters · 228 lessons · 222 questions' in t); await shot('lo_home')
         await go(''); await shot('lo_subject')
         for h in ('/practice', '/bb', '/bb/mistakes', '/bb/past'):
             await go(h); check(h + ' works without a bank', await pg.locator('.bbbare').count() == 0 and len(await text()) > 40)

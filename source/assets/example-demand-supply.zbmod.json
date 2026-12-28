@@ -43,10 +43,11 @@
   {
    "id": "eq",
    "title": "Market equilibrium",
+   "unit": "Market equilibrium",
    "marks": 6,
    "priority": "high",
    "syllabus": "Meaning of equilibrium; effect of shifts in demand and supply on equilibrium price and quantity.",
-   "submodules": [
+   "lessons": [
     {
      "id": "shifts",
      "title": "Shifts, and what they do to P and Q",

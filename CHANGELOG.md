@@ -7,7 +7,15 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.12.0
+## 2.13.0
+- Clear levels inside a subject: **Subject, Unit, Chapter, Lesson**. A unit is one entry of the official syllabus, with its marks. A module is only the file chapters arrive in, so it is no longer shown as if it were a level.
+- The subject page puts chapters under their units, in syllabus order, whichever module they came from. It shows each unit's marks and how much of it is read, and says how many units on the syllabus have no chapters yet. Lesson pages, the home page, search, Practice and the teacher's question picker use the same levels, and Practice can take a whole unit at once.
+- Modules: `unit` on a chapter names its syllabus unit, and lessons are now called `lessons` in the file. Older modules need no change: `submodules` still works, and the app finds each chapter's unit from its `group` or its syllabus wording. Progress is untouched.
+- **A module that uses `lessons` needs app 2.13 or later.** An older downloaded copy shows its chapters without lessons.
+- The module prompt, the skill and `MODULE_FORMAT.md` explain which level is which. The prompt passes on the unit names already in your app, and the skill's validator rejects a chapter whose unit isn't on the syllabus.
+- New test: `source/examples/levels_test.js`.
+
+## 2.12.0 (PR 24, b99eddf)
 - Modules teach the syllabus and nothing else. The prompt on the Make a module page, the module skill and `MODULE_FORMAT.md` now start with that rule: notes, textbooks, past papers and other boards' books only fill in what the syllabus lists, and everything else in them is deleted.
 - The prompt no longer lets the AI work from a syllabus it remembers. If it can't find the official one, it asks for it.
 - Each lesson names the syllabus words it teaches in `covers`. The skill's validator rejects a lesson whose words aren't in the chapter's syllabus, and points out syllabus lines no lesson covers. Modules without `covers` still import and work as before.

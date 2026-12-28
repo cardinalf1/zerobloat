@@ -661,6 +661,9 @@ h2.shelf-h{font:700 15px var(--font);letter-spacing:0;text-transform:none;color:
 .mk-how>li>span{color:var(--muted);font-size:14.5px}
 .mk-how .f{margin:8px 0 0}
 .mk-how textarea{font:13px/1.5 var(--mono);min-height:90px}
+.mk-prob{border-left:3px solid var(--warn);padding:2px 0 2px 12px;margin:8px 0;font-size:14px}.mk-prob ul{margin:6px 0 10px;padding-left:18px;color:var(--muted)}
+#mk-drop.over{border-color:var(--acc);border-style:dashed}
+.mk-bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.mk-bar i{display:block;height:100%;background:var(--acc);border-radius:99px}
 .mk-peek{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
 .mk-peek summary{font-weight:600;color:var(--muted)}
 .mk-peek textarea{font:12.5px/1.5 var(--mono);margin-top:10px;min-height:260px}

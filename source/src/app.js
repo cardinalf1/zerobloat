@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.16.0';
+const APP_VERSION = '2.17.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -163,7 +163,7 @@ function remapAttempts(mid, qperm){
   P.attempts.forEach(a => { if (a.mid !== mid || typeof a.resp !== 'number') return; const p = qperm[a.cid + '|' + a.qid]; if (p && p[a.resp] !== undefined) { a.resp = p.indexOf(a.resp); n++; } });
   return n;
 }
-function addModule(m, bundled){
+function addModule(m, bundled, pieces){   // pieces: this file holds parts of chapters, so add to a chapter instead of replacing it (easy.js)
   normaliseModule(m);
   if (!m._mixed) { const qp = mixModule(m); if (P && modules.some(x => x.id === m.id && !x._mixed)) remapAttempts(m.id, qp); }
   const i = modules.findIndex(x => x.id === m.id);
@@ -173,7 +173,7 @@ function addModule(m, bundled){
   // a module sent in parts (Gemini, ChatGPT): every part has the same id and a "part" number, and each one joins the module already here
   if (m.part != null && !bundled) {
     const byId = new Map(old.chapters.map((c, k) => [c.id, k]));
-    m.chapters.forEach(c => { if (byId.has(c.id)) old.chapters[byId.get(c.id)] = c; else old.chapters.push(c); });
+    m.chapters.forEach(c => { if (!byId.has(c.id)) old.chapters.push(c); else if (pieces) joinChapter(old.chapters[byId.get(c.id)], c); else old.chapters[byId.get(c.id)] = c; });
     const terms = new Set((old.glossary || []).map(g => String(g.term).toLowerCase()));
     (m.glossary || []).forEach(g => { if (!terms.has(String(g.term).toLowerCase())) (old.glossary = old.glossary || []).push(g); });
     const units = new Map((old.syllabus || []).map(u => [u.unit, u]));
@@ -258,7 +258,8 @@ const mdi = s => { const h = md(s); return h.startsWith('<p>') && h.indexOf('<p>
 /* ---------- safe expression compiler for plot blocks ---------- */
 const MATHF = ['sin','cos','tan','asin','acos','atan','sqrt','abs','log','exp','min','max','pow','floor','ceil','round','sign'];
 function compileExpr(expr, vars){
-  const src = String(expr).replace(/\^/g,'**').replace(/\bln\(/g,'log(');
+  const src = String(expr).replace(/[−–]/g,'-').replace(/[·×]/g,'*').replace(/\^/g,'**').replace(/\bln\(/g,'log(')
+    .replace(/(^|[(,?:<>=])(\s*)-/g, (_, a, s) => a + s + '0-');   // JavaScript refuses "-x**2"; "0-x**2" is what people mean
   const toks = src.match(/[A-Za-z_]\w*|(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|\*\*|[-+*/%(),<>=?:!&|]|\s+/g) || [];   // no "." outside numbers, so no way to reach an object's properties
   if (toks.join('') !== src || vars.some(v => !/^[A-Za-z_]\w*$/.test(v))) throw new Error('bad characters in '+expr);
   for (const t of toks) if (/^[A-Za-z_]/.test(t) && !vars.includes(t) && !MATHF.includes(t) && t !== 'PI' && t !== 'E') throw new Error('unknown name '+t+' in '+expr);
@@ -926,9 +927,26 @@ function mergeProgress(src){
 }
 const bareModule = m => { const c = {...m}; delete c._bundled; delete c._cloud; delete c._from; ['_shared', '_bank', '_full', '_preview', '_cls'].forEach(k => delete c[k]); return c; };
 function modulesChanged(){ SUBJ = null; buildGlossary(); SINDEX = null; }
-async function importText(text, name){
-  let data;
-  try { data = JSON.parse(text); } catch(e) { toast(name + ' is not a zeroBloat file. Or it\'s corrupted. Either way, no.'); return; }
+/* reads a backup, a module, or whatever an AI wrote (easy.js). `base` is the module the Make a module page is waiting for.
+   Gives back what happened, so that page can say what is missing: {ok, plan, problems, cut} */
+async function importText(text, name, base){
+  const out = {ok: false, plan: null, problems: [], cut: false}; let data, fixed = 0, easy = false;
+  try { data = JSON.parse(text); } catch(e) {
+    if (isEasy(text)) {
+      const R = parseEasy(text, base), M = R.module; out.problems = R.problems;
+      if (!M.id || !M.board || !M.class || !M.subject) { toast('The first line should say which module this is, like “@module isc-xii-economics | ISC | XII | Economics”.', 6000); return out; }
+      M.title = M.title || M.subject; M.version = String(Date.now()); M.part = 1; out.plan = finishEasy(R); easy = true;
+      if (!M.chapters.length) { out.ok = R.plan.chapters.length > 0 || R.plan.units.length > 0; toast(out.ok ? 'Got the plan. Now for the lessons.' : 'I couldn\'t find a lesson or a question in that.', 4000); return out; }
+      data = M;
+    } else {
+      const r = looseJSON(text); fixed = r.fixed; out.cut = r.cut;
+      const docs = r.docs.flat().map(d => shapeModule(d, base)).filter(d => d && (Array.isArray(d.chapters) || d.modules || d.progress || Array.isArray(d.questions)));
+      if (!docs.length && base) { const all = r.docs.map(d => shapeModule(d, base)).filter(d => d && Array.isArray(d.chapters)); docs.push(...all); }
+      if (!docs.length) { toast(name + ' is not a zeroBloat file. Or it\'s corrupted. Either way, no.'); return out; }
+      if (docs.some(d => d.progress)) { toast(name + ' is a damaged backup, so I left your progress alone.', 4000); return out; }   // never guess at someone's history
+      data = docs.length > 1 ? docs : docs[0];
+    }
+  }
   try {
     if (data.kind === 'zerobloat-backup' || (data.progress && data.modules)) {
       const ms = data.modules || []; let r = {added:0, updated:0};
@@ -937,12 +955,15 @@ async function importText(text, name){
       await saveModules(); saveProgress();
       toast(`Back in business: ${ms.length} module(s), ${n} new attempts merged`);
     } else if (await importBank(data)) { /* questions for the SAT module */ } else {
+      data = easy ? data : tidyJSON(shapeModule(data, base), '');
       const list = Array.isArray(data) ? data : [data];
-      list.forEach(m => { m = safeModule(m); const s = addModule(m, false); m._bundled = false; toast(`Module “${modTitle(m)}” ${s}`); });
+      list.forEach(m => { m = safeModule(m); const s = addModule(m, false, easy); m._bundled = false; toast(`Module “${modTitle(m)}” ${easy ? 'has the new piece' : s}${fixed ? '. I fixed the broken bits of the file on the way in' : ''}`, fixed ? 4000 : 2600); });
+      if (out.cut) out.problems.push('the reply stopped in the middle. I kept every part that was finished. Send this part again, split into smaller parts.');
       await saveModules();
     }
-  } catch (e) { toast(e.message, 4000); return; }
-  modulesChanged(); route();
+    out.ok = true;
+  } catch (e) { toast(e.message, 4000); return out; }
+  modulesChanged(); route(); return out;
 }
 async function importFile(f){
   if (/\.zbdict$/i.test(f.name)) { const b = new Uint8Array(await f.arrayBuffer()); await DB.set('dictpack', b); DICT = null; dictLoading = null; const d = await loadDict(); toast(d ? `Dictionary installed: ${Object.keys(d.words).length.toLocaleString()} words. Highlight a word and press Look up.` : 'That dictionary file is busted.'); return; }
@@ -951,7 +972,7 @@ async function importFile(f){
   if (/\.js$/i.test(f.name)) { try { await Dz.fromFile(f); toast('Desmos saved. Graphs and the calculator work offline now.'); } catch(e) { toast(e.message); } return; }
   return importText(await f.text(), f.name);
 }
-function pickFile(){ const i = document.createElement('input'); i.type = 'file'; i.accept = '.zerobloat,.blackbook,.zbmod,.json,.zbdict,.zim,.js,application/json'; i.multiple = true;
+function pickFile(){ const i = document.createElement('input'); i.type = 'file'; i.accept = '.zerobloat,.blackbook,.zbmod,.json,.txt,.md,.zbdict,.zim,.js,application/json,text/plain'; i.multiple = true;
   i.onchange = async () => { for (const f of i.files) await importFile(f); }; i.click(); }
 function bindDrop(el){ if (!el) return;
   el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over'); });

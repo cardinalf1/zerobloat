@@ -7,6 +7,15 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
+## 2.17.0
+- Making a module with Gemini or ChatGPT is much easier (Raghav). They get a short prompt (about 8,000 characters instead of 62,000) and answer in plain text instead of JSON: no files to make, no code to run, one lesson or ten questions per reply. The old prompt was about twice what Gemini's message box takes and filled half of what its free plan can remember.
+- zeroBloat runs the conversation. Paste the AI's plan, and the page shows how much is done and writes each next message. If something in a reply can't be used, it says what and writes the message that asks for the fix. A new chat picks up where the last one stopped.
+- Claude still gets the full instructions and hands over one finished file.
+- Any document works as a source, from any publisher or board: say what your files are, or paste the syllabus straight into the page. The syllabus still decides what goes in.
+- Imports are forgiving: chat around the file, several code blocks, stray commas, loose quotes, LaTeX backslashes and answers given as letters are fixed on the way in. A file that stops half way keeps everything that was finished. `.txt` and `.md` files work too.
+- Graph formulas that start with a minus sign, like `-x^2`, now draw.
+- New: `source/src/easy.js`, `source/examples/easy_test.js`, and "zeroBloat text" in `MODULE_FORMAT.md`.
+
 ## 2.16.0
 - The `/` panel's tab pill is smaller: it hugs its icons and grows as the open tab's name slides out, with a springy pop on the icon. Hovering a tab peeks at its name. Reduced motion turns the animation off.
 - The tabs never get cut off. In a narrow window or a thin floating panel the tools take the top row and the tabs share a full row; very narrow panels show icons only.

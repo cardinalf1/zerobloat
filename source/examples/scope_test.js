@@ -20,7 +20,7 @@ let bad = 0; const ok = (n, v, info = '') => { console.log((v ? 'ok   ' : 'FAIL 
   ok('it never works from a remembered syllabus', /Do not write one from memory/.test(one) && !/carry on with my attachments and what you know/.test(one));
   await p.click('[data-go="6"]'); for (const m of ['syllabus', 'papers']) await p.uncheck(`[data-mat=${m}]`); await next();
   const none = await prompt('chatgpt');
-  ok('with nothing attached it looks the syllabus up', /in the research step and use it as the scope/.test(none) && !/your own knowledge/.test(none));
+  ok('with nothing attached it looks the syllabus up', /find the current official ISC XII History syllabus/.test(none) && /Do not write one from memory/.test(none));
   ok('no page errors', !errs.length, errs); await b.close();
 
   // the validator inside the skill

@@ -7,9 +7,15 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.13.1
+## 2.14.1
 - Chapter numbers are solid instead of outlined. The outline showed the seams where a digit's shapes overlap, and neighbouring digits ran into each other.
 - "Chapter" sits above the number, so both line up with the chapter's title.
+
+## 2.14.0 (PR 27, 8784b1b)
+- Wikipedia follows one rule (Raghav): online, it's always the full English Wikipedia (en.wikipedia.org), live, with school mode filtering it, even when a `.zim` file is loaded. Offline, it's your own `.zim` file, or nothing. The source picker and the shared copy are gone. Live articles kept on the device aren't shown offline.
+- Wikipedia pictures load again. Since early 2026 Wikimedia rate limits thumbnails at widths outside its standard steps (20, 40, 60, 120, 250, 330, 500, 960, 1280, 1920, 3840; see phabricator T402792), and answers 429. Every picture is now asked for at the next standard width up, or as the original file when that's smaller.
+- A picture that still doesn't load leaves a note saying why: Wikimedia refused it (with the status), your network blocked upload.wikimedia.org, or this is a downloaded file, where Wikimedia refuses pictures because there's no referrer. The note links to the picture.
+- Tests: `wiki_img_test.py` now checks non-standard widths and the note; `wiki_online_test.py` checks the online/offline rule.
 
 ## 2.13.0 (PR 25, c8e07ab)
 - Clear levels inside a subject: **Subject, Unit, Chapter, Lesson**. A unit is one entry of the official syllabus, with its marks. A module is only the file chapters arrive in, so it is no longer shown as if it were a level.

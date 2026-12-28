@@ -6,6 +6,17 @@ You never touch app code to make a module. Interactive diagrams are self-contain
 
 ## Core principles (non-negotiable)
 
+### Rule zero: the syllabus and nothing else
+This beats every other rule here, including "detailed" and "teach what the papers ask".
+- **Teach only what the official syllabus lists**, for this exact board, class and year. Every screen, block, interactive, program, 3D scene, `mug` card, glossary term and question serves a syllabus line you can point to. The test: could the examiner ask this under that exact line? If not, delete it.
+- **Sources fill the lines in. They never add lines.** Notes, textbooks, past papers, websites and other boards' material (a GCSE or IB book used for an ISC module) cover more than the syllabus. Take only what answers a listed point and leave the rest out, however interesting it is. No "beyond the syllabus", "extra" or "good to know" parts, not even marked optional.
+- **Obey the limits in the wording.** "Meaning only", "in brief", "excluding" and "derivation not required" are limits. If the syllabus names certain items, teach those and not their neighbours. If a line is vague, read it narrowly and let questions set on this syllabus show how deep it goes.
+- **Detail goes down, not sideways.** A listed point gets everything a full-marks answer needs. A fact, date, name, cause or formula that no full-marks answer on a listed point needs is out.
+- **Not extra:** an everyday example or a joke that explains a listed point, and a one-line reminder of an earlier idea when a listed point can't be followed without it. Neither gets its own lesson, card or question.
+- **Past-paper questions on topics that aren't in this syllabus are dropped**, even if the paper is real.
+- **Only the user can widen the scope**, by naming the off-syllabus topic and saying they want it anyway. If a chapter or topic they list isn't in the syllabus, tell them before you build it.
+- **Every lesson names its line.** `covers` on a lesson holds the exact words copied from the chapter's `syllabus` that it teaches (a list if there are several). No words to copy means no lesson.
+
 **1. If it can be a curve, it's a curve you can move.** Every graphable concept gets an `interactive` (or `plot`) block where the student drags sliders or points and watches the curves, the numbers and the equilibrium change live. This matters most in Economics (TP/AP/MP, cost curves, AR/MR, MC = MR, demand and supply shifts, short-run vs long-run equilibrium), but it applies to any subject. The aim: they see why it happens, so they never have to guess or memorise a picture. A static diagram is the fallback, not the default. Show the numbers next to the curve (a live table or readout) so the graph and the arithmetic stay linked.
 
 **2. Voice: funny and memorable everywhere, serious where it counts.** Everything outside a definition teaches through humour: the joke carries the mechanism, so remembering the joke means remembering the concept. Gen Z texting energy, easygoing, not hyped: no emoji spam, no "slay bestie", no all-caps walls. Roast the mistake, never the person. Soft profanity is fine when it lands; **"shit" is the ceiling**, never "fuck" or worse, no slurs, nothing aimed at real groups. Write fresh lines each time instead of reusing stock phrases. Definitions, statements of laws and model answers stay in proper exam wording (say "write this word for word" and give it clean). Keep each screen tight (about 60 to 110 words), and make students predict before an interactive reveals the answer.
@@ -51,13 +62,13 @@ The app groups every module with the same `board` + `class` + `subject` into one
   "syllabus": "markdown: the syllabus text for just this chapter, verbatim",
   "marks": 8,               // optional: exam weight, used for prioritising
   "priority": "high",       // optional: high | med | low
-  "submodules": [ { "id": "returns-to-a-factor", "title": "Returns to a factor", "blocks": [ BLOCK, ... ] } ],
+  "submodules": [ { "id": "returns-to-a-factor", "title": "Returns to a factor", "covers": ["exact words from the chapter syllabus"], "blocks": [ BLOCK, ... ] } ],
   "mug":       [ { "q": "Define marginal product", "a": "markdown answer" } ],
   "questions": [ QUESTION, ... ]
 }
 ```
 
-- **submodules** are the lessons, in reading order. Keep each one short and focused.
+- **submodules** are the lessons, in reading order. `covers` is the syllabus wording the lesson teaches, copied from the chapter's `syllabus` (rule zero). The app doesn't show it. Keep each one short and focused.
 - **mug** ("mug ts up") is the rote-memorise list: definitions, statements of laws, formulas, lists of features, diagram labels. The app shows them as a read-through list and as flashcards rated Missed / Shaky / Knew it.
 
 ## Blocks (lesson content)
@@ -243,6 +254,7 @@ Question fields from 1.0.2: `concept_tags: [...]` (sub-topics, used for interlea
 All optional. Use them for maths-heavy or passage-based exams (the SAT module does).
 
 - **Maths:** `$...$` (inline) and `$$...$$` (display) are typeset by KaTeX everywhere markdown is allowed. Write a literal dollar sign as `\\$`.
+- **Underline:** `++text++`.
 - `"level": "easy" | "medium" | "hard"` on a question. Practice then shows a Difficulty filter and a "Climb: easy to hard" order. `"band": 1..7` (optional) breaks ties inside a level.
 - `"accepted": ["7/2", "3.5"]` on a `numerical` question replaces `answer` for grid-ins. Students can type a fraction or a decimal; any equal value counts, and so does a non-terminating decimal cut at four or more places.
 - `"fmt": "html"` on a question means `passage`, `stem`, `options` and `solution` are HTML instead of markdown. Tables, `<u>`, inline `<svg>` and `data:` images work; scripts, links and outside resources are stripped. Maths inside is `\\(...\\)`. Put a `class="fig"` on an SVG drawn in dark ink so it gets a white card.
@@ -261,7 +273,7 @@ All optional. Use them for maths-heavy or passage-based exams (the SAT module do
 
 ## Question banks
 
-The SAT module that ships with the app has lessons and no practice questions. Add your own bank with **Add a bank** in the Blackbook tab, or drop the file on the Library page. It is saved in that browser and kept when the lessons update. Three files work: a `.blackbook` save that has questions in it, Blackbook's `question_bank.json`, or a bank you write yourself:
+If you have the SAT module, add your own bank with **Add a bank** in the Blackbook tab, or drop the file on the Library page. It is saved privately to your account (or in that browser, if you use the downloaded file) and kept when the lessons update. Three files work: a `.blackbook` save that has questions in it, Blackbook's `question_bank.json`, or a bank you write yourself:
 
 ```json
 {"kind": "zerobloat-bank", "questions": [
@@ -287,7 +299,7 @@ Add a top-level `glossary` so the app can hyperlink terms everywhere: hover show
                 "md": "markdown: the full term page (definition, formula, diagram notes, traps)",
                 "chapter": "cost-revenue", "lesson": "sr-costs" } ]
 ```
-- Every term the syllabus names should be here, with the definition in exam wording.
+- Every term the syllabus names should be here, and no terms from outside it, with the definition in exam wording.
 - An ALL-CAPS alias (MC, TFC) matches only when written in caps, so "mc" in a word won't light up.
 - Skip generic aliases ("Entry", "Loss", "Cost"): they'd turn half the page blue.
 - `chapter` and `lesson` are ids; the term page links back to that lesson.
@@ -308,12 +320,13 @@ Restoring merges: modules are added or replaced by id, attempts are deduplicated
 - **Spread the right answers.** In every set of options (practice MCQs, `mcq`/`check`/`predict` blocks, `faded` step choices, `chain` slot choices) put the correct one in a different position each time, roughly evenly across A, B, C and D over a chapter. Never default to the second option, and never make the first chain choice always right. Write each set, then shuffle it and set `answer` to the new index (move `feedback[]` with the options). The app also reshuffles options when it shows them, unless they say things like "both A and B" or the solution names a letter, so don't refer to options by letter.
 - **Optional Desmos (app 1.2+):** you can use a `desmos` block for a live Desmos graph in a lesson, or add `"desmos": {"expressions": [...], "bounds": {...}}` to a question so its solution shows the graph. Use it where it helps (inequalities, regressions, families of curves, transformations, "solve it in Desmos" methods). Don't force it.
 - **Live code and 3D (app 2.5+):** for computer science, data, statistics or any method a student should try, add a `run` block or a `live` button (Python or Java, with checks). For anything that lives in space (vectors, planes, solids, fields, molecules), add a `scene3d` block or a `view3d` button. Use them where they teach something, not in every lesson.
-1. Stick to the syllabus the user gives. Copy syllabus wording verbatim into `syllabus` / chapter `syllabus`.
+1. Teach the official syllabus and nothing else (rule zero). Copy syllabus wording verbatim into `syllabus` / chapter `syllabus`.
 2. Keep ids stable and lowercase-with-dashes. Bump `version` on every change.
 3. Every lesson needs at least one thing to play with, and every curve the syllabus mentions must be draggable (principle 1). No filler text.
 3b. Write in the zeroBloat voice (principle 2). Exam wording stays clean.
 4. Put every definition and statement the exam wants word-for-word into `mug`, and every syllabus term into `glossary`.
 5. Questions: mix of mcq / numerical / short / long, with full solutions; PYQs only from sources the user provides.
+5b. **Scope pass (delete).** Go through every screen, block, card, glossary term and question and find its syllabus line. Delete whatever has none, and whatever goes past a limit in the wording. Delete it, don't shorten it or mark it optional. Then check the other way: every syllabus line is taught.
 6. Validate: `python3 -c "import json;json.load(open('x.zbmod.json'))"`, then import it into the app and click through.
 7. Bundle into the app: drop the file in `zerobloat/modules/` and run `python3 zerobloat/source/build.py`.
 

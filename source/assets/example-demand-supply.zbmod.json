@@ -50,6 +50,10 @@
     {
      "id": "shifts",
      "title": "Shifts, and what they do to P and Q",
+     "covers": [
+      "Meaning of equilibrium",
+      "effect of shifts in demand and supply on equilibrium price and quantity"
+     ],
      "blocks": [
       {
        "type": "screen",

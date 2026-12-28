@@ -1,6 +1,6 @@
 /* ---------- reading what an AI hands back ----------
    Two ways in, both forgiving:
-   1. zeroBloat text: lines that start with @chapter, @lesson, @mcq and so on. Gemini gets this one. There are no quotes, commas or
+   1. zeroBloat text: lines that start with @chapter, @lesson, @mcq and so on. Gemini and ChatGPT send it as .txt files, one part at a time. There are no quotes, commas or
       backslashes to get wrong, ids and timings are worked out here, and a module can arrive one lesson at a time.
    2. JSON that isn't quite JSON: chat around it, several code blocks, trailing commas, curly or missing quotes, LaTeX backslashes,
       or a reply that stopped in the middle. looseJSON reads all of those and keeps every finished piece.
@@ -218,7 +218,7 @@ function parseEasy(text, base){
     if (k === 'run') { const p = arg.split(/\s+/), lang = (p.shift() || '').toLowerCase(), L = t.body.slice(); let task = ''; while (L.length && (!L[0].trim() || /^\s*task:/i.test(L[0]))) { const x = L.shift(); if (x.trim()) task = x.replace(/^\s*task:\s*/i, ''); } const c = L.join('\n').replace(/\s+$/, ''); if (/^(python|java)$/.test(lang) && c) put({type: 'run', lang, title: p.join(' '), ...(task ? {task} : {}), code: c}); else say(`@run needs python or java after it, and the program under it.`); continue; }
     if (k === 'json') { const r = looseJSON([arg, ...t.body].join('\n')).docs.map(d => tidyJSON(d, '')); if (r.length) r.flat().forEach(b => b && b.type && put(b)); else say('an “@json” block could not be read.'); continue; }
   }
-  if (T.length && T[T.length - 1].k !== 'end') { where = ''; say('the reply has no @end line, so it may have been cut off. Send that piece again, shorter.'); }
+  if (T.length && T[T.length - 1].k !== 'end') { where = ''; say('the part has no @end line, so it may have been cut off. Send it again with fewer lessons or questions in it.'); }
   /* what every question needs and the AI shouldn't have to work out */
   M.chapters.forEach(c => {
     where = c.title; const seen = new Set();

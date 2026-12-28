@@ -1,10 +1,10 @@
-/* What an AI hands back: the short prompt, zeroBloat text, the plan and next messages, and JSON with mistakes in it.
+/* What an AI hands back: the short prompt, parts as files or copied text, the plan and reminder messages, and JSON with mistakes in it.
    usage: node easy_test.js APP.html      APP: python3 source/build.py APP.html --no-wiki --no-dict      SHOTS=dir saves screenshots */
 const {chromium} = require('playwright'), path = require('path'), fs = require('fs');
 const APP = path.resolve(process.argv[2]), root = path.join(__dirname, '../..'), F = '```';
 let bad = 0; const ok = (n, v, info = '') => { console.log((v ? 'ok   ' : 'FAIL ') + n, v ? '' : (typeof info === 'string' ? info : JSON.stringify(info)).slice(0, 700)); if (!v) bad++; };
 (async () => {
-  const b = await chromium.launch(), c = await b.newContext({viewport: {width: 1200, height: 1000}}), p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+  const b = await chromium.launch(), c = await b.newContext({viewport: {width: 1200, height: 1000}}), p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.setDefaultTimeout(6000);
   await c.grantPermissions(['clipboard-read', 'clipboard-write']);
   await p.goto('file://' + APP + '#/make'); await p.waitForFunction('window.__zb');
   const next = () => p.click('[data-mk=next]'), pick = (k, v) => p.click(`[data-pick="${k}"][data-v="${v}"]`), clip = () => p.evaluate(() => navigator.clipboard.readText());
@@ -15,18 +15,20 @@ let bad = 0; const ok = (n, v, info = '') => { console.log((v ? 'ok   ' : 'FAIL 
   ok('both prompts take documents from any publisher', /How to use my files, whoever wrote/.test(full) && /an IGCSE workbook/.test(full) && full.includes('<syllabus>\nLaws of Returns: meaning only\n</syllabus>'));
   const P = {}; for (const ai of ['chatgpt', 'other', 'gemini']) { await p.click('[data-go="7"]'); await pick('ai', ai); P[ai] = await p.inputValue('#mk-prompt'); }
   ok('Gemini and ChatGPT get the same short prompt', P.gemini === P.chatgpt && P.gemini.length < 16000, P.gemini.length); console.log('     short prompt:', P.gemini.length, 'characters, full:', full.length);
-  ok('it never asks for JSON files or a validator', !/zbmod\.json|validator|download/i.test(P.gemini));
+  ok('it asks for parts as .txt files, with the chat as the way out', !/zbmod\.json|validator/i.test(P.gemini) && /isc-xii-economics\.partN\.txt/.test(P.gemini) && /If you cannot make a file/.test(P.gemini) && /When I say "next"/.test(P.gemini));
   ok('it keeps the syllabus rule and the documents', /Only the syllabus/.test(P.gemini) && /They are sources, not the syllabus/.test(P.gemini) && /# The official syllabus\nLaws of Returns/.test(P.gemini));
-  const paste = async t => { await p.fill('#mk-paste', t); await p.click('[data-mk=paste]'); await p.waitForTimeout(150); };
+  const paste = async t => { await p.evaluate(t => navigator.clipboard.writeText(t), t); await p.click('[data-mk=clip]'); await p.waitForTimeout(200); };
+  const files = async L => { const [ch] = await Promise.all([p.waitForEvent('filechooser'), p.click('[data-mk=file]')]); await ch.setFiles(L.map(([name, t]) => ({name, mimeType: 'text/plain', buffer: Buffer.from(t)}))); await p.waitForTimeout(300); };
+  const lost = () => p.evaluate(() => document.querySelectorAll('.mk-how details').forEach(d => { d.open = true; }));
   const H = '@module isc-xii-economics | ISC | XII | Economics\n';
   // the plan, with chat around it
   await paste(`Sure! Here is the plan.\n\n${F}text\n${H}@units\nUnit 1: Demand | 12\nUnit 2: Production | 20\n@chapter Laws of Returns\n@unit Production\n@marks 6\n@syllabus Returns to a factor: total, average and marginal product; returns to scale (meaning only)\n@planned\n- Why does extra labour stop helping?\n- Returns to scale\n@end\n${F}\nSay next when you are ready!`);
-  ok('the plan is kept, and nothing is imported yet', /0 of 5 pieces/.test(await p.textContent('.mk-how')) && await p.evaluate(() => !__zb.modules().some(m => m.id === 'isc-xii-economics')), await p.textContent('.mk-how'));
-  await p.click('[data-mk=nextmsg]'); let m = await clip();
-  ok('the next message names the lesson and carries the syllabus and format', /"Why does extra labour stop helping\?"/.test(m) && /returns to scale \(meaning only\)/.test(m) && /@module isc-xii-economics \| ISC/.test(m) && m.length < 5000, m);
+  ok('the plan is kept, and nothing is imported yet', /0 of 2 lessons and 0 of about 20 questions/.test(await p.textContent('.mk-how')) && await p.evaluate(() => !__zb.modules().some(m => m.id === 'isc-xii-economics')), await p.textContent('.mk-how'));
+  await lost(); await p.click('[data-mk=nextmsg]'); let m = await clip();
+  ok('the reminder names the part and the lessons, and carries the syllabus and format', /"Why does extra labour stop helping\?"/.test(m) && /returns to scale \(meaning only\)/.test(m) && /@module isc-xii-economics \| ISC/.test(m) && /isc-xii-economics\.part2\.txt/.test(m) && m.length < 5000, m);
   // the example inside the prompt has to be readable by the app: it is what the AI copies
   const ex = [...P.gemini.matchAll(/```text\n(@module[\s\S]*?)```/g)].map(x => x[1]);
-  await paste(ex[0].replace('exact words copied from this chapter\'s syllabus', 'Returns to a factor'));
+  await files([['isc-xii-economics.part2.txt', ex[0].replace('exact words copied from this chapter\'s syllabus', 'Returns to a factor')]]);
   const mod = () => p.evaluate(() => JSON.parse(JSON.stringify(__zb.modules().find(m => m.id === 'isc-xii-economics') || null)));
   let M = await mod(), L = M && M.chapters[0].submodules[0], T = L ? L.blocks.map(x => x.type).join(' ') : '';
   ok('every item in the prompt\'s example lesson is read', T === 'screen md predict plot callout callout callout table steps faded cloze sort basis chain anatomy mcq', T);
@@ -46,8 +48,11 @@ let bad = 0; const ok = (n, v, info = '') => { console.log((v ? 'ok   ' : 'FAIL 
   ok('and the page says what was wrong', /exactly one right option/.test(said) && /not in the chapter's syllabus/.test(said) && /no @end line/.test(said), said);
   await p.click('[data-mk=fix]'); m = await clip(); ok('the fix message says it to the AI', /exactly one right option/.test(m) && /@module isc-xii-economics/.test(m), m);
   if (process.env.SHOTS) { await p.locator('.mk-how').screenshot({path: path.join(process.env.SHOTS, 'loop.png')}); await p.setViewportSize({width: 390, height: 844}); await p.locator('.mk-how').screenshot({path: path.join(process.env.SHOTS, 'loop-phone.png')}); await p.setViewportSize({width: 1200, height: 1000}); }
-  const again = await p.inputValue('#mk-prompt'); ok('a fresh chat picks up where the last one stopped', /plan is already made/.test(again) && /Write 10 @q questions/.test(again) && again.includes('isc-xii-economics |'), again.slice(-900));
-  await p.click('[data-mk=skip]'); ok('a piece can be skipped', /5 of 5|4 of 5/.test(await p.textContent('.mk-how')), await p.textContent('.mk-bar + span'));
+  const again = await p.inputValue('#mk-prompt'); ok('a fresh chat picks up where the last one stopped', /Now make part \d/.test(again) && /Write 17 @q questions\. 3 are done/.test(again) && /lessons done \(3 questions done\)/.test(again) && again.includes('isc-xii-economics |'), again.slice(-900));
+  await lost(); await p.click('[data-mk=skip]'); ok('a part can be skipped', /Your module is finished/.test(await p.textContent('.mk-how')), await p.textContent('.mk-how'));
+  await files([['part.pdf', 'x']]); ok('a PDF gets a clear answer', /wrong kind of file/.test(await p.textContent('#mk-pasted')));
+  await paste(await p.inputValue('#mk-prompt')); ok('copying the prompt back in is caught', /That's the prompt/.test(await p.evaluate(() => document.body.innerText)));
+  await lost(); await p.fill('#mk-paste', 'hello'); await p.click('[data-mk=paste]'); await p.waitForTimeout(150); ok('pasting by hand still works, and keeps what it could not read', /couldn't read/.test(await p.textContent('#mk-pasted')) && await p.inputValue('#mk-paste') === 'hello');
   await p.reload(); await p.waitForFunction('window.__zb'); ok('it all survives a reload', (await mod()).chapters[0].submodules.length === 2);
   await p.evaluate(() => { location.hash = '#/m/isc-xii-economics/c/laws-of-returns/why-does-extra-labour-stop-helping'; }); await p.waitForTimeout(400);
   ok('the lesson opens', /What happens when you keep hiring cooks/.test(await p.textContent('#app')) , (await p.textContent('#app')).slice(0, 300));
@@ -60,6 +65,12 @@ let bad = 0; const ok = (n, v, info = '') => { console.log((v ? 'ok   ' : 'FAIL 
   ok('programs, HTML and 3D scenes are read', B.map(x => x.type).join() === 'run,mcq,interactive,scene3d' && B[0].code.startsWith('@staticmethod\ndef f(x):\n    return 0') && B[0].tests[0].expect === '120' && B[0].solution.endsWith('return 1') && B[1].solution === 'Because.' && /@media/.test(B[2].html) && B[3].objects[0].at[2] === 3, B);
   r = await imp('@chapter X\n@lesson Y\ntext'); ok('text with no @module line is refused', !r.ok);
   r = await imp('@module hi | CBSE | X | Hindi\n@chapter संधि\n@lesson स्वर संधि\n@text नमस्ते\n@lesson व्यंजन संधि\n@text नमस्ते\n@end'); C = await get('hi'); ok('Hindi names keep separate lessons', C.chapters[0].submodules.length === 2, C);
+
+  // two parts picked together, in the wrong order
+  await p.evaluate(() => { location.hash = '#/make'; }); await p.waitForTimeout(200); await p.click('[data-go="2"]'); await p.fill('[data-f=subject]', 'Geography'); for (let i = 0; i < 6; i++) if (await p.$('[data-mk=next]')) await next(); await p.waitForSelector('[data-mk=file]');
+  const G = '@module isc-xii-geography | ISC | XII | Geography\n';
+  await files([['isc-xii-geography.part10.txt', G + '@chapter Rivers\n@lesson Deltas\n@covers deltas\n@text d\n@end'], ['isc-xii-geography.part2.txt', G + '@units\nUnit 1: Water | 10\n@chapter Rivers\n@unit Water\n@syllabus Meanders and deltas\n@planned\n- Meanders\n- Deltas\n@chapter Rivers\n@lesson Meanders\n@covers Meanders\n@text m\n@end']]);
+  C = await get('isc-xii-geography'); ok('several parts at once join in order, and part 1 can hold the plan and lessons', C && C.chapters.length === 1 && C.chapters[0].submodules.map(x => x.title).join() === 'Meanders,Deltas' && C.chapters[0].unit === 'Unit 1: Water' && /2 parts added/.test(await p.textContent('#mk-pasted')), C);
 
   // JSON with mistakes
   const J = (id, extra = '') => `{"id":"${id}","board":"B","class":"X","subject":"${id}","title":"T","chapters":[{"id":"c","title":"C","lessons":[{"id":"l","title":"L","blocks":[${extra}]}],"questions":[`;

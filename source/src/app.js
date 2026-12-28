@@ -936,7 +936,7 @@ async function importText(text, name, base){
       const R = parseEasy(text, base), M = R.module; out.problems = R.problems;
       if (!M.id || !M.board || !M.class || !M.subject) { toast('The first line should say which module this is, like “@module isc-xii-economics | ISC | XII | Economics”.', 6000); return out; }
       M.title = M.title || M.subject; M.version = String(Date.now()); M.part = 1; out.plan = finishEasy(R); easy = true;
-      if (!M.chapters.length) { out.ok = R.plan.chapters.length > 0 || R.plan.units.length > 0; toast(out.ok ? 'Got the plan. Now for the lessons.' : 'I couldn\'t find a lesson or a question in that.', 4000); return out; }
+      if (!M.chapters.length) { out.ok = R.plan.chapters.length > 0 || R.plan.units.length > 0; toast(out.ok ? 'Got the plan. The lessons come next.' : 'I couldn\'t find a lesson or a question in that.', 4000); return out; }
       data = M;
     } else {
       const r = looseJSON(text); fixed = r.fixed; out.cut = r.cut;
@@ -957,7 +957,7 @@ async function importText(text, name, base){
     } else if (await importBank(data)) { /* questions for the SAT module */ } else {
       data = easy ? data : tidyJSON(shapeModule(data, base), '');
       const list = Array.isArray(data) ? data : [data];
-      list.forEach(m => { m = safeModule(m); const s = addModule(m, false, easy); m._bundled = false; toast(`Module “${modTitle(m)}” ${easy ? 'has the new piece' : s}${fixed ? '. I fixed the broken bits of the file on the way in' : ''}`, fixed ? 4000 : 2600); });
+      list.forEach(m => { m = safeModule(m); const s = addModule(m, false, easy); m._bundled = false; toast(`Module “${modTitle(m)}” ${easy ? 'has the new part' : s}${fixed ? '. I fixed the broken bits of the file on the way in' : ''}`, fixed ? 4000 : 2600); });
       if (out.cut) out.problems.push('the reply stopped in the middle. I kept every part that was finished. Send this part again, split into smaller parts.');
       await saveModules();
     }

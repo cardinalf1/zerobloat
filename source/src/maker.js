@@ -13,7 +13,7 @@ const VOICES = {clean: ['Funny, classroom-clean', 'Jokes that carry the idea. Go
                 plain: ['Plain and serious', 'Clear and friendly, no jokes.']};
 if (!String(embedded('zb-voice') || '').trim()) delete VOICES.genz;   // the clean build ships without that voice
 const MATS = [['syllabus', 'The official syllabus'], ['papers', 'Past papers or specimen papers'], ['schemes', 'Marking schemes or examiner reports'], ['notes', 'My notes or the textbook chapters'], ['other', 'Other books, slides, worksheets or web pages, from any publisher or board']];
-const AIS = {claude: ['Claude', 'Best at this. It writes the file for you.'], chatgpt: ['ChatGPT', 'Works. You go back and forth, one lesson at a time.'], gemini: ['Gemini', 'Works. You go back and forth, one lesson at a time.'], other: ['Something else', 'Any chat AI that can read files.']};
+const AIS = {claude: ['Claude', 'Best at this. It writes the file for you.'], chatgpt: ['ChatGPT', 'Works. It sends one part at a time, and you add each one.'], gemini: ['Gemini', 'Works. It sends one part at a time, and you add each one.'], other: ['Something else', 'Any chat AI that can read files.']};
 const andList = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
 const blankMaker = () => ({board: '', cls: '', subject: '', scope: 'all', chapters: '', skipHave: true, goal: 'score', exam: '', pyq: '', voice: 'clean', weak: '', mats: {syllabus: true, papers: true}, docs: '', syl: '', ai: 'claude'});
 function mkSave(){ prefs.maker = MK.a; savePrefs(); }
@@ -133,9 +133,10 @@ function mkPrompt(a){
 }
 /* ---------- the short prompt, for every AI except Claude ----------
    A chat box takes about 32,000 characters and Gemini's free plan remembers about 32,000 tokens, files included. The full instructions
-   are twice that box. So these AIs get this prompt instead: a plain-text format (easy.js reads it), no files to make, no code to run,
-   and one small piece per reply. zeroBloat keeps the plan and writes every message after the first. */
-const EASY_FORMAT = `Start every reply with the @module line, then @chapter. A line that starts with @ begins a new item, and its text goes under it. Plain text with **bold** and $LaTeX$ is fine. Finish every reply with @end.
+   are twice that box. So these AIs get this prompt instead. They send the module in parts, each one a small .txt file in a simple
+   format (easy.js reads it; Gemini can make .txt files but not .json). The student adds the file and says "next". The app keeps the plan,
+   so it knows what is missing and can write a reminder when the chat loses its way. */
+const EASY_FORMAT = `Every part starts with the @module line, then @chapter. A line that starts with @ begins a new item, and its text goes under it. Plain text with **bold** and $LaTeX$ is fine. Finish every part with @end.
 
 \`\`\`text
 @module MODULE_LINE
@@ -231,40 +232,49 @@ A written question.
 const NEEDS3D = /math|physic|chem|bio|geometr/i, NEEDSCODE = /comput|artific|program|data|statist|informatic|math/i;
 const mkBase = a => ({id: mkId(a), board: a.board.trim(), class: a.cls.trim(), subject: a.subject.trim(), title: a.subject.trim()});
 const modLine = a => { const b = mkBase(a); return [b.id, b.board, b.class, b.subject].join(' | '); };
-/* what is still to come, worked out from the plan and from what is already in the library */
+/* what is still to come, worked out from the plan and from what is already in the library. A part is up to three lessons, or the cards and 20 questions */
+const PART_L = 3, PART_Q = 20;
+const partName = (a, n) => `${mkId(a)}.part${n}.txt`;
 function mkNext(a){
-  const id = mkId(a), plan = planFor(id), m = realMod(id), target = GOALS[a.goal][2], skip = new Set(plan ? plan.skip : []); let n = 0, done = 0, next = null;
-  if (!plan || !plan.chapters.some(c => c.lessons.length)) return {plan: false, n: 0, done: 0, next: null};
-  const job = (key, ok, label, msg, c) => { n++; if (ok || skip.has(key)) done++; else if (!next) next = {key, label, msg, c}; };
+  const id = mkId(a), plan = planFor(id), m = realMod(id), target = GOALS[a.goal][2], skip = new Set(plan ? plan.skip || [] : []), o = {plan: false, next: null, part: (plan && plan.parts || 0) + 1, lessons: [0, 0], questions: [0, 0]};
+  if (!plan || !plan.chapters.some(c => c.lessons.length)) return o;
+  o.plan = true;
   plan.chapters.forEach(c => {
     const cid = ezId(ezTitle(c.title)), have = m && m.chapters.find(x => x.id === cid), L = have ? have.submodules : [], q = have ? have.questions.length : 0;
-    c.lessons.forEach(t => { const l = ezId(ezTitle(t)); job(cid + '/' + l, L.some(s => s.id === l), `the lesson “${t}”`, `Write one lesson: "${t}". Use the @lesson name exactly as written here. Give it 3 to 6 screens, a @predict before any @plot, and at least one more check (@mcq, @cloze, @faded, @sort or @chain). Keep it under about 1,000 words. Do not write any other lesson.`, c); });
-    job(cid + '#cards', have && have.mug.length, `the cards for “${c.title}”`, 'Write the @card items for this chapter: every definition, law, formula and list the exam wants word for word. Then a @term for every technical term its syllabus names. No lessons or questions.', c);
-    for (let k = 0; k < target / 10; k++) job(cid + '#q' + k, q + 2 >= (k + 1) * 10, `questions ${k * 10 + 1} to ${k * 10 + 10} for “${c.title}”`,
-      `Write 10 @q questions for this chapter (this is set ${k + 1} of ${target / 10}). ${k ? 'Do not repeat any question from an earlier set. ' : ''}Mix multiple choice, numbers and written answers the way the real paper does, ${k ? 'harder than the last set' : 'starting easy'}. Put the right option in a different place each time.`, c);
+    const left = c.lessons.filter(t => { const l = ezId(ezTitle(t)), ok = L.some(x => x.id === l); o.lessons[1]++; if (ok) o.lessons[0]++; return !ok && !skip.has(cid + '/' + l); }).slice(0, PART_L);
+    o.questions[1] += target; o.questions[0] += Math.min(q, target);
+    if (!o.next && left.length) o.next = {keys: left.map(t => cid + '/' + ezId(ezTitle(t))), c, label: `${left.length === 1 ? 'the lesson' : 'the lessons'} ${andList(left.map(t => `“${t}”`))}`, msg: `Write ${left.length === 1 ? 'this lesson' : 'these lessons'}, using the names exactly as written here: ${left.map(t => `"${t}"`).join(', ')}.`};
+    const cards = !(have && have.mug.length), key = cid + '#q' + Math.floor(q / PART_Q);
+    if (!o.next && (q + 3 < target || cards) && !skip.has(key)) { const n = Math.max(0, Math.min(PART_Q, target - q)); o.next = {keys: [key], c, label: `${cards ? 'the cards' : ''}${cards && n ? ' and ' : ''}${n ? n + ' questions' : ''} for “${c.title}”`, msg: `${cards ? 'Write the @card and @term items for this chapter. ' : ''}${n ? `Write ${n} @q questions${q ? `. ${q} are done already, so make these new and harder` : ''}.` : ''}`}; }
   });
-  return {plan: true, n, done, next};
+  return o;
 }
 const jobText = (a, j) => `${j.msg}\n\nChapter: ${j.c.title}\nIts syllabus, which is the limit of what you may teach:\n${(j.c.syllabus || '(use the wording from your plan)').slice(0, 3000)}`;
-/* every message after the first. It carries the rules again in short, because the chat may have forgotten the start */
+/* normally "next" is enough. This is for a chat that has lost its place: it names the part and gives the rules again in short */
 function mkNextMsg(a){
-  const N = mkNext(a); if (!N.next) return N.plan ? '' : `Send me the plan now, in the format from my first message: one code block, first line "@module ${modLine(a)}", then @units, then every @chapter with its @unit, @marks, @syllabus and @planned lesson names, last line "@end". No lessons yet.`;
-  return `${jobText(a, N.next)}\n\nSame format as before: one code block, first line "@module ${modLine(a)}", then "@chapter ${N.next.c.title}", last line "@end". Options are "[x] right => why" and "[ ] wrong => why". Teach only the syllabus wording above. Only this one piece, as plain text in the chat.`;
+  const N = mkNext(a), as = `Send it as a plain text file called ${partName(a, N.part)}, or in one code block if you can't make a file. First line "@module ${modLine(a)}", last line "@end".`;
+  if (!N.next) return N.plan ? '' : `Send me the plan now, in the format from my first message: @units, then every @chapter with its @unit, @marks, @syllabus and @planned lesson names. No lessons yet. ${as}`;
+  return `${jobText(a, N.next)}\n\nThis is part ${N.part}. Same format as before. ${as} The second line is "@chapter ${N.next.c.title}". Options are "[x] right => why" and "[ ] wrong => why". Teach only the syllabus wording above.`;
 }
-function mkFixMsg(a, problems){ return `Some of that could not be used:\n${problems.map(p => '- ' + p).join('\n')}\n\nSend the pieces named above again, corrected and complete. Same format: one code block, first line "@module ${modLine(a)}", then the "@chapter" line${problems.some(p => /esson/.test(p)) ? ', then the whole lesson from its "@lesson" line' : ''}, last line "@end".`; }
+function mkFixMsg(a, problems){ return `Some of that could not be used:\n${problems.map(p => '- ' + p).join('\n')}\n\nSend only those pieces again, corrected and complete, the same way as the last part: a plain text file, or one code block if you can't make a file. First line "@module ${modLine(a)}", then the "@chapter" line${problems.some(p => /esson/.test(p)) ? ', then the whole lesson from its "@lesson" line' : ''}, last line "@end".`; }
 function mkEasyPrompt(a){
   const g = GOALS[a.goal], N = mkNext(a), L = [], subj = `${a.board.trim()} ${a.cls.trim()} ${a.subject.trim()}`, list = a.chapters.split('\n').map(x => x.trim()).filter(Boolean), have = mkHave(a), syl = (a.syl || '').trim();
   const got = MATS.filter(([k]) => a.mats[k]).map(x => x[1].toLowerCase());
-  L.push(`You are writing study lessons for ${subj}. My study app, zeroBloat, reads your replies as plain text. You only write text in this chat: there is no file to make, no code to run and nothing to install. I copy each reply into the app, so follow the format below exactly.`, '');
-  L.push('# How we work', '- One small piece per reply. I tell you which piece. Finish it, then stop and wait for my next message.', '- Put the whole reply inside one code block. Do not use Canvas or a separate document. If you have to tell me something, write one line above the block: the app skips it.', '- Never shorten a piece with "..." or "and so on". Keep each piece under about 1,000 words, so it always fits in one reply.', '');
+  L.push(`You are writing study lessons for ${subj}. You send them to me in parts, and I add each part to my study app, zeroBloat, which joins them by itself. A part is an ordinary plain text file (.txt), so you can make it. The app reads the format below, so follow it exactly.`, '');
+  L.push('# How we work',
+    `- One part per reply. Make each part a plain text file I can download, called ${partName(a, 1).replace('part1', 'partN')} (part1, part2 and so on). Use file generation or Python to save it. The format goes inside the file, not in the chat.`,
+    '- If you cannot make a file, put the whole part in one code block in the chat instead. Do not use Canvas, a Google Doc, Word or PDF.',
+    `- The order: part 1 is the plan and the first two lessons. Then, chapter by chapter, up to ${PART_L} lessons per part until the chapter's lessons are done. Then one part with the chapter's @card and @term items and ${Math.min(PART_Q, g[2])} @q questions${g[2] > PART_Q ? `, and more parts of ${PART_Q} questions until the chapter has about ${g[2]}` : ''}. Then the next chapter.`,
+    '- After each part, write one line in the chat: "Part N is ready. Say next for part N+1." Then stop. When I say "next", make the next part. When everything is done, say so.',
+    '- Never shorten a part with "..." or "and so on", and never stop in the middle of one. If you are running out of room, put fewer lessons in it.', '');
   L.push('# What I need', a.scope === 'all' ? '- Cover the whole syllabus, in syllabus order.' : '- Cover only these, in this order:\n' + list.map(x => '  - ' + x).join('\n'));
   if (!N.plan && have && a.skipHave && a.scope === 'all') L.push(`- I already have these chapters, so leave them out: ${have.chapters.map(c => c.title).join('; ')}.`);
   L.push(`- Depth: ${g[1]}`); if (a.exam) L.push(`- My exam is on ${a.exam}.`); if (a.weak.trim()) L.push(`- I get these wrong, so give them extra care where the syllabus lists them: ${a.weak.trim()}`);
   L.push('', '# The rules', '1. **Only the syllabus.** Teach what the official syllabus for this exact board, class and year lists, and stop where its wording stops ("meaning only", "in brief"). No extra or "good to know" parts. Every lesson has a @covers line copied word for word from the chapter\'s @syllabus. If I asked for something the syllabus does not list, tell me instead of writing it.',
     '2. **Be right.** Definitions, laws and model answers use exam wording. Work out every answer twice. If you are not sure of a fact, leave it out.',
     '3. **Honest sources.** @source names a real paper only if you can see that question in a file I attached or a page you opened. Every other question is "Original". Never guess a year.',
-    '4. **Make me think.** One idea per screen. Real situation first, then a picture or table, then the formal definition. Use the items that fit the lesson, not all of them. Every option gets its own reason after =>.',
-    '5. **Right answers move around.** Do not keep putting them first or second.');
+    '4. **Make me think.** One idea per screen. Real situation first, then a picture or table, then the formal definition. Use the items that fit the lesson, not all of them. Every option gets its own reason after =>. A lesson has 3 to 6 screens, a @predict before any @plot, at least one more check (@mcq, @cloze, @faded, @sort or @chain), and about 600 to 1,000 words.',
+    '5. **Questions like the real paper.** Mix multiple choice, numbers and written answers, from easy to hard, with no repeats. Put the right option in a different place each time.');
   L.push('6. ' + (a.voice === 'genz' ? String(embedded('zb-voice') || '').trim().replace(/^2\.\s*/, '') : a.voice === 'plain' ? '**Voice:** plain, friendly and clear, short sentences, no jokes.' : '**Voice:** funny and classroom-clean. The joke has to explain the idea, so remembering it means remembering the point. No swearing. No jokes inside @def, @card, @rule or model answers.'));
   L.push('', '# My documents');
   if (syl) L.push('The official syllabus is pasted at the end of this message. It decides what goes in.');
@@ -275,9 +285,12 @@ function mkEasyPrompt(a){
     'When a graph is not enough, you may add one thing to play with, right after a @predict. Under `@interactive Title` write plain HTML: your elements, a <style> and a <script>, all inside it, nothing loaded from the internet. Use the app\'s colours, never fixed ones: var(--text), var(--muted), var(--line), var(--card), var(--acc), var(--ok), var(--bad) and var(--c1) to var(--c5). `zb.slider({label, min, max, step, value, onInput, parent})` makes a slider. Give it a mission ("drag supply until the price is 40"), and only write it if you are sure the code works.');
   if (NEEDSCODE.test(a.subject)) L.push('', 'Where a program helps, add one that runs in the lesson:\n```text\n@run python Add them up\ntask: Make total() return the sum.\ndef total(xs):\n    return 0\n\nprint(total([1, 2, 3]))\n@tests\n=> 6\n@solution\ndef total(xs):\n    return sum(xs)\n\nprint(total([1, 2, 3]))\n```\n`@run java Title` works the same way. Under @tests, each line is "what is typed => what is printed".');
   if (NEEDS3D.test(a.subject)) L.push('', 'Where an idea lives in space, add a 3D scene. This one item is JSON:\n```text\n@json\n{"type": "scene3d", "title": "Two vectors", "range": 4, "mission": "Turn b until it lines up with a.", "params": [{"id": "k", "label": "Turn b", "min": 0, "max": 180, "step": 5, "value": 70}], "objects": [{"type": "vector", "to": [3, 0, 0], "label": "a"}, {"type": "vector", "to": ["2*cos(rad(k))", "2*sin(rad(k))", 0], "label": "b"}]}\n```\nObjects can be vector {from, to}, point {at}, line {from, to}, plane {normal, through}, sphere {at, r}, surface {z} and polygon {points}.');
-  L.push('', '# Your first reply');
-  if (N.plan && N.next) L.push('The plan is already made and some of it is written. Carry on with this piece only.', '', jobText(a, N.next));
-  else L.push('Write only the plan, no lessons yet. @units lists every unit of the whole syllabus with its marks. Then give each chapter you will write, with its exact syllabus wording and its lesson names. A lesson is one syllabus point, 5 to 15 minutes. A chapter has 3 to 10 lessons.', '', '```text', '@module ' + modLine(a), '@units', 'Unit 1: Name | 12', 'Unit 2: Name | 20', '@paper', 'The paper pattern: sections, marks, time.', '@chapter Laws of Returns', '@unit Unit 2: Name', '@marks 6', '@syllabus The exact syllabus wording for this chapter.', '@planned', '- Why does extra labour stop helping?', '- The three stages', '@priority Laws of Returns | high | Why it matters', '@end', '```', '', 'That is the shape. The names in it are examples: use the real ones.');
+  L.push('', '# Start now');
+  if (N.plan && N.next) {
+    const m = realMod(mkId(a)); L.push(`The plan is made and ${N.part - 1} parts are done. Now make part ${N.part}: ${jobText(a, N.next)}`, '', 'When I say next, carry on with what is missing, in this order. Each chapter gets its lessons first, then its cards and questions:',
+      ...planFor(mkId(a)).chapters.map(c => { const h = m && m.chapters.find(x => x.id === ezId(ezTitle(c.title))), todo = c.lessons.filter(t => !(h && h.submodules.some(x => x.id === ezId(ezTitle(t))))); return `- ${c.title}: ${todo.length ? todo.join('; ') : 'lessons done'}${h && h.questions.length ? ` (${h.questions.length} questions done)` : ''}`; }));
+  }
+  else L.push('Make part 1. It starts with the plan: @units lists every unit of the whole syllabus with its marks. Then give each chapter you will write, with its exact syllabus wording and its lesson names. A lesson is one syllabus point, 5 to 15 minutes. A chapter has 3 to 10 lessons.', '', '```text', '@module ' + modLine(a), '@units', 'Unit 1: Name | 12', 'Unit 2: Name | 20', '@paper', 'The paper pattern: sections, marks, time.', '@chapter Laws of Returns', '@unit Unit 2: Name', '@marks 6', '@syllabus The exact syllabus wording for this chapter.', '@planned', '- Why does extra labour stop helping?', '- The three stages', '@priority Laws of Returns | high | Why it matters', '@end', '```', '', 'That is the shape. The names in it are examples: use the real ones. Before the @end, add the first two lessons under their @chapter, in the lesson format above.');
   if (syl) L.push('', '# The official syllabus', syl);
   return L.join('\n');
 }
@@ -288,14 +301,34 @@ function mkSteps(a){
 /* Claude hands over a finished file */
 const mkBack = (a, id) => `<li><b>Bring the module back here</b><span>The AI first looks up the syllabus and past papers, then builds the module. This can take a while. When it's done it gives you a file called <code>${esc(id)}.zbmod.json</code>: download it, click <b>Add the file</b> and pick it. If it sends parts or a box of code text instead, copy each one, paste it below and click <b>Add this part</b>. If the AI stops in the middle, type <b>continue</b> and send.</span>
         <div class="row"><button class="btn" data-act="import">＋ Add the file</button></div>${mkPaste(id, '{ "id": "' + esc(id) + '", ...')}</li>`;
-const mkPaste = (id, hold) => `<label class="f"><span>Paste ${hold[0] === '@' ? 'the whole reply' : 'a part'} here</span><textarea id="mk-paste" rows="4" placeholder='${hold}'></textarea></label><div class="row"><button class="btn pri" data-mk="paste">Add this part</button></div><div id="mk-pasted" role="status">${mkSaid()}</div>`;
+const mkPaste = (id, hold) => `<label class="f"><span>Paste a part here</span><textarea id="mk-paste" rows="4" placeholder='${hold}'></textarea></label><div class="row"><button class="btn pri" data-mk="paste">Add this part</button></div><div id="mk-pasted" role="status">${mkSaid()}</div>`;
 const mkSaid = () => MK.said ? `<p class="${MK.said.ok ? 'small' : 'mk-err'}">${esc(MK.said.text)}</p>${MK.said.problems.length ? `<div class="mk-prob"><b>${MK.said.problems.length === 1 ? 'One thing needs' : MK.said.problems.length + ' things need'} another go</b><ul>${MK.said.problems.slice(0, 12).map(x => `<li>${esc(x)}</li>`).join('')}</ul><div class="row"><button class="btn sm" data-mk="fix">Copy a message that asks for the fix</button></div></div>` : ''}` : '';
-/* everyone else goes round: paste the reply, copy the next message, send it */
+/* everyone else sends parts: add the file, say next */
 function mkLoop(a){
-  const N = mkNext(a), who = esc(AIS[a.ai][0]);
-  return `<li><b>Paste each reply here</b><span>Press the <b>Copy</b> button on the box ${who} sends, or copy the whole reply. Paste it below and click <b>Add this part</b>. The first reply is the plan. Small mistakes and extra chat around it don't matter.</span>${mkPaste(mkId(a), '@module ...')}<div class="row"><button class="btn sm ghost" data-act="import">It sent a file instead</button></div></li>
-      <li><b>Send the next message</b>${N.plan ? `<div class="mk-bar" role="progressbar" aria-label="Pieces done" aria-valuemin="0" aria-valuemax="${N.n}" aria-valuenow="${N.done}"><i style="width:${Math.round(100 * N.done / N.n)}%"></i></div><span>${N.next ? `${N.done} of ${N.n} pieces are in. Next: ${esc(N.next.label)}.` : `All ${N.n} pieces are in. Your module is finished.`}</span>` : `<span>Once the plan is in, zeroBloat writes every message for you, one lesson at a time. You just copy, send and paste back.</span>`}
-        ${!N.plan && MK.said ? `<div class="row"><button class="btn" data-mk="nextmsg">Copy a message that asks for the plan</button></div>` : ''}${N.next ? `<div class="row"><button class="btn pri" data-mk="nextmsg">Copy the next message</button><button class="btn sm ghost" data-mk="skip">Skip this piece</button></div><span class="small">You can stop any time and use what's there. If ${who} forgets the format or the chat gets slow, start a new chat and paste the prompt from step 3 again. It picks up from here.</span>` : ''}${N.done ? `<div class="row"><a class="btn sm" href="#/">Open my library</a></div>` : ''}</li>`;
+  const N = mkNext(a), who = esc(AIS[a.ai][0]), pct = Math.round(100 * (N.lessons[0] + N.questions[0] / 10) / Math.max(1, N.lessons[1] + N.questions[1] / 10));
+  return `<li id="mk-drop"><b>Add each part</b><span>${who} makes a small file for each part. Download it, then add it here or drop it on this box. You can add several at once.</span>
+        <div class="row"><button class="btn pri" data-mk="file">＋ Add the part</button><button class="btn" data-mk="clip">Add what I copied</button></div>
+        <span class="small">No file? If ${who} shows the part in the chat, press <b>Copy</b> on its box, then <b>Add what I copied</b>.</span>
+        <div id="mk-pasted" role="status">${mkSaid()}</div>
+        <details class="mk-peek" id="mk-hand"${MK.hand ? ' open' : ''}><summary>Paste it by hand</summary><textarea id="mk-paste" rows="4" placeholder="Paste the part here" aria-label="Paste the part here"></textarea><div class="row"><button class="btn sm" data-mk="paste">Add this part</button></div></details></li>
+      <li><b>Type next in the chat</b><span>Send <b>next</b>, add the new part, and repeat until it says it's done. zeroBloat joins the parts by itself, and you can study what's there at any time.</span>
+        ${N.plan ? `<div class="mk-bar" role="progressbar" aria-label="How much is in" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div><span class="small">${N.lessons[0]} of ${N.lessons[1]} lessons and ${N.questions[0]} of about ${N.questions[1]} questions are in.${N.next ? ` Still to come: ${esc(N.next.label)}.` : ' Your module is finished.'}</span>` : ''}
+        ${N.next || (!N.plan && MK.said) ? `<details class="mk-peek"><summary>${who} got lost or sent the wrong thing?</summary><span class="small">Send this instead of next. It says exactly which part to make. If that doesn't help, start a new chat and paste the prompt from step 3 again: it picks up from here.</span><div class="row"><button class="btn sm" data-mk="nextmsg">Copy the exact message</button>${N.next ? '<button class="btn sm ghost" data-mk="skip">Skip this part</button>' : ''}</div></details>` : ''}
+        ${N.lessons[0] ? '<div class="row"><a class="btn sm" href="#/">Open my library</a></div>' : ''}</li>`;
+}
+/* one or more parts, from files or the clipboard. Part 1 goes first: it has the plan */
+async function mkTake(a, list){
+  const said = {ok: false, problems: [], text: ''}; let n = 0, odd = '';
+  list.sort((x, y) => x.name.localeCompare(y.name, undefined, {numeric: true}));
+  for (const f of list) {
+    if (/\.(pdf|docx?|rtf|odt|gdoc|zip|pages)$/i.test(f.name)) { odd = f.name; continue; }
+    const N = mkNext(a), id = mkId(a), r = await importText(await f.text(), f.name, {...mkBase(a), ...(N.next ? {chapter: N.next.c.title} : {})});
+    if (r.ok) { n++; const pl = planFor(id); if (pl) { pl.parts = (pl.parts || 0) + 1; savePrefs(); } }
+    said.problems.push(...r.problems);
+  }
+  said.ok = n > 0; const wrong = odd ? `“${odd}” is the wrong kind of file. Ask the AI for a plain .txt file, or have it show the part in a code block and copy that.` : '';
+  said.text = [n ? (n === 1 ? 'Part added.' : n + ' parts added.') : '', wrong || (n ? '' : said.problems.length ? 'Nothing in that could be used yet.' : 'I couldn\'t read that. Ask the AI to send the part again.')].filter(Boolean).join(' ');
+  MK.said = said; if (location.hash.startsWith('#/make')) viewMake(); return said;
 }
 async function mkCopy(t, msg){ try { await navigator.clipboard.writeText(t); } catch(e) { const x = document.createElement('textarea'); x.value = t; document.body.appendChild(x); x.select(); document.execCommand('copy'); x.remove(); } toast(msg); }
 function mkResult(a){
@@ -303,7 +336,7 @@ function mkResult(a){
   const where = {claude: 'Open claude.ai and start a new chat. If web search or file creation is off in its settings, turn them on.', chatgpt: 'Open chatgpt.com and start a new chat. If you can pick a model, pick one that can search the web.', gemini: 'Open gemini.google.com and start a new chat.', other: 'Open your AI and start a new chat.'}[a.ai];
   const inParts = a.ai !== 'claude', big = p.length > 30000, free = a.ai === 'gemini' && mats;
   return `<div class="mk-done"><h2>Your prompt is ready</h2>
-    <p class="muted">${inParts ? `It's a short one, about ${Math.round(p.length / 1000)}k characters. ${esc(AIS[a.ai][0])} only has to write plain text, one small piece at a time, and zeroBloat turns it into the module.` : `It has your answers and the full module-making instructions built in, about ${Math.round(p.length / 1000)}k characters.`} You don't need to download or set up anything else.</p>
+    <p class="muted">${inParts ? `It's a short one, about ${Math.round(p.length / 1000)}k characters. ${esc(AIS[a.ai][0])} sends the module one part at a time, and zeroBloat joins the parts.` : `It has your answers and the full module-making instructions built in, about ${Math.round(p.length / 1000)}k characters.`} You don't need to download or set up anything else.</p>
     <ol class="mk-how">
       <li><b>${esc(where)}</b></li>
       <li><b>${mats ? 'Attach the files you ticked' : 'Optional: attach any notes or papers'}</b><span>${mats ? andList(MATS.filter(([k]) => a.mats[k]).map((x, i) => i ? x[1].toLowerCase() : x[1])) + '.' : 'Past papers make the questions far better, but it works without them.'}${free ? ' On the free plan Gemini can only hold about 50 pages at once, your files included, so attach just the pages for these chapters.' : ''}</span></li>
@@ -321,12 +354,13 @@ function pastedJSON(t){   // teacher.js reads pasted question lists with it
 }
 function viewMake(){
   crumbs([['Library','#/'],['Make a module']]);
-  if (!MK.a) { MK.a = Object.assign(blankMaker(), prefs.maker || {}); MK.a.mats = {...MK.a.mats}; }
+  if (!MK.a) { MK.a = Object.assign(blankMaker(), prefs.maker || {}); MK.a.mats = {...MK.a.mats}; if (MK.a.ai !== 'claude' && MK.a.id && MK.a.idFor === mkKey(MK.a) && planFor(MK.a.id)) MK.step = STEPS.length; }   // half-way through adding parts: straight back to it
   const a = MK.a, n = STEPS.length, s = STEPS[MK.step];
   if (MK.step === n && a.ai !== 'claude' && a.idFor !== mkKey(a)) { a.id = mkId(a); a.idFor = mkKey(a); mkSave(); }
   app().innerHTML = `<div class="maker"><header class="mk-h"><h1>Make a module</h1><p class="lead">Answer ${n} quick questions. zeroBloat turns them into one prompt for any AI, with the module-making rules already inside.</p></header>
     <div class="mk-grid">${mkSteps(a)}<section class="mk-card" aria-live="polite">${MK.step < n ? `<div class="mk-q"><span class="mk-n">Question ${MK.step + 1} of ${n}</span><h2>${esc(s.q)}</h2>${s.html(a)}<p class="mk-err" id="mk-err"></p>
       <div class="row mk-nav">${MK.step ? '<button type="button" class="btn ghost" data-mk="back">◂ Back</button>' : ''}<span class="spacer"></span><button type="button" class="btn pri" data-mk="next">${MK.step === n - 1 ? 'Write my prompt' : 'Next'} ▸</button></div></div>` : mkResult(a)}</section></div></div>`;
+  const dz = $('#mk-drop'); if (dz) { dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); }; dz.ondragleave = () => dz.classList.remove('over'); dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); if (e.dataTransfer.files.length) mkTake(a, [...e.dataTransfer.files]); }; }
   const go = i => { MK.step = Math.max(0, Math.min(n, i)); mkSave(); viewMake(); const f = $('.mk-card input:not([type=checkbox]):not([type=date]),.mk-card textarea'); if (f && MK.step < n && !f.value) f.focus(); };
   const next = () => { const e = s && s.ok(a); if (e) { $('#mk-err').textContent = e; return; } go(MK.step + 1); };
   app().oninput = e => { const f = e.target.dataset.f; if (f) { a[f] = e.target.value; mkSave(); if (f === 'board' || f === 'subject' || f === 'cls') $$('[data-pick=' + f + ']').forEach(b => b.classList.toggle('on', slug(b.dataset.v) === slug(a[f]))); } };
@@ -349,12 +383,16 @@ function viewMake(){
     if (act === 'dl') download('zerobloat-prompt-' + mkId(a) + '.txt', mkPrompt(a));
     if (act === 'nextmsg') mkCopy(mkNextMsg(a), 'Copied. Send it to ' + AIS[a.ai][0] + '.');
     if (act === 'fix' && MK.said) mkCopy(a.ai === 'claude' ? 'Some of that could not be used:\n' + MK.said.problems.map(x => '- ' + x).join('\n') + '\n\nPlease send those pieces again, corrected and complete.' : mkFixMsg(a, MK.said.problems), 'Copied. Send it to ' + AIS[a.ai][0] + '.');
-    if (act === 'skip') { const N = mkNext(a), pl = planFor(mkId(a)); if (N.next && pl) { pl.skip = [...(pl.skip || []), N.next.key]; savePrefs(); viewMake(); } }
+    if (act === 'skip') { const N = mkNext(a), pl = planFor(mkId(a)); if (N.next && pl) { pl.skip = [...(pl.skip || []), ...N.next.keys]; savePrefs(); viewMake(); } }
     if (act === 'paste') {
-      const t = $('#mk-paste').value; if (!t.trim()) return toast('Paste the reply first.');
-      const id = mkId(a), had = !!planFor(id), N = mkNext(a), r = await importText(t, 'The pasted text', {...mkBase(a), ...(N.next ? {chapter: N.next.c.title} : {})});
-      MK.said = {ok: r.ok, problems: r.problems, text: r.ok ? (!had && r.plan && !realMod(id) ? 'Got the plan.' : 'Added.') : r.problems.length ? 'Nothing in that could be used yet.' : 'I couldn\'t read that. Copy the AI\'s whole reply and try again.'};
-      viewMake(); if (!r.ok) { const box = $('#mk-paste'); if (box) box.value = t; }
+      const t = $('#mk-paste').value; if (!t.trim()) return toast('Paste the part first.'); MK.hand = true;
+      const s = await mkTake(a, [{name: 'The pasted part', text: () => t}]); if (!s.ok) { const box = $('#mk-paste'); if (box) box.value = t; }
+    }
+    if (act === 'file') { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.txt,.md,.json,.zbmod,text/plain,application/json'; i.onchange = () => i.files.length && mkTake(a, [...i.files]); i.click(); }
+    if (act === 'clip') {
+      let t = ''; try { t = await navigator.clipboard.readText(); } catch(e) { MK.hand = true; const d = $('#mk-hand'); d.open = true; $('#mk-paste').focus(); return toast('Your browser won\'t let me read what you copied. Paste it in this box instead.', 5000); }
+      if (!t.trim()) return toast('Nothing is copied yet. Press Copy on the AI\'s box first.'); if (t.includes('\n# How we work\n')) return toast('That\'s the prompt. Copy the part the AI sent back.', 4000);
+      mkTake(a, [{name: 'What you copied', text: () => t}]);
     }
   };
 }

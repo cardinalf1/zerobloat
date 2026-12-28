@@ -114,10 +114,12 @@ const WikiLive = (() => {
   async function json(u){ const r = await fetch(u, {headers: H}); if (!r.ok) throw new Error('Wikipedia said ' + r.status); return r.json(); }
   async function suggest(q, n){ const d = await json(host() + '/w/rest.php/v1/search/title?q=' + encodeURIComponent(q) + '&limit=' + (n || 10)); return (d.pages || []).map(p => ({path: '@' + p.key, title: p.title, desc: p.description})); }
   async function search(q, n){ const d = await json(host() + '/w/rest.php/v1/search/page?q=' + encodeURIComponent(q) + '&limit=' + (n || 20)); return (d.pages || []).map(p => ({path: '@' + p.key, title: p.title, snippet: (p.excerpt || '').replace(/<span class="searchmatch">(.*?)<\/span>/g, '<b>$1</b>')})); }
-  async function cached(t){ try { const c = await DB.get('wl:' + key(t)); return c && c.html ? c : null; } catch(e) { return null; } }
+  // saved copies are kept per wiki, so a short Simple English copy from before 2.14 never stands in for the full English article
+  const ck = t => host().slice(8) + ':' + key(t);
+  async function cached(t){ try { const c = await DB.get('wl2:' + ck(t)); return c && c.html ? c : null; } catch(e) { return null; } }
   async function remember(t, html){
-    try { await DB.set('wl:' + key(t), {html, at: Date.now()}); const idx = (await DB.get('wlIdx') || []).filter(x => x !== key(t)); idx.push(key(t));
-      while (idx.length > 80) await DB.set('wl:' + idx.shift(), null); await DB.set('wlIdx', idx); } catch(e) {}
+    try { await DB.set('wl2:' + ck(t), {html, at: Date.now()}); const idx = (await DB.get('wl2Idx') || []).filter(x => x !== ck(t)); idx.push(ck(t));
+      while (idx.length > 80) await DB.set('wl2:' + idx.shift(), null); await DB.set('wl2Idx', idx); } catch(e) {}
   }
   async function get(t){
     const c = await cached(t);

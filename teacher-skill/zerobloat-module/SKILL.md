@@ -433,9 +433,9 @@ for c in m['chapters']:
         if key in stems: err.append('repeated question: ' + q['id'] + ' = ' + stems[key])
         stems[key] = q['id']
 import codecs
-W = codecs.decode('shpx phag ovgpu onfgneq nffubyr fgsh fuvg qnza penc cvff jgs', 'rot13').split()   # the word list, rot13 so this file stays clean
-never = re.compile(r'\b\w*(' + '|'.join(W[:6]) + r')', re.I)
-rare = re.compile(r'\b(' + '|'.join(W[6:]) + r')', re.I)
+W = codecs.decode('shpx zbgureshpx phag ovgpu onfgneq nffubyr fgsh fuvg ohyyfuvg qnza penc cvff jgs', 'rot13').split()   # the word list, rot13 so this file stays clean
+never = re.compile(r'\b(' + '|'.join(W[:9]) + r')', re.I)
+rare = re.compile(r'\b(' + '|'.join(W[9:]) + r')', re.I)
 for c in m['chapters']:
     t = json.dumps(c)
     if never.search(t) or len(rare.findall(t)) > 1: err.append(c['id'] + ': the language is too rough, tone it down')

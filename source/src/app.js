@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.18.1';
+const APP_VERSION = '2.19.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -295,6 +295,7 @@ function renderBlock(b, ctx){
       case 'steps': d.appendChild(stepsBlock(b)); break;
       case 'plot': { d.appendChild(gated(b, plotBlock(b), ctx)); const dz = b.desmos || plotToDesmos(b); if (dz && dz.expressions.length) { const r = document.createElement('div'); r.className = 'dzrow'; r.appendChild(desmosButton(dz, '📈 Open in Desmos')); d.appendChild(r); } break; }
       case 'desmos': d.appendChild(desmosBlock(b)); break;
+      case 'desmos3d': d.appendChild(gated(b, desmosBlock(b, true), ctx)); break;
       case 'run': d.appendChild(gated(b, runBlock(b, ctx), ctx)); break;
       case 'scene3d': d.appendChild(gated(b, sceneBlock(b), ctx)); break;
       case 'image': case 'svg': d.innerHTML = (b.svg ? cleanHtml(b.svg) : `<img src="${esc(b.src)}" alt="${esc(b.alt||'')}" style="max-width:100%;border-radius:10px">`) + (b.caption ? `<div class="small muted">${inline(b.caption)}</div>` : ''); break;

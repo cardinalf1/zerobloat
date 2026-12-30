@@ -3,7 +3,8 @@
    offline copy of the calculator in this browser, or they load a calculator.js file they already have.
    A private build can embed a copy with build.py --desmos PATH; never share a file built that way.
    On the website (2.10.0) the admin can save one key for everyone (Admin > Storage). It never ships in the page: a signed-in
-   browser asks the account for it and fetches the calculator from desmos.com, then keeps that copy for offline use. */
+   browser asks the account for it and fetches the calculator from desmos.com, then keeps that copy for offline use.
+   Desmos 3D (2.19.0) comes in the same calculator.js: Desmos.Calculator3D. Desmos switches it on per key, so has3d() asks first. */
 const DESMOS_URL = 'https://www.desmos.com/api/v1.11/calculator.js';
 const Dz = (() => {
   let loading = null;
@@ -61,12 +62,38 @@ const Dz = (() => {
     return {colors: {BLUE: c.c1, RED: c.c2, ORANGE: c.c3, GREEN: c.c4, PURPLE: c.c5, BLACK: c.text}};
   }
   const safe = (calc, o) => { try { calc.updateSettings(o); } catch(e) { try { const {accentColor, ...rest} = o; calc.updateSettings(rest); } catch(e2) {} } };
+  /* ---- 3D ---- */
+  const has3d = () => !!(window.Desmos && typeof Desmos.Calculator3D === 'function' && (!Desmos.enabledFeatures || Desmos.enabledFeatures.Calculator3D !== false));
+  /* the 3D box paints its background from the graph's state, and shows it darker than the colour it was given (it skips the last sRGB step), so undo that first */
+  function paint3(calc){
+    const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(themeOpts().backgroundColor || '').trim()); if (!hex) return;
+    const h = hex[1].length === 3 ? hex[1].replace(/./g, '$&$&') : hex[1];
+    const bg = '#' + [0, 2, 4].map(i => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return Math.round(255 * (v <= .0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - .055)).toString(16).padStart(2, '0'); }).join('');
+    try { const st = calc.getState(); if (st.graph.backgroundColor3d === bg) return; st.graph.backgroundColor3d = bg; calc.setState(st); } catch(e) {}
+  }
+  /* AIs and people write vector((0,0,0),(1,2,3)); Desmos wants \operatorname{vector} */
+  const latex3 = s => String(s).replace(/\\vec\s*\{([^{}]*)\}/g, '$1').replace(/(^|[^\\{A-Za-z])\\?(vector|segment|sphere|triangle|distance|midpoint)(?=\s*(?:\(|\\left))/g, '$1\\operatorname{$2}')
+    .replace(/(^|[^\\{A-Za-z])(sin|cos|tan|ln|log|exp|pi|theta|rho|phi)(?![A-Za-z])/g, '$1\\$2 ').replace(/(^|[^\\A-Za-z])sqrt\(([^()]*)\)/g, '$1\\sqrt{$2}').replace(/\*/g, '\\cdot ').replace(/<=/g, '\\le ').replace(/>=/g, '\\ge ');
+  const strs = o => o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, String(v)])) : o;   // Desmos ignores a slider end given as a number
+  function expr3(e, i){
+    const o = typeof e === 'string' ? {latex: e} : Object.assign({}, e);
+    if (o.latex != null) o.latex = latex3(o.latex);
+    ['sliderBounds', 'parametricDomain', 'parametricDomain3Du', 'parametricDomain3Dv'].forEach(k => { if (o[k]) o[k] = strs(o[k]); });
+    return expr(o, i, '');
+  }
+  /* range: 5 is -5 to 5 every way; bounds: {x: [a, b], y: [a, b], z: [a, b]} */
+  function bounds3(spec){
+    const b = spec.bounds || {}, r = Math.abs(+spec.range) || 5, o = {};
+    ['x', 'y', 'z'].forEach(k => { const v = Array.isArray(b[k]) ? b[k].map(Number) : [b[k + 'min'], b[k + 'max']].map(v => v == null ? NaN : +v), ok = v[0] < v[1]; o[k + 'min'] = ok ? v[0] : -r; o[k + 'max'] = ok ? v[1] : r; });
+    return o;
+  }
   function make(kind, el, extra){
     const base = kind === 'sci' ? {border: false} : Object.assign({border: false, keypad: true, expressions: true, settingsMenu: true, zoomButtons: true, autosize: true}, extra || {});
-    const F = kind === 'sci' ? Desmos.ScientificCalculator : Desmos.GraphingCalculator;
+    const F = kind === 'sci' ? Desmos.ScientificCalculator : kind === 'g3' ? Desmos.Calculator3D : Desmos.GraphingCalculator;
     let calc;
     try { calc = F(el, Object.assign({}, base, themeOpts(), kind === 'sci' ? {} : colorsOpt())); }
     catch(e) { calc = F(el, base); safe(calc, themeOpts()); }
+    if (kind === 'g3') paint3(calc);
     return calc;
   }
   function expr(e, i, pfx){
@@ -75,42 +102,45 @@ const Dz = (() => {
     if (!o.color && (!o.type || o.type === 'expression') && !PLAIN) o.color = palette()[i % 5] || undefined;
     return o;
   }
-  function setGraph(calc, spec, pfx){
+  function setGraph(calc, spec, pfx, three){
     pfx = pfx || 'zb';
     if (!spec.add) calc.removeExpressions(calc.getExpressions().filter(e => String(e.id).startsWith(pfx + '_')));
-    const n = spec.add ? calc.getExpressions().length : 0;
-    (spec.expressions || []).forEach((e, i) => calc.setExpression(expr(e, i + n, pfx + '_')));
-    if (spec.bounds) calc.setMathBounds(spec.bounds);
+    const n = spec.add ? calc.getExpressions().filter(e => e.latex).length : 0;
+    (spec.expressions || []).forEach((e, i) => { const x = three ? expr3(e, i + n) : expr(e, i + n, ''); x.id = pfx + '_' + x.id; calc.setExpression(x); });
+    if (three) { if (spec.bounds || spec.range) calc.setMathBounds(bounds3(spec)); } else if (spec.bounds) calc.setMathBounds(spec.bounds);
   }
   /* each panel keeps its own big graph and calculator, so two panels can show two graphs */
+  const KIND = {graph: 'graph', calc: 'sci', graph3d: 'g3'}, KINDS = Object.values(KIND);
   const slot = p => p._dz || (p._dz = {});
   function big(p, kind){
-    const s = slot(p), k = kind === 'calc' ? 'sci' : 'graph';
+    const s = slot(p), k = KIND[kind];
     if (!s[k]) { const el = document.createElement('div'); el.className = 'dz-big'; s[k] = make(k, el); s[k + 'El'] = el; }
     return s;
   }
-  const each = fn => { $$('.zpanel').forEach(p => { const s = p._dz; if (s) ['graph', 'sci'].forEach(k => s[k] && fn(s[k])); }); inline.forEach(c => fn(c)); };
+  const each = fn => { $$('.zpanel').forEach(p => { const s = p._dz; if (s) KINDS.forEach(k => s[k] && fn(s[k], k === 'g3')); }); inline.forEach(c => fn(c, !!c._zb3)); };
   const api = {
-    load, source, ready: () => !!window.Desmos,
+    load, source, has3d, latex3, ready: () => !!window.Desmos,
     plain(on){ PLAIN = !!on; this.theme(); },
-    park(p){ const pk = park(); (p ? [p] : $$('.zpanel')).forEach(x => { const s = x._dz; if (s) ['graphEl', 'sciEl'].forEach(k => s[k] && s[k].parentNode !== pk && pk.appendChild(s[k])); }); },
-    drop(p){ const s = p._dz; if (!s) return; ['graph', 'sci'].forEach(k => { try { if (s[k]) s[k].destroy(); } catch(e) {} }); ['graphEl', 'sciEl'].forEach(k => { const el = s[k]; if (el && el.parentNode) el.parentNode.removeChild(el); }); p._dz = null; },
+    park(p){ const pk = park(); (p ? [p] : $$('.zpanel')).forEach(x => { const s = x._dz; if (s) KINDS.map(k => k + 'El').forEach(k => s[k] && s[k].parentNode !== pk && pk.appendChild(s[k])); }); },
+    drop(p){ const s = p._dz; if (!s) return; KINDS.forEach(k => { try { if (s[k]) s[k].destroy(); } catch(e) {} }); KINDS.map(k => k + 'El').forEach(k => { const el = s[k]; if (el && el.parentNode) el.parentNode.removeChild(el); }); p._dz = null; },
     resize(){ each(c => c.resize && c.resize()); },
-    theme(){ const o = themeOpts(), co = colorsOpt(); each(c => { safe(c, o); if (co.colors && c.setExpression) safe(c, co); }); },
+    theme(){ const o = themeOpts(), co = colorsOpt(); each((c, three) => { safe(c, o); if (co.colors && c.setExpression) safe(c, co); if (three) paint3(c); }); },
     async mount(pb, kind, spec){
       if (!(await load())) return false;
+      if (kind === 'graph3d' && !has3d()) return 'no3d';
       const p = pb.closest('.zpanel') || document.body;
       const s = big(p, kind);
       pb.innerHTML = ''; pb.classList.add('dz-pb');
-      pb.appendChild(kind === 'calc' ? s.sciEl : s.graphEl);
-      if (kind === 'graph' && spec) setGraph(s.graph, spec, 'zb');
+      pb.appendChild(s[KIND[kind] + 'El']);
+      if (kind !== 'calc' && spec) setGraph(s[KIND[kind]], spec, 'zb', kind === 'graph3d');
       setTimeout(() => this.resize(), 30);
       return true;
     },
     /* plot an equation typed in the / menu: it joins whatever is already on the graph */
     plot(latex){ return openGraph({expressions: [{latex, id: 'q' + Date.now().toString(36)}], add: true}); },
+    plot3(latex){ return openGraph({expressions: [{latex, id: 'q' + Date.now().toString(36)}], add: true}, true); },
     /* "Visualize in Desmos": the big graph in the panel, with this block's expressions */
-    show(spec){ return openGraph(spec); },
+    show(spec, three){ return openGraph(spec, three); },
     /* live graph inside a lesson or a solution */
     inline(el, spec){
       load().then(ok => {
@@ -118,6 +148,16 @@ const Dz = (() => {
         const c = make('graph', el, {keypad: false, settingsMenu: false, expressionsCollapsed: !!spec.collapsed, expressions: spec.list !== false, lockViewport: !!spec.lock});
         setGraph(c, spec, 'b'); inline.set(el, c);
       });
+    },
+    /* The same in 3D. A browser keeps about 16 of these pictures alive at once, so each one is only drawn while it is near the screen;
+       scrolling back brings it back the way it was left. */
+    inline3(el, spec){
+      let c = null, state = null;
+      const on = () => { if (c) return; c = make('g3', el, {keypad: false, settingsMenu: false, expressionsCollapsed: spec.collapsed != null ? !!spec.collapsed : el.clientWidth < 560, expressions: spec.list !== false}); c._zb3 = true;
+        if (state) { try { c.setState(state); } catch(e) {} paint3(c); } else setGraph(c, spec, 'b', true); inline.set(el, c); };
+      const off = () => { if (!c) return; try { state = c.getState(); c.destroy(); } catch(e) {} inline.delete(el); c = null; el.innerHTML = ''; };
+      const io = new IntersectionObserver(L => { if (!el.isConnected) { io.disconnect(); return off(); } L[L.length - 1].isIntersecting ? on() : off(); }, {rootMargin: '250px'});
+      io.observe(el);
     },
     cleanup(){ inline.forEach((c, el) => { if (!el.isConnected) { try { c.destroy(); } catch(e) {} inline.delete(el); } }); },
     /* offline copy from the person's own key */
@@ -177,18 +217,23 @@ function plotToDesmos(b){
   return {expressions: ex, bounds: {left: x0 - (x1 - x0) * .05, right: x1, bottom: y0 - (y1 - y0) * .05, top: y1}};
 }
 
-/* lesson block: {type:"desmos", title, expressions:[...], bounds:{left,right,bottom,top}, height, caption, list, lock} */
-function desmosBlock(b){
+/* lesson block: {type:"desmos", title, expressions:[...], bounds:{left,right,bottom,top}, height, caption, list, lock}
+   and {type:"desmos3d", title, expressions:[...], range or bounds:{x:[a,b],y:[a,b],z:[a,b]}, height, caption, list}.
+   Any block or question can also carry desmos3d:{button, expressions, ...}: a button that opens it underneath (extraButtons in run.js). */
+function desmosBlock(b, three){
   const w = document.createElement('div'); w.className = 'dzb';
   const list = (b.expressions || []).map(e => typeof e === 'string' ? e : e.latex).filter(Boolean);
-  w.innerHTML = `<div class="hd"><b>${inline(b.title || 'Graph it in Desmos')}</b><span class="spacer"></span><button class="btn sm ghost" data-dz="big">⤢ Open in the big graph</button></div>
-    <div class="dz-in" style="height:${Math.max(240, Math.min(640, b.height || 380))}px"><div class="dz-off"><p class="small muted">Desmos isn't set up on this device yet, so here's what this graph plots:</p><ul class="mono small">${list.map(l => `<li>${texHtml(esc(l))}</li>`).join('')}</ul><a class="btn sm" href="#/settings/desmos">Set up Desmos (takes a minute)</a></div></div>
+  w.innerHTML = `<div class="hd"><b>${inline(b.title || (three ? 'See it in Desmos 3D' : 'Graph it in Desmos'))}</b><span class="spacer"></span><button class="btn sm ghost" data-dz="big">⤢ Open in the big ${three ? '3D ' : ''}graph</button></div>
+    <div class="dz-in" style="height:${Math.max(240, Math.min(640, b.height || (three ? 440 : 380)))}px"><div class="dz-off"><p class="small muted">Desmos isn't set up on this device yet, so here's what this graph plots:</p><ul class="mono small">${list.map(l => `<li>${texHtml(esc(three ? Dz.latex3(l) : l))}</li>`).join('')}</ul><a class="btn sm" href="#/settings/desmos">Set up Desmos (takes a minute)</a></div></div>
     ${b.caption ? `<div class="small muted md" style="margin-top:8px">${md(b.caption)}</div>` : ''}`;
   const box = $('.dz-in', w);
-  Dz.load().then(ok => { if (!ok) return; box.innerHTML = ''; const el = document.createElement('div'); el.className = 'dz-live'; box.appendChild(el); Dz.inline(el, b); });
-  w.addEventListener('click', e => { if (e.target.closest('[data-dz=big]')) Dz.show(b); });
+  Dz.load().then(ok => { if (!ok) return;
+    if (three && !Dz.has3d()) { $('.dz-off p', box).textContent = NO3D + ' Here is what this graph plots:'; $('.dz-off a', box).remove(); return; }
+    box.innerHTML = ''; const el = document.createElement('div'); el.className = 'dz-live'; box.appendChild(el); three ? Dz.inline3(el, b) : Dz.inline(el, b); });
+  w.addEventListener('click', e => { if (e.target.closest('[data-dz=big]')) Dz.show(b, three); });
   return w;
 }
+const NO3D = "The Desmos copy on this device can't draw in 3D. Desmos switches 3D on for each key, so this key may not have it.";
 /* a "Visualize in Desmos" button for any block or question that carries desmos:{expressions,bounds} */
 function desmosButton(spec, label){
   const bt = document.createElement('button'); bt.className = 'btn sm dzbtn'; bt.textContent = label || '📈 Visualize in Desmos';
@@ -198,18 +243,20 @@ function desmosButton(spec, label){
 async function desmosPage(pb, kind, spec){
   pb.innerHTML = '<div class="muted small">Loading Desmos…</div>';
   const ok = await Dz.mount(pb, kind, spec);
-  if (ok) return;
+  if (ok === true) return;
   pb.classList.remove('dz-pb');
+  const name = {calc: 'Calculator', graph: 'Graph', graph3d: '3D graph'}[kind];
+  if (ok === 'no3d') { pb.innerHTML = `<h2 class="pt">${name}</h2><p>${NO3D}</p><p class="small muted">The 3D scenes inside lessons don't need Desmos and still work.</p>`; return; }
   const web = document.documentElement.dataset.web === '1';
-  if (web && typeof Cloud !== 'undefined' && !Cloud.uid()) { pb.innerHTML = `<h2 class="pt">${kind === 'calc' ? 'Calculator' : 'Graph'}</h2><p>Sign in and Desmos is ready, with nothing to set up.</p>`; return; }
-  pb.innerHTML = `<h2 class="pt">${kind === 'calc' ? 'Calculator' : 'Graph'}</h2><p>This uses Desmos, and Desmos needs a free key. You add it once and the app saves an offline copy, so after that it works with no internet.</p>
+  if (web && typeof Cloud !== 'undefined' && !Cloud.uid()) { pb.innerHTML = `<h2 class="pt">${name}</h2><p>Sign in and Desmos is ready, with nothing to set up.</p>`; return; }
+  pb.innerHTML = `<h2 class="pt">${name}</h2><p>This uses Desmos, and Desmos needs a free key. You add it once and the app saves an offline copy, so after that it works with no internet.</p>
     <ol class="small"><li>Get a free key at <b>desmos.com/my-api</b>.</li><li>Open <a href="#/settings/desmos">Settings › Desmos</a>, paste it, press <b>Get offline copy</b>.</li></ol>
     <p class="small muted">Already have the <code>calculator.js</code> file? Drop it on the Library page or load it in Settings.</p>`;
 }
 
 addEventListener('zb-theme', () => Dz.theme());
 window.Dz = Dz;
-Dz.latex = exprToLatex; Dz.render = b => renderBlock(b, {});   // for tests and the module maker preview
+Dz.latex = exprToLatex; Dz.render = b => renderBlock(b, {}); Dz.parse = t => parseEasy(t);   // for tests and the module maker preview
 
 /* ---------- the / menu does maths: "4+5", "sqrt(2)*3", "15% of 80", or plots "y = x^2" in Desmos ---------- */
 const QC = (() => {
@@ -257,10 +304,20 @@ const QC = (() => {
   }
   const fmt = v => { if (Math.abs(v) >= 1e15 || (Math.abs(v) < 1e-6 && v !== 0)) return v.toExponential(6).replace(/\.?0+e/, 'e'); return String(+v.toPrecision(12)); };
   /* "y = x^2 + 3", "x^2+y^2=25", "f(x)=sin x", "2x+3", "y>x": something Desmos can plot */
-  function plottable(q){
-    const s = q.trim();
+  const splitXyz = t => t.replace(/(?<![A-Za-z])[xyz]{2,}(?![A-Za-z(])/g, w => w.split('').join('*'));   // xy is x times y
+  /* the same for 3D: "z = x^2 - y^2", "x + 2y + 3z = 6", "x^2 + y^2" (a height for every x and y), or a point like (1, 2, 3) */
+  function plottable3(q){
+    const s = q.trim(); if (s.length > 120) return null;
+    if (/^\(\s*-?[\d.]+(\s*,\s*-?[\d.]+){2}\s*\)$/.test(s)) return s.replace(/\s+/g, '');
+    const v = s.replace(/sqrt|sin|cos|tan|log|ln|abs|exp|pi|theta/gi, ' '), has = c => v.includes(c), rel = /[=<>≤≥]/.test(s);
+    if (rel ? !has('z') : !(has('x') && has('y')) || has('z')) return null;
+    if (/[a-z]{2,}/i.test(v.replace(/[xyz]+/g, ' '))) return null;
+    const l = plottable(rel ? s : 'z=' + s, true); return l;
+  }
+  function plottable(q, three){
+    const s = splitXyz(q.trim());
     if (s.length < 2 || s.length > 120 || /\s{2,}/.test(s)) return null;
-    if (!/[xy]/i.test(s) || /[a-wz]{3,}/i.test(s.replace(/sqrt|sin|cos|tan|log|ln|abs|exp|pi|theta/gi, ''))) return null;
+    if (!(three ? /[xyz]/i : /[xy]/i).test(s) || /[a-wz]{3,}/i.test(s.replace(/sqrt|sin|cos|tan|log|ln|abs|exp|pi|theta/gi, ''))) return null;
     if (!/^[\sxyXY0-9+\-*/^().=<>≤≥,a-z|θπ]+$/i.test(s)) return null;
     const hasOp = /[=<>≤≥+\-*/^]|\d[xy]|\b(sin|cos|tan|sqrt|log|ln|abs|exp)\b/i.test(s);
     if (!hasOp) return null;
@@ -272,5 +329,5 @@ const QC = (() => {
     if (sides.length === 1) latex = 'y=' + latex;
     return latex;
   }
-  return {evaluate, fmt, plottable};
+  return {evaluate, fmt, plottable, plottable3};
 })();

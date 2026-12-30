@@ -10,7 +10,6 @@ usage:
                  by default no Desmos copy or key is in the file and each person adds their own key in Settings)
   --run       put Python and Java inside the file (about 14 MB more), so code runs with no internet at all;
               without it they are downloaded from the website the first time someone presses Run, then kept in the browser
-  --clean     leave out the "Make it funny" voice file (soft swearing), for copies sent by email or shared with a class
   --web DIR   the website version, which asks people to sign in and gets its lessons from the server: DIR/index.html, the dictionary as its own file, and a service worker so it opens with no internet
   --wiki-url URL  the shared Wikipedia copy (a .zim on a server that answers Range requests with CORS) used when online
   --no-wiki   leave out the libzim WASM engine (assets/libzim-wasm.*, ~3 MB); the pure-JS ZIM reader stays
@@ -64,8 +63,6 @@ for chunk in (js, src('theme.js'), src('runbox.js'), src('space3d.js'), src('trb
     assert '</script' not in chunk.lower()
 b64 = lambda p: base64.b64encode(open(p, 'rb').read()).decode()
 fmt_text = open(os.path.join(root, 'MODULE_FORMAT.md') if os.path.exists(os.path.join(root, 'MODULE_FORMAT.md')) else asset('MODULE_FORMAT.md'), encoding='utf-8').read()
-if '--clean' in flags:   # classroom-clean voice line, so the file passes school and mail filters
-    fmt_text = re.sub(r'Soft profanity is fine when it lands;[^.]*\.', 'Keep it classroom-clean: no swear words, no slurs, nothing aimed at real groups.', fmt_text)
 RUN = {k: open(asset('run/%s.zbrun' % k), 'rb').read() for k in ('python', 'java')}   # the code runner's engines (tools/mkrun.py)
 TR = open(asset('tr/engine.zbrun'), 'rb').read()   # the translator's engine (tools/langs.py)
 parts = {
@@ -78,7 +75,6 @@ parts = {
     '/*WIKIURL*/': jsonsafe(wiki_url),
     '/*SKILL*/': jsonsafe(open(asset('SKILL.md'), encoding='utf-8').read()),
     '/*FORMAT*/': jsonsafe(fmt_text),
-    '/*VOICE*/': '""' if '--clean' in flags else jsonsafe(open(asset('voice-genz.md'), encoding='utf-8').read()),
     '/*EXAMPLE*/': jsonsafe(open(asset('example-demand-supply.zbmod.json'), encoding='utf-8').read()),
     '/*BBROOM*/': jsonsafe({k: open(asset('bb-room.' + k), encoding='utf-8').read() for k in ('js', 'css')}),
     '/*DICT*/': '' if '--no-dict' in flags else b64(asset('wordnet.zbdict')),

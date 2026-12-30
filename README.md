@@ -60,7 +60,7 @@ python3 source/build.py --bundle        # zeroBloat_with_modules.html, every mod
 python3 source/build.py OUT.html modules/isc-xii-economics.zbmod.json   # custom build
 ```
 
-Flags: `--clean` leaves out the "Make it funny" voice file (for copies sent by email or shared with a class). `--desmos PATH` builds in a Desmos `calculator.js` you have; only for your own private copy, never commit or share a file built that way. `--no-dict` leaves out the WordNet dictionary (about 5.6 MB) and `--no-wiki` leaves out the libzim WebAssembly engine (about 3 MB; the pure-JS ZIM reader stays). The full app is about 11 MB.
+Flags: `--desmos PATH` builds in a Desmos `calculator.js` you have; only for your own private copy, never commit or share a file built that way. `--no-dict` leaves out the WordNet dictionary (about 5.6 MB) and `--no-wiki` leaves out the libzim WebAssembly engine (about 3 MB; the pure-JS ZIM reader stays). The full app is about 11 MB.
 
 `--run` puts the Python and Java engines inside the file (about 14 MB more). Without it they are downloaded from the website the first time someone presses Run, checked, and kept in the browser. Python libraries are always fetched that way. `source/tools/mkrun.py` updates the engines and `source/tools/libs.py` the libraries.
 

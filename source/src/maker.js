@@ -8,14 +8,12 @@ const SUBJECTS = ['Physics', 'Chemistry', 'Mathematics', 'Biology', 'Economics',
 const GOALS = {pass: ['Pass comfortably', 'Every syllabus point, the common question types, about 20 questions per chapter.', 20],
                score: ['Score high', 'Every syllabus point in depth, every question type, about 40 questions per chapter.', 40],
                top: ['Go for full marks', 'Every syllabus point in full depth, plus the tricky and rare question types, about 60 questions per chapter.', 60]};
-const VOICES = {clean: ['Funny, classroom-clean', 'Jokes that carry the idea. Good for sharing with a class.'],
-                genz: ['Make it funny', 'Gen Z texting energy that roasts the mistake, not you. Definitions stay in exam wording.'],
+const VOICES = {funny: ['Funny', 'Jokes that carry the idea. Definitions stay in exam wording.'],
                 plain: ['Plain and serious', 'Clear and friendly, no jokes.']};
-if (!String(embedded('zb-voice') || '').trim()) delete VOICES.genz;   // the clean build ships without that voice
 const MATS = [['syllabus', 'The official syllabus'], ['papers', 'Past papers or specimen papers'], ['schemes', 'Marking schemes or examiner reports'], ['notes', 'My notes or the textbook chapters'], ['other', 'Other books, slides, worksheets or web pages, from any publisher or board']];
 const AIS = {claude: ['Claude', 'Best at this. It writes the file for you.'], chatgpt: ['ChatGPT', 'Works. It sends one part at a time, and you add each one.'], gemini: ['Gemini', 'Works. It sends one part at a time, and you add each one.'], other: ['Something else', 'Any chat AI that can read files.']};
 const andList = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
-const blankMaker = () => ({board: '', cls: '', subject: '', scope: 'all', chapters: '', skipHave: true, goal: 'score', exam: '', pyq: '', voice: 'clean', weak: '', mats: {syllabus: true, papers: true}, docs: '', syl: '', ai: 'claude'});
+const blankMaker = () => ({board: '', cls: '', subject: '', scope: 'all', chapters: '', skipHave: true, goal: 'score', exam: '', pyq: '', voice: 'funny', weak: '', mats: {syllabus: true, papers: true}, docs: '', syl: '', ai: 'claude'});
 function mkSave(){ prefs.maker = MK.a; savePrefs(); }
 function mkHave(a){ return subjects().find(s => slug(s.board) === slug(a.board) && slug(s.class) === slug(a.cls) && slug(s.subject) === slug(a.subject)); }
 /* a module that comes in pieces keeps one id, or the second piece would start a second module */
@@ -110,9 +108,8 @@ function mkPrompt(a){
   if (mats.length || a.docs.trim()) L.push('How to use my files, whoever wrote or published them:', ...docRules(a));
   if (syl) L.push('The official syllabus for these chapters, pasted by me. It is the scope:', '', '<syllabus>', syl, '</syllabus>');
   L.push('', '## Voice');
-  if (a.voice === 'clean') L.push('Use the voice in rule 2 of the instructions: funny and classroom-clean.');
+  if (a.voice === 'funny') L.push('Use the voice in rule 2 of the instructions.');
   if (a.voice === 'plain') L.push('Replace rule 2 of the instructions with this: plain, friendly and clear, with short sentences and no jokes. Everything else about definitions, mug answers and model answers stays as written. Ignore the "voice pass" in the workflow.');
-  if (a.voice === 'genz') L.push('Replace rule 2 of the instructions with the rule below. Because of it, skip the language check at the end of the section 5 validator. Every other check stays.', '', String(embedded('zb-voice') || '').trim());
   L.push('', '## Answer positions');
   L.push('Spread the correct answers: in every MCQ, check, predict gate, faded step and chain slot, put the right option in a different position each time, roughly evenly across A, B, C and D. Do not default to the second option or make the first choice always right. Shuffle each set of options after writing it and set `answer` to the new index, moving `feedback` with the options. The validator rejects modules where one position holds more than 40% of the answers.');
   L.push('', '## Desmos (optional)');
@@ -275,7 +272,7 @@ function mkEasyPrompt(a){
     '3. **Honest sources.** @source names a real paper only if you can see that question in a file I attached or a page you opened. Every other question is "Original". Never guess a year.',
     '4. **Make me think.** One idea per screen. Real situation first, then a picture or table, then the formal definition. Use the items that fit the lesson, not all of them. Every option gets its own reason after =>. A lesson has 3 to 6 screens, a @predict before any @plot, at least one more check (@mcq, @cloze, @faded, @sort or @chain), and about 600 to 1,000 words.',
     '5. **Questions like the real paper.** Mix multiple choice, numbers and written answers, from easy to hard, with no repeats. Put the right option in a different place each time.');
-  L.push('6. ' + (a.voice === 'genz' ? String(embedded('zb-voice') || '').trim().replace(/^2\.\s*/, '') : a.voice === 'plain' ? '**Voice:** plain, friendly and clear, short sentences, no jokes.' : '**Voice:** funny and classroom-clean. The joke has to explain the idea, so remembering it means remembering the point. No swearing. No jokes inside @def, @card, @rule or model answers.'));
+  L.push('6. ' + (a.voice === 'plain' ? '**Voice:** plain, friendly and clear, short sentences, no jokes.' : '**Voice:** funny, like a witty friend explaining it. The joke has to explain the idea, so remembering it means remembering the point. Tease the mistake, never the student. Keep the language light, and nothing aimed at real groups. No jokes inside @def, @card, @rule or model answers.'));
   L.push('', '# My documents');
   if (syl) L.push('The official syllabus is pasted at the end of this message. It decides what goes in.');
   if (got.length) L.push(`I attached: ${andList(got)}.${a.docs.trim() ? ' About them: ' + a.docs.trim() : ''}`, docRules(a).join('\n'));
@@ -354,7 +351,7 @@ function pastedJSON(t){   // teacher.js reads pasted question lists with it
 }
 function viewMake(){
   crumbs([['Library','#/'],['Make a module']]);
-  if (!MK.a) { MK.a = Object.assign(blankMaker(), prefs.maker || {}); MK.a.mats = {...MK.a.mats}; if (MK.a.ai !== 'claude' && MK.a.id && MK.a.idFor === mkKey(MK.a) && planFor(MK.a.id)) MK.step = STEPS.length; }   // half-way through adding parts: straight back to it
+  if (!MK.a) { MK.a = Object.assign(blankMaker(), prefs.maker || {}); MK.a.mats = {...MK.a.mats}; if (!VOICES[MK.a.voice]) MK.a.voice = 'funny'; if (MK.a.ai !== 'claude' && MK.a.id && MK.a.idFor === mkKey(MK.a) && planFor(MK.a.id)) MK.step = STEPS.length; }   // half-way through adding parts: straight back to it
   const a = MK.a, n = STEPS.length, s = STEPS[MK.step];
   if (MK.step === n && a.ai !== 'claude' && a.idFor !== mkKey(a)) { a.id = mkId(a); a.idFor = mkKey(a); mkSave(); }
   app().innerHTML = `<div class="maker"><header class="mk-h"><h1>Make a module</h1><p class="lead">Answer ${n} quick questions. zeroBloat turns them into one prompt for any AI, with the module-making rules already inside.</p></header>

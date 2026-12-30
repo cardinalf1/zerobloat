@@ -133,11 +133,12 @@ const Cloud = (() => {
     const text = canon(outgoing(m)), h = hex(await sha256(text)).slice(0, 40);
     return {text, h, zip: () => new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob()};
   }
-  async function gunzip(res){
+  async function gunText(res){
     const rd = res.body.pipeThrough(new DecompressionStream('gzip')).getReader(), parts = []; let n = 0;
     for (;;) { const {done, value} = await rd.read(); if (done) break; n += value.length; if (n > SAFE_MAX) { rd.cancel(); throw new Error('That module is too big to open.'); } parts.push(value); }
-    return JSON.parse(await new Blob(parts).text());
+    return new Blob(parts).text();
   }
+  const gunzip = async res => JSON.parse(await gunText(res));
   const unpack = async res => normaliseModule(safeModule(await gunzip(res)));
   const fileUrl = f => '/storage/v1/object/modules/' + f.split('/').map(encodeURIComponent).join('/');
   const download = async row => unpack(await send(fileUrl(row.file), {auth: !!uid() && !S.dead, raw: true}));
@@ -221,6 +222,14 @@ const Cloud = (() => {
   async function setLessons(m){
     const p = await pack(m), file = `shared/sat-digital-${p.h}.gz`; await putFile(file, new Blob([await p.zip()], {type: 'application/gzip'}));
     const old = await rpc('admin_set_lessons', {p_title: modTitle(m), p_version: String(m.version || ''), p_hash: p.h}); if (old) await dropFile(old); modsDirty = true; soon(500);
+  }
+  /* the calculator for people the admin picks: one private file, named after what's in it */
+  const textHash = async t => hex(await sha256(t)).slice(0, 40), dzFile = h => `desmos/${h}.gz`;
+  async function getDesmos(h){ const js = await gunText(await send(fileUrl(dzFile(h)), {auth: true, raw: true})); if (await textHash(js) !== h) throw new Error('The calculator arrived damaged.'); return js; }
+  async function setDesmos(js){
+    const h = js ? await textHash(js) : null;
+    if (h) await putFile(dzFile(h), await new Response(new Blob([js]).stream().pipeThrough(new CompressionStream('gzip'))).blob().then(b => new Blob([b], {type: 'application/gzip'})));
+    const old = await rpc('admin_desmos_file', {p_hash: h}); if (old) await dropFile(old);
   }
   async function upload(m, extra){
     if (!/^[A-Za-z0-9][A-Za-z0-9._~-]{0,99}$/.test(m.id)) throw new Error(`“${modTitle(m)}” has an id the server can't store: ${m.id}`);
@@ -352,7 +361,7 @@ const Cloud = (() => {
     for (const k of ['progress', 'modules', 'hiddenBundled', 'prefs', 'classes', 'work', 'drafts']) await DB.del(k + '@' + old);
     for (const k of (await DB.get('wlIdx')) || []) await DB.del('wl:' + k);   // Wikipedia pages they read
     for (const k of (await DB.get('wl2Idx')) || []) await DB.del('wl2:' + k);
-    for (const k of ['wlIdx', 'wl2Idx', 'prefs']) await DB.del(k);
+    for (const k of ['wlIdx', 'wl2Idx', 'prefs', 'desmosSite']) await DB.del(k);
     try { ['zb_theme', 'zb_custom_themes'].forEach(k => localStorage.removeItem(k)); } catch(e) {}
     history.replaceState(null, '', '#/'); location.reload();   // nothing of theirs stays in memory either
     await new Promise(() => {});
@@ -361,7 +370,7 @@ const Cloud = (() => {
   const password = async (name, pass) => { name = name.trim().toLowerCase(); let t; try { t = await send('/auth/v1/token?grant_type=password', {body: {email: mail(name), password: pass}}); } catch(e) { if (e.code === 'invalid_credentials') report('signin_failed', '', {who: name}); throw e; } return enter(t, name); };
   /* what the server says this person may do. It checks again every time, so this only decides which buttons show */
   let may = {};
-  async function access(){ const had = may.full_sat; may = {}; if (uid() && online() && !S.dead) try { may = await rpc('my_access'); if (had !== undefined && had !== may.full_sat) { modsDirty = true; soon(500); } } catch(e) {} const b = $('#adminbtn'); if (b) b.hidden = !may.admin; Cls.badge(); if (may.admin && /^#\/account$/.test(location.hash) && !document.querySelector('.modal')) route(); return may; }
+  async function access(){ const had = may.full_sat; may = {}; if (uid() && online() && !S.dead) try { may = await rpc('my_access'); if ('desmos' in may) Dz.tidy(may); if (had !== undefined && had !== may.full_sat) { modsDirty = true; soon(500); } } catch(e) {} const b = $('#adminbtn'); if (b) b.hidden = !may.admin; Cls.badge(); if (may.admin && /^#\/account$/.test(location.hash) && !document.querySelector('.modal')) route(); return may; }
 
   async function googleGo(){
     const v = b64url(crypto.getRandomValues(new Uint8Array(48))); sessionStorage.setItem('zb_pkce', v);
@@ -378,7 +387,7 @@ const Cloud = (() => {
   }
 
   return {
-    uid, status, show, run, soon, password, googleGo, guestStuff, takeGuest, upload, download, addLib, place, pack, putFile, dropFile, mine, bankCount, ownCount, setLessons, submit, report, access, may: () => may, send, rpc, account, COLS, switchTo,
+    uid, status, show, run, soon, password, googleGo, guestStuff, takeGuest, upload, download, addLib, place, pack, putFile, dropFile, mine, bankCount, ownCount, setLessons, getDesmos, setDesmos, submit, report, access, may: () => may, send, rpc, account, COLS, switchTo,
     me: () => S, google: () => google,
     touch: () => soon(3000), touchModules: () => { modsDirty = true; soon(3000); },
     signup: (u, p) => account({do: 'signup', username: u, password: p}),

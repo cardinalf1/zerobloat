@@ -2,8 +2,8 @@
    No Desmos key ships in this file. Each person adds their own free key once (Settings > Desmos) and the app saves an
    offline copy of the calculator in this browser, or they load a calculator.js file they already have.
    A private build can embed a copy with build.py --desmos PATH; never share a file built that way.
-   On the website (2.10.0) the admin can save one key for everyone (Admin > Storage). It never ships in the page: a signed-in
-   browser asks the account for it and fetches the calculator from desmos.com, then keeps that copy for offline use.
+   With an account (2.21.0) an admin switches Desmos on for chosen people (Admin > People). Their browser gets the calculator from the
+   site's own private storage, never from desmos.com, and keeps a copy for offline use until the switch goes off.
    Desmos 3D (2.19.0) comes in the same calculator.js: Desmos.Calculator3D. Desmos switches it on per key, so has3d() asks first. */
 const DESMOS_URL = 'https://www.desmos.com/api/v1.11/calculator.js';
 const Dz = (() => {
@@ -14,29 +14,30 @@ const Dz = (() => {
     const bin = Uint8Array.from(atob(b64.replace(/\s+/g, '')), c => c.charCodeAt(0));
     return await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
   }
+  const looksRight = js => /Desmos/.test(js.slice(0, 50000)) && /GraphingCalculator/.test(js);
   async function source(){
     const emb = document.getElementById('zb-desmos-gz');
     if (emb && emb.textContent.trim().length > 100) { try { return await gunzipB64(emb.textContent); } catch(e) {} }
-    return (await DB.get('desmos')) || null;
+    return (await own()) || (await site());
   }
-  /* the website's key for everyone: fetched once into this browser, or (if desmos.com won't hand the file to fetch) loaded as a script */
-  async function shared(){
-    if (typeof Cloud === 'undefined' || !Cloud.uid() || !navigator.onLine) return null;
-    let key = null; try { key = await Cloud.rpc('desmos_key'); } catch(e) { return null; }
-    if (!key || !/^[A-Za-z0-9]{12,64}$/.test(key)) return null;
-    try { await api.fetchCopy(key); return (await DB.get('desmos')) || null; }
-    catch(e) {
-      return await new Promise(res => { const s = document.createElement('script'); s.src = `${DESMOS_URL}?apiKey=${encodeURIComponent(key)}`;
-        s.onload = () => res(window.Desmos ? true : null); s.onerror = () => res(null); document.head.appendChild(s); });
-    }
+  /* a copy this person loaded themselves. Before 2.21.0 the website saved everyone's shared copy in the same place, so there it only counts with the mark */
+  const own = async () => (!ONWEB || await DB.get('desmosOwn')) ? (await DB.get('desmos')) || null : null;
+  /* the account's calculator. The server is asked each time there is internet, so turning someone off takes effect the next time they open the app */
+  let why = '';   // off: not switched on, empty: switched on but no calculator put in yet, fail: couldn't get it
+  async function site(){
+    const me = Cloud.uid(); if (!me) { why = 'off'; return null; }
+    let c = await DB.get('desmosSite'); if (c && c.uid !== me) c = null;
+    let r; try { if (!online()) throw 0; r = await Cloud.rpc('my_desmos'); } catch(e) { why = 'fail'; return c ? c.js : null; }
+    if (!r || !r.hash) { why = r ? 'empty' : 'off'; await DB.del('desmosSite'); return null; }
+    if (c && c.hash === r.hash) return c.js;
+    try { const js = await Cloud.getDesmos(r.hash); if (Cloud.uid() !== me) return null; await DB.set('desmosSite', {uid: me, hash: r.hash, js}); return js; }
+    catch(e) { why = 'fail'; return c ? c.js : null; }
   }
   function load(){
     if (window.Desmos) return Promise.resolve(true);
     if (loading) return loading;
     loading = (async () => {
-      let src = await source();
-      if (!src) src = await shared();
-      if (src === true) return !!window.Desmos;   // loaded straight from desmos.com
+      const src = await source();
       if (!src) { loading = null; return false; }
       const s = document.createElement('script'); s.textContent = src; document.head.appendChild(s);
       if (!window.Desmos) { loading = null; return false; }
@@ -119,7 +120,7 @@ const Dz = (() => {
   }
   const each = fn => { $$('.zpanel').forEach(p => { const s = p._dz; if (s) KINDS.forEach(k => s[k] && fn(s[k], k === 'g3')); }); inline.forEach(c => fn(c, !!c._zb3)); };
   const api = {
-    load, source, has3d, latex3, ready: () => !!window.Desmos,
+    load, source, has3d, why: () => why, latex3, ready: () => !!window.Desmos,
     plain(on){ PLAIN = !!on; this.theme(); },
     park(p){ const pk = park(); (p ? [p] : $$('.zpanel')).forEach(x => { const s = x._dz; if (s) KINDS.map(k => k + 'El').forEach(k => s[k] && s[k].parentNode !== pk && pk.appendChild(s[k])); }); },
     drop(p){ const s = p._dz; if (!s) return; KINDS.forEach(k => { try { if (s[k]) s[k].destroy(); } catch(e) {} }); KINDS.map(k => k + 'El').forEach(k => { const el = s[k]; if (el && el.parentNode) el.parentNode.removeChild(el); }); p._dz = null; },
@@ -171,11 +172,14 @@ const Dz = (() => {
       if (r.status === 403) throw new Error('Desmos does not recognise this key. Check it at desmos.com/my-api.');
       if (!r.ok) throw new Error(`Desmos answered with an error (HTTP ${r.status}). Try again later.`);
       const txt = await r.text(); if (!/Desmos/.test(txt.slice(0, 50000))) throw new Error('Desmos sent something that is not the calculator.');
-      await DB.set('desmos', txt); loading = null; return txt.length;
+      await DB.set('desmos', txt); await DB.set('desmosOwn', true); loading = null; return txt.length;
     },
-    async fromFile(f){ const txt = await f.text(); if (!/Desmos/.test(txt.slice(0, 50000)) || !/GraphingCalculator/.test(txt)) throw new Error('That file is not the Desmos calculator script.'); await DB.set('desmos', txt); loading = null; return txt.length; },
-    async remove(){ await DB.set('desmos', null); },
-    async status(){ if (document.getElementById('zb-desmos-gz') && document.getElementById('zb-desmos-gz').textContent.trim().length > 100) return 'built in'; return (await DB.get('desmos')) ? 'saved' : 'none'; }
+    async fromFile(f){ const txt = await f.text(); if (!looksRight(txt)) throw new Error('That file is not the Desmos calculator script.'); await DB.set('desmos', txt); await DB.set('desmosOwn', true); loading = null; return txt.length; },
+    async remove(){ await DB.del('desmos'); await DB.del('desmosOwn'); loading = null; },
+    looksRight, saved: () => DB.get('desmos'),
+    /* what the server says about this person: drop the account's copy when it's off, and the copies the website gave everyone before 2.21.0 */
+    async tidy(may){ if (!may.desmos) await DB.del('desmosSite'); if (ONWEB && !may.admin && !(await DB.get('desmosOwn'))) await DB.del('desmos'); },
+    async status(){ if (document.getElementById('zb-desmos-gz') && document.getElementById('zb-desmos-gz').textContent.trim().length > 100) return 'built in'; return (await own()) ? 'saved' : (await site()) ? 'account' : 'none'; }
   };
   return api;
 })();
@@ -224,11 +228,11 @@ function desmosBlock(b, three){
   const w = document.createElement('div'); w.className = 'dzb';
   const list = (b.expressions || []).map(e => typeof e === 'string' ? e : e.latex).filter(Boolean);
   w.innerHTML = `<div class="hd"><b>${inline(b.title || (three ? 'See it in Desmos 3D' : 'Graph it in Desmos'))}</b><span class="spacer"></span><button class="btn sm ghost" data-dz="big">⤢ Open in the big ${three ? '3D ' : ''}graph</button></div>
-    <div class="dz-in" style="height:${Math.max(240, Math.min(640, b.height || (three ? 440 : 380)))}px"><div class="dz-off"><p class="small muted">Desmos isn't set up on this device yet, so here's what this graph plots:</p><ul class="mono small">${list.map(l => `<li>${texHtml(esc(three ? Dz.latex3(l) : l))}</li>`).join('')}</ul><a class="btn sm" href="#/settings/desmos">Set up Desmos (takes a minute)</a></div></div>
+    <div class="dz-in" style="height:${Math.max(240, Math.min(640, b.height || (three ? 440 : 380)))}px"><div class="dz-off"><p class="small muted">Desmos isn't ${ONWEB ? 'on for you here' : 'set up on this device yet'}, so here's what this graph plots:</p><ul class="mono small">${list.map(l => `<li>${texHtml(esc(three ? Dz.latex3(l) : l))}</li>`).join('')}</ul>${ONWEB ? '' : '<a class="btn sm" href="#/settings/desmos">Set up Desmos (takes a minute)</a>'}</div></div>
     ${b.caption ? `<div class="small muted md" style="margin-top:8px">${md(b.caption)}</div>` : ''}`;
   const box = $('.dz-in', w);
   Dz.load().then(ok => { if (!ok) return;
-    if (three && !Dz.has3d()) { $('.dz-off p', box).textContent = NO3D + ' Here is what this graph plots:'; $('.dz-off a', box).remove(); return; }
+    if (three && !Dz.has3d()) { $('.dz-off p', box).textContent = NO3D + ' Here is what this graph plots:'; const a = $('.dz-off a', box); if (a) a.remove(); return; }
     box.innerHTML = ''; const el = document.createElement('div'); el.className = 'dz-live'; box.appendChild(el); three ? Dz.inline3(el, b) : Dz.inline(el, b); });
   w.addEventListener('click', e => { if (e.target.closest('[data-dz=big]')) Dz.show(b, three); });
   return w;
@@ -240,6 +244,11 @@ function desmosButton(spec, label){
   bt.onclick = () => Dz.show(spec); return bt;
 }
 
+/* why there's no calculator, for someone with an account or on the website */
+const dzWhy = () => (!Cloud.uid() ? '<p>Sign in first. Desmos is only for people the admin switches it on for.</p>'
+  : Dz.why() === 'empty' ? `<p>Desmos is on for you, but the calculator hasn't been put in yet.</p>${Cloud.may().admin ? '<p><a class="btn sm" href="#/admin/storage">Put it in from Admin › Storage</a></p>' : ''}`
+  : Dz.why() === 'fail' ? "<p>Couldn't get the calculator. Check your internet and open this again.</p>"
+  : "<p>Desmos isn't on for your account. The admin can switch it on for you.</p>") + '<p class="small muted">The plots and 3D scenes inside lessons still work without it.</p>';
 async function desmosPage(pb, kind, spec){
   pb.innerHTML = '<div class="muted small">Loading Desmos…</div>';
   const ok = await Dz.mount(pb, kind, spec);
@@ -247,8 +256,7 @@ async function desmosPage(pb, kind, spec){
   pb.classList.remove('dz-pb');
   const name = {calc: 'Calculator', graph: 'Graph', graph3d: '3D graph'}[kind];
   if (ok === 'no3d') { pb.innerHTML = `<h2 class="pt">${name}</h2><p>${NO3D}</p><p class="small muted">The 3D scenes inside lessons don't need Desmos and still work.</p>`; return; }
-  const web = document.documentElement.dataset.web === '1';
-  if (web && typeof Cloud !== 'undefined' && !Cloud.uid()) { pb.innerHTML = `<h2 class="pt">${name}</h2><p>Sign in and Desmos is ready, with nothing to set up.</p>`; return; }
+  if (ONWEB || (Cloud.uid() && Dz.why() !== 'off')) { pb.innerHTML = `<h2 class="pt">${name}</h2>${dzWhy()}`; return; }
   pb.innerHTML = `<h2 class="pt">${name}</h2><p>This uses Desmos, and Desmos needs a free key. You add it once and the app saves an offline copy, so after that it works with no internet.</p>
     <ol class="small"><li>Get a free key at <b>desmos.com/my-api</b>.</li><li>Open <a href="#/settings/desmos">Settings › Desmos</a>, paste it, press <b>Get offline copy</b>.</li></ol>
     <p class="small muted">Already have the <code>calculator.js</code> file? Drop it on the Library page or load it in Settings.</p>`;

@@ -11,7 +11,7 @@ The app shows its version at the bottom of the home page and writes it into ever
 - Step through code (Raghav): every Python and Java editor has a **Step through** button. It shows the line that runs next, every variable, list, object and function call, what changed, and what has been printed so far. Go forwards, backwards, drag the slider, use the arrow keys or press Play.
 - Two names for the same list or object point to one numbered card, so shared lists, linked lists and recursion make sense.
 - Errors are shown on the line where they happen, and programs that ask for input ask at the right step. Recording stops after 1,000 steps, so an endless loop can be looked at too.
-- Modules can open a program straight into it with a `trace` button on any block or question. The module instructions explain when to use one.
+- Modules can open a program straight into it with a `trace` button on any block or question. The full module instructions and the short Gemini and ChatGPT prompt both explain when to use one (`@trace` in zeroBloat text).
 - Java has no built-in way to do this, so zeroBloat writes recording calls into a copy of the program before building it. The few programs it can't follow say so, and still run as before.
 - New: `source/src/stepbox.js`, `source/src/steps.js`, `source/skill-tools/steps_patch.py` and the `steps` part of `source/examples/live_test.js`.
 

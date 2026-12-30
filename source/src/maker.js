@@ -115,8 +115,9 @@ function mkPrompt(a){
   L.push('', '## Desmos (optional)');
   L.push('zeroBloat has Desmos built in. If a live graph would make something click (sliders on a family of curves, inequalities, regressions, transformations, or a question that is fastest to solve by graphing), you may use the `desmos` block or a question\'s `desmos` field described in the instructions. It is optional: only use it where it helps.');
   L.push('', '## Code that runs and 3D');
-  L.push('zeroBloat can run Python (with NumPy, pandas, matplotlib, seaborn, SciPy, SymPy and scikit-learn) and Java inside a lesson, and it can draw 3D scenes. The instructions describe the `run` and `scene3d` blocks, and the `live` and `view3d` fields that put a button on any block or question.',
+  L.push('zeroBloat can run Python (with NumPy, pandas, matplotlib, seaborn, SciPy, SymPy and scikit-learn) and Java inside a lesson, and it can draw 3D scenes. The instructions describe the `run` and `scene3d` blocks, and the `live`, `trace` and `view3d` fields that put a button on any block or question.',
     '- If this subject has programs, data or methods worth trying by hand, let me run them: a `run` block with a gap or a bug to fix and tests that check it, or a "Run it live" button under an example that is already explained.',
+    '- If the hard part is following what a program does (loops, recursion, sorting, references, objects), add a `trace` button: it steps through the code one line at a time and shows every variable change. Ask me to predict something first.',
     '- If an idea lives in space (vectors, planes, solids, fields, molecules, orbits), show it as a `scene3d` block, or put a "See it in 3D" button under the text or the solution. Every 3D scene needs a mission or a question, not only something to spin.',
     '- Leave both out where they would not teach anything. Run every program and test before you hand it over if you can; if you cannot, tell me which ones you did not run.');
   L.push('', '## Interactives');

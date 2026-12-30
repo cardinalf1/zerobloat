@@ -213,6 +213,17 @@ Use a button when the code or the scene is an extra look at something already ex
 - **Java** is one file with a `main` method, in Java 25 with the usual `java.lang` and `java.util` classes. No files, windows (Swing) or network. Two differences from a normal computer: using `null` or a wrong array index stops the program with the right message, but `catch` can't catch it; and a wrong cast such as `(Integer) obj` goes unnoticed. So don't build a lesson on catching `NullPointerException`, `ArrayIndexOutOfBoundsException` or `ClassCastException`. Dividing by zero, `NumberFormatException`, `ArrayList` and `String` index errors and your own exceptions can be caught as usual.
 - Run every program and every test yourself before handing over, if you can run code. If you can't, read them line by line and say which ones you did not run.
 
+**Stepping through code: `trace` (app 2.20+)**
+Every `run` block and `live` button already has a **Step through** button. It records the program and lets the student go forwards and backwards one line at a time, with every variable, list, object and function call drawn beside the code. To open a program straight into that view, put `trace` on any block or question:
+```json
+{ "type": "md", "md": "Each pass of the loop compares `n` with the best mark **so far**.",
+  "trace": { "button": "Watch best change", "lang": "python", "code": "best = 0\nfor n in [41, 78, 56]:\n    if n > best:\n        best = n\nprint(best)" } }
+```
+- `trace` takes the fields of a `run` block, plus `input` (what gets typed, one line each, so nobody has to type while stepping). On a question the button appears after answering, next to the solution. `"button"` changes the words on it.
+- Use it for dry runs, loops, swapping, searching and sorting, recursion, references (two names for one list), objects and linked lists. Ask first: a `predict` such as "What is `best` after the second pass?", then the button on the block after it.
+- Keep it small. Aim for under 60 steps (one step per line run) and lists of up to 8 items. Recording stops after 1,000 steps.
+- Python and Java both work. In Java, code inside a lambda or an anonymous class counts as one step, and a few unusual programs can't be recorded; the app says so and Run it live still works.
+
 **3D scenes: `scene3d` (app 2.5+)**
 Use one when flat paper hides the idea: vectors in space, planes and lines, surfaces, solids of revolution, magnetic and electric fields, molecule shapes, crystal cells. Don't use 3D for something a flat graph shows just as well, and never for 3D bar or pie charts. `z` points up.
 ```json
@@ -347,7 +358,7 @@ Restoring merges: modules are added or replaced by id, attempts are deduplicated
 ## Checklist for an AI writing a module
 - **Spread the right answers.** In every set of options (practice MCQs, `mcq`/`check`/`predict` blocks, `faded` step choices, `chain` slot choices) put the correct one in a different position each time, roughly evenly across A, B, C and D over a chapter. Never default to the second option, and never make the first chain choice always right. Write each set, then shuffle it and set `answer` to the new index (move `feedback[]` with the options). The app also reshuffles options when it shows them, unless they say things like "both A and B" or the solution names a letter, so don't refer to options by letter.
 - **Optional Desmos (app 1.2+):** you can use a `desmos` block for a live Desmos graph in a lesson, or add `"desmos": {"expressions": [...], "bounds": {...}}` to a question so its solution shows the graph. Use it where it helps (inequalities, regressions, families of curves, transformations, "solve it in Desmos" methods). Don't force it.
-- **Live code and 3D (app 2.5+):** for computer science, data, statistics or any method a student should try, add a `run` block or a `live` button (Python or Java, with checks). For anything that lives in space (vectors, planes, solids, fields, molecules), add a `scene3d` block or a `view3d` button. Use them where they teach something, not in every lesson.
+- **Live code and 3D (app 2.5+):** for computer science, data, statistics or any method a student should try, add a `run` block or a `live` button (Python or Java, with checks). Where the order of the steps is the hard part (loops, recursion, sorting, references), add a `trace` button that steps through the code. For anything that lives in space (vectors, planes, solids, fields, molecules), add a `scene3d` block or a `view3d` button. Use them where they teach something, not in every lesson.
 1. Teach the official syllabus and nothing else (rule zero). Copy syllabus wording verbatim into `syllabus` / chapter `syllabus`.
 1b. Check the levels: every chapter has a `unit` from `syllabus`, and nothing sits a level too high or too low (see "The levels").
 2. Keep ids stable and lowercase-with-dashes. Bump `version` on every change.

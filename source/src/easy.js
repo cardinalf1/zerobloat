@@ -90,7 +90,7 @@ function looseJSON(text){
   return {docs, cut, fixed};
 }
 /* "\frac" written with one backslash is legal JSON, but it means a form feed and "rac". Put the LaTeX back. Also: answers given as "B" or as the option's own words */
-const RAW_KEYS = new Set(['code', 'html', 'svg', 'src', 'input', 'expect', 'after', 'tests', 'live']);
+const RAW_KEYS = new Set(['code', 'html', 'svg', 'src', 'input', 'expect', 'after', 'tests', 'live', 'trace']);
 function tidyJSON(v, key){
   if (typeof v === 'string') {
     if (RAW_KEYS.has(key) || !/[\b\f\t\n\r]/.test(v)) return v;

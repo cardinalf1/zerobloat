@@ -58,8 +58,8 @@ kdir = os.path.join(here, 'assets', 'katex')
 import re
 katex_css = re.sub(r'src:url\(fonts/([\w-]+)\.woff2\) format\("woff2"\)[^;}]*', lambda mo: 'src:url(data:font/woff2;base64,%s) format("woff2")' % base64.b64encode(open(os.path.join(kdir, mo.group(1) + '.woff2'), 'rb').read()).decode(), open(os.path.join(kdir, 'katex.min.css'), encoding='utf-8').read())
 assert 'url(fonts' not in katex_css
-js = src('app.js').replace('/*FEATURES*/', src('net.js') + '\n' + src('rich.js') + '\n' + src('levels.js') + '\n' + src('safe.js') + '\n' + src('cloud.js') + '\n' + src('market.js') + '\n' + src('front.js') + '\n' + src('admin.js') + '\n' + src('class.js') + '\n' + src('teacher.js') + '\n' + src('exam.js') + '\n' + src('ai.js') + '\n' + src('classstats.js') + '\n' + src('blackbook.js') + '\n' + src('bbtest.js') + '\n' + src('bbloop.js') + '\n' + src('bbbank.js') + ''.join('\n' + open(asset(n), encoding='utf-8').read() for n in ('bb-engine.js', 'bb-coach.js')) + '\n' + src('blocks.js') + '\n' + src('run.js') + '\n' + src('zim.js') + '\n' + src('wiki.js') + '\n' + src('features.js') + '\n' + src('select.js') + '\n' + src('translate.js') + '\n' + src('desmos.js') + '\n' + src('home.js') + '\n' + src('easy.js') + '\n' + src('maker.js'))
-for chunk in (js, src('theme.js'), src('runbox.js'), src('space3d.js'), src('trbox.js'), open(asset('fzstd.umd.js')).read()):
+js = src('app.js').replace('/*FEATURES*/', src('net.js') + '\n' + src('rich.js') + '\n' + src('levels.js') + '\n' + src('safe.js') + '\n' + src('cloud.js') + '\n' + src('market.js') + '\n' + src('front.js') + '\n' + src('admin.js') + '\n' + src('class.js') + '\n' + src('teacher.js') + '\n' + src('exam.js') + '\n' + src('ai.js') + '\n' + src('classstats.js') + '\n' + src('blackbook.js') + '\n' + src('bbtest.js') + '\n' + src('bbloop.js') + '\n' + src('bbbank.js') + ''.join('\n' + open(asset(n), encoding='utf-8').read() for n in ('bb-engine.js', 'bb-coach.js')) + '\n' + src('blocks.js') + '\n' + src('run.js') + '\n' + src('steps.js') + '\n' + src('zim.js') + '\n' + src('wiki.js') + '\n' + src('features.js') + '\n' + src('select.js') + '\n' + src('translate.js') + '\n' + src('desmos.js') + '\n' + src('home.js') + '\n' + src('easy.js') + '\n' + src('maker.js'))
+for chunk in (js, src('theme.js'), src('runbox.js'), src('stepbox.js'), src('space3d.js'), src('trbox.js'), open(asset('fzstd.umd.js')).read()):
     assert '</script' not in chunk.lower()
 b64 = lambda p: base64.b64encode(open(p, 'rb').read()).decode()
 fmt_text = open(os.path.join(root, 'MODULE_FORMAT.md') if os.path.exists(os.path.join(root, 'MODULE_FORMAT.md')) else asset('MODULE_FORMAT.md'), encoding='utf-8').read()
@@ -69,7 +69,7 @@ parts = {
     '/*FONTS*/': fonts, '/*KATEXCSS*/': katex_css, '/*KATEX*/': open(os.path.join(kdir, 'katex.min.js'), encoding='utf-8').read(), '/*CSS*/': src('app.css'), '/*THEME*/': src('theme.js'),
     '/*IFKIT*/': src('ifkit.js'),
     '/*RUN*/': jsonsafe({'url': 'run/' if web else 'https://zerobloat.cardinalsystems.org/run/', **{k: {'size': len(b), 'sha': __import__('hashlib').sha256(b).hexdigest()} for k, b in RUN.items()}, 'libs': json.load(open(asset('run/libs.json')))}),
-    '/*RUNBOX*/': src('runbox.js'), '/*SPACE3D*/': src('space3d.js'), '/*THREE*/': b64(asset('run/three.min.js.gz')),
+    '/*RUNBOX*/': src('stepbox.js') + '\n' + src('runbox.js'), '/*SPACE3D*/': src('space3d.js'), '/*THREE*/': b64(asset('run/three.min.js.gz')),
     '/*TR*/': jsonsafe({'url': 'tr/' if web else 'https://zerobloat.cardinalsystems.org/tr/', 'engine': {'size': len(TR), 'sha': __import__('hashlib').sha256(TR).hexdigest()}, 'langs': json.load(open(asset('tr/langs.json'), encoding='utf-8'))}), '/*TRBOX*/': src('trbox.js'),
     '/*RUNPY*/': b64(asset('run/python.zbrun')) if '--run' in flags else '', '/*RUNJAVA*/': b64(asset('run/java.zbrun')) if '--run' in flags else '',
     '/*WIKIURL*/': jsonsafe(wiki_url),

@@ -1,6 +1,7 @@
 /* The code runner's worker. It runs inside a Web Worker, inside a sandboxed frame with no origin (see src/run.js), so code here has
    no page, no storage, no account and no network. It is embedded as text; keep it free of the closing script tag.
    App -> worker: {files} once, then {run: {lang, code, inputs, eof, seed}}.
+   A run with trace: true is recorded step by step: {t: 'step', s: a JSON list of [printed so far, step]}, and {t: 'full'} when the recording is full.
    Worker -> app: {t: 'ready'} {t: 'stage', s} {t: 'out', k: 'out'|'err'|'in', s} {t: 'pic', b, s} {t: 'need'} {t: 'flood'} {t: 'late'} {t: 'done', ok, ms}
    Python libraries: {t: 'want', names} asks the app for libraries by name; it answers {libs: {file: bytes}} or {libs: null, why}.
    Asking for input: there is no way to pause a program here, so when it wants a line that hasn't been typed yet the run ends with 'need',
@@ -20,7 +21,7 @@
 
   /* ---------- output: grouped, so a printing loop doesn't send a message per character ---------- */
   var buf = '', kind = 'out', last = 0, total = 0, frozen = false, quick = 0;
-  function flush(){ if (buf) { post('out', {k: kind, s: buf}); buf = ''; } last = performance.now(); }
+  function flush(){ sendSteps(); if (buf) { post('out', {k: kind, s: buf}); buf = ''; } last = performance.now(); }
   function emit(k, s){
     if (frozen || !s) return;
     if (k !== kind) { flush(); kind = k; }
@@ -28,6 +29,10 @@
     if (total > MAX) { flush(); frozen = true; post('flood'); return; }
     if (buf.length > 4000 || (s.slice(-1) === '\n' && quick++ < 300) || performance.now() - last > 50 && quick >= 300) flush();   // the first lines go out at once, so they're there if the program then hangs
   }
+  /* ---------- the recording, when a run is being stepped through (src/stepbox.js) ---------- */
+  var steps = [], stepLen = 0, stepAt = 0, halted = false;
+  function sendSteps(){ if (steps.length) { post('step', {s: '[' + steps.join(',') + ']'}); steps = []; stepLen = 0; } stepAt = performance.now(); }
+  function stepped(s){ if (s === '!') { sendSteps(); flush(); frozen = halted = true; post('full'); return; } if (frozen) return; steps.push('[' + total + ',' + s + ']'); stepLen += s.length; if (steps.length >= 40 || stepLen > 150000 || performance.now() - stepAt > 200) sendSteps(); }
   /* ---------- typed input ---------- */
   var inp = {lines: [], i: 0, eof: true, need: false};
   function line(){   // the next typed line, or null at the end
@@ -35,7 +40,7 @@
     if (!inp.eof && !inp.need) { inp.need = true; flush(); frozen = true; post('need'); }
     return null;
   }
-  function start(r){ buf = ''; kind = 'out'; total = 0; frozen = false; last = 0; quick = 0; inp = {lines: r.inputs || [], i: 0, eof: !!r.eof, need: false}; }
+  function start(r){ buf = ''; kind = 'out'; total = 0; frozen = false; last = 0; quick = 0; steps = []; stepLen = 0; halted = false; inp = {lines: r.inputs || [], i: 0, eof: !!r.eof, need: false}; }
   var random = Math.random;
   function seeded(n){ var a = n >>> 0; return function(){ a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
@@ -47,6 +52,7 @@
   var PY = [
     'import sys, io, builtins, traceback, linecache, random',
     'from js import zbOut as _o, zbLine as _l, zbPic as _p',
+    '_steps = None',
     'class _Need(BaseException): pass',
     'class _Out(io.TextIOBase):',
     '    encoding = "utf-8"',
@@ -114,27 +120,33 @@
     '    sys.argv = ["main.py"]; random.seed(seed); _fresh(seed)',
     '    linecache.cache["main.py"] = (len(code), None, [x + "\\n" for x in code.split("\\n")], "main.py")',
     '    try:',
-    '        exec(compile(code, "main.py", "exec"), {"__name__": "__main__", "__file__": "main.py", "__builtins__": builtins})',
+    '        prog = compile(code, "main.py", "exec")',
+    '        if _steps: sys.settrace(_steps)',
+    '        exec(prog, {"__name__": "__main__", "__file__": "main.py", "__builtins__": builtins})',
+    '        sys.settrace(None)',
     '        if "matplotlib.pyplot" in sys.modules: _show()',   // charts that were drawn but never shown
     '        return True',
     '    except _Need: return False',
+    '    except _Halt: return True',
     '    except SystemExit as e:',
+    '        sys.settrace(None)',
     '        if isinstance(e.code, str): sys.stderr.write(e.code + "\\n")',
     '        return not e.code',
     '    except BaseException as e:',
+    '        sys.settrace(None)',
     '        tb = e.__traceback__',
     '        while tb and tb.tb_frame.f_code.co_filename != "main.py": tb = tb.tb_next',
     '        sys.stderr.write("".join(traceback.format_exception(type(e), e, tb)))',
     '        if isinstance(e, ModuleNotFoundError): sys.stderr.write("(" + str(e.name).split(".")[0] + " is not available here. Python\'s own modules work, and so do NumPy, pandas, matplotlib, seaborn, SciPy, SymPy, scikit-learn, statsmodels, NetworkX and Pillow.)\\n")',
-    '        return False'].join('\n');
+    '        return False'].join('\n') + '\n' + self.zbSteps.PY;
   async function python(){
     var asm = await import(url('pyodide.asm.mjs')), m = await import(url('pyodide.mjs'));
-    self.zbOut = emit; self.zbLine = function(){ var s = line(); return s != null ? 'L' + s : inp.need ? 'N' : 'E'; };
+    self.zbOut = emit; self.zbStep = stepped; self.zbLine = function(){ var s = line(); return s != null ? 'L' + s : inp.need ? 'N' : 'E'; };
     self.zbPic = function(b, title, scale){ if (frozen) return; flush(); var u = b.getBuffer ? b.getBuffer('u8') : null, c = u ? u.data.slice() : b.slice(); if (u) u.release(); if (b.destroy) b.destroy(); post('pic', {b: c, s: String(title).slice(0, 300), x: scale}); };
     var lock = JSON.parse(new TextDecoder().decode(F['pyodide-lock.json'])), L = libs || {}, from = {}, got = {};
     Object.keys(L).forEach(function(k){ var v = L[k]; lock.packages[k] = Object.assign({}, lock.packages[k] || {package_type: 'package', install_dir: 'site', unvendored_tests: false}, {name: k, version: v.version, file_name: v.file, sha256: v.sha, imports: v.imports, depends: v.deps}); v.imports.forEach(function(i){ from[i] = k; }); });
     var py = await m.loadPyodide({createPyodideModule: asm.default, indexURL: 'https://none.invalid/', packageBaseUrl: 'https://none.invalid/', stdLibURL: 'https://none.invalid/python_stdlib.zip', lockFileContents: lock});
-    var ns = py.globals.get('dict')(); py.runPython(PY, {globals: ns}); var run = ns.get('_run'), wants = ns.get('_wants'), ready = ns.get('_ready');
+    var ns = py.globals.get('dict')(); py.runPython(PY, {globals: ns}); var run = ns.get('_run'), trace = ns.get('_run_steps'), wants = ns.get('_wants'), ready = ns.get('_ready');
     async function libraries(code){
       var w = wants(code, Object.keys(from)), mods = w.toJs ? w.toJs() : []; if (w.destroy) w.destroy(); if (!mods.length) return;
       var need = [], add = function(k){ if (!L[k] || got[k] || need.indexOf(k) >= 0) return; need.push(k); L[k].deps.forEach(add); };
@@ -149,7 +161,7 @@
       }
       post('stage', {s: 'libs'}); ready(py.toPy(mods));
     }
-    return async function(r){ await libraries(r.code); cryptoRandom = seeded(r.seed); post('stage', {s: 'run'}); return run(r.code, r.seed); };
+    return async function(r){ await libraries(r.code); cryptoRandom = seeded(r.seed); post('stage', {s: 'run'}); return (r.trace ? trace : run)(r.code, r.seed); };
   }
 
   /* ---------- Java: javac and TeaVM ---------- */
@@ -248,17 +260,26 @@ class ZbScanner implements Iterator<String>, java.io.Closeable {
     var fail = function(s){ emit('err', s); return false; };
     var said = function(p){ var E = diag.filter(function(d){ return d.sev === 'error'; }); return E.map(function(d){ return (!d.file || /^Zb/.test(d.file) || !+d.line ? '' : 'line ' + d.line + ': ') + d.msg.replace(/ZbScanner/g, 'Scanner').replace(/ZbIn\.IN/g, 'System.in'); }).join('\n') + '\n' + (E.length > 1 ? E.length + ' errors' : '1 error') + '\n'; };
     function build(r){
-      if (cache.code === r.code) return cache;
+      var key = (r.trace ? 'T' : 'R') + r.code; if (cache.code === key) return cache;
       var p = plan(r.code); if (p.error) return p;
+      if (r.trace) {   // the program as written first, so its own mistakes are reported in its own words
+        load(p); if (!c.compile()) return {error: said()};
+        for (var safe = 0; safe < 2; safe++) { var q = null; try { q = plan(self.zbSteps.instrument(r.code, !!safe)); } catch(e) {} if (!q || q.error) continue; load(q); c.addSourceFile('ZbT.java', self.zbSteps.ZBT); if (c.compile()) return made(q, key); if (self.zbDebug) self.zbDebug(said(), q.code); }
+        return {error: 'This program uses something the step-by-step view can\'t follow yet. Press Run it live instead.\n'};
+      }
+      load(p); return c.compile() ? made(p, key) : {error: said()};
+    }
+    function load(p){
       diag = []; c.clearSourceFiles(); c.addSourceFile(p.file, p.code); c.addSourceFile('ZbIn.java', ZBIN); if (/\bZbScanner\b/.test(p.code)) c.addSourceFile('ZbScanner.java', ZBSCAN); if (!p.direct) c.addSourceFile('ZbRun.java', boot(p));
-      if (!c.compile()) return {error: said()};
+    }
+    function made(p, key){
       if (!c.generateWebAssembly({outputName: 'app', mainClass: p.direct ? p.main : 'ZbRun', optimizationLevel: 'SIMPLE'})) return {error: said()};
       var w = c.getWebAssemblyOutputFile('app.wasm'); if (!w) return {error: 'The program could not be built.\n'};
-      cache = {code: r.code, wasm: w, file: p.file}; return cache;
+      cache = {code: key, wasm: w, file: p.file}; return cache;
     }
     return async function(r){
       post('stage', {s: 'build'}); var b = build(r); if (b.error) return fail(b.error);
-      Math.random = seeded(r.seed); var ok = true, bytes = [], enc = new TextEncoder(), ended = false, app = null;
+      Math.random = seeded(r.seed); var ok = true, rec = null, bytes = [], enc = new TextEncoder(), ended = false, app = null;
       late = false; var until = Infinity, none = function(){ throw new Error('Files and pictures are not available here.'); };
       try {
         app = await rt.load(b.wasm, {stackDeobfuscator: {enabled: true, infoLocation: 'embedded', path: base + 'deobfuscator.wasm'}, installImports: function(o){
@@ -266,7 +287,7 @@ class ZbScanner implements Iterator<String>, java.io.Closeable {
           k.readStdin = function(){ if (!bytes.length) { var s = line(); if (s == null) return -1; bytes = Array.from(enc.encode(s + '\n')); } return bytes.shift(); };
           var halt = function(){ if (total > MAX) throw new Error('stopped'); };   // ends a printing loop from the inside, because Safari is slow to stop a busy worker
           k.putcharStdout = function(ch){ halt(); emit('out', String.fromCharCode(ch & 65535)); };
-          k.putcharStderr = function(ch){ if (ch === 31) { if (performance.now() > until) { late = true; throw new Error('out of time'); } return; } halt(); if (ch === 30) ok = false; else emit('err', String.fromCharCode(ch & 65535)); };
+          k.putcharStderr = function(ch){ if (rec !== null) { if (ch === 29) { var x = rec; rec = null; stepped(x); } else rec += String.fromCharCode(ch & 65535); return; } if (ch === 28 && r.trace) { rec = ''; return; } if (ch === 31) { if (performance.now() > until) { late = true; throw new Error('out of time'); } return; } halt(); if (ch === 30) ok = false; else emit('err', String.fromCharCode(ch & 65535)); };
           o.teavmFile = new Proxy({}, {get: function(){ return none; }, has: function(){ return true; }});
         }});
         post('stage', {s: 'run'});
@@ -274,7 +295,7 @@ class ZbScanner implements Iterator<String>, java.io.Closeable {
         app.exports.main([], function(){ ended = true; });
         while (!ended) { var stop = app.instance.exports.teavm_stopped; if (typeof stop === 'function' && stop()) break; flush(); await new Promise(function(f){ setTimeout(f, 4); }); }
       } catch(e) {
-        ok = false; if (late) return false; var msg = String(e && e.message || e), T = TRAPS.find(function(t){ return t[0].test(msg); }), where = '';
+        ok = false; if (halted) return true; if (late) return false; var msg = String(e && e.message || e), T = TRAPS.find(function(t){ return t[0].test(msg); }), where = '';
         try { var at = [], re = /wasm-function\[\d+\]:0x([0-9a-f]+)/g, m; while ((m = re.exec(e.stack || ''))) at.push(parseInt(m[1], 16));
           var D = undo && app && at.length ? undo.createForModule(app.module) : null, n = 0, mine = function(f){ return (f.file === b.file || f.fileName === b.file) && (f.line || f.lineNumber) > 0; };
           for (var i = 0; D && i < at.length && n < 12; i++) {
@@ -286,7 +307,7 @@ class ZbScanner implements Iterator<String>, java.io.Closeable {
           } catch(x) {}
         emit('err', 'Exception in thread "main" ' + (T ? T[1] : msg) + where + '\n');
       } finally { Math.random = random; }
-      return ok;
+      return ok || halted;
     };
   }
 

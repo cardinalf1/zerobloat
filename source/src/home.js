@@ -190,8 +190,10 @@ async function desmosSettings(box){
   if (!box) return;
   const st = await Dz.status();
   if (st !== 'none') {
-    box.innerHTML = `<p><b>Desmos is ready${st === 'built in' ? ' (built into this file)' : ' on this device'}.</b> The Graph, 3D graph and Calculator tabs in the <kbd>/</kbd> panel work offline, and Desmos graphs in lessons draw live.</p>
+    box.innerHTML = `<p><b>Desmos is ready${st === 'built in' ? ' (built into this file)' : st === 'account' ? ' for your account' : ' on this device'}.</b> The Graph, 3D graph and Calculator tabs in the <kbd>/</kbd> panel work offline, and Desmos graphs in lessons draw live.</p>
       <div class="row"><button class="btn" data-dzs="open">Open the graph</button>${st === 'saved' ? '<button class="btn bad" data-dzs="rm">Remove the offline copy</button>' : ''}</div>`;
+  } else if (ONWEB) {
+    box.innerHTML = `${dzWhy()}<p class="small muted">Have your own copy of Desmos's <code>calculator.js</code>? <button class="btn sm ghost" data-dzs="file">Load the file</button></p><p class="small" id="dzmsg" role="status"></p>`;
   } else {
     box.innerHTML = `<p>Graphs and the calculator use Desmos. Desmos needs a free key, so this file doesn't ship with one: you add your own once, and the app saves an offline copy in this browser. The key is used for that one download and is not kept.</p>
       <ol class="small"><li>Get a free key at <b>desmos.com/my-api</b>.</li><li>Paste it here and press <b>Get offline copy</b>.</li></ol>

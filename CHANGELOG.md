@@ -7,7 +7,15 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.20.0
+## 2.21.0
+- Desmos is by invitation (Raghav). Admin > People has a **Desmos** switch for each person, and it starts off for everyone except the admin. Before this, everyone signed in had it.
+- The calculator now comes from zeroBloat's own private storage. The website never contacts desmos.com, its security policy blocks that address, and the Desmos key is no longer given to anyone's browser. The admin puts the calculator in once from Admin > Storage.
+- Turning someone off removes the calculator from their browser the next time they open zeroBloat with internet. Copies the website saved for everyone before are removed the same way.
+- Without Desmos, the graph and calculator tabs say why, lessons list what each graph plots, and the app's own plots and 3D scenes work as before.
+- On the website, Settings > Desmos no longer takes a personal key, because that needed desmos.com. Loading your own `calculator.js` still works. The downloaded app still takes a key.
+- New: `source/examples/desmos_access_test.js` (replaces `desmos_web_test.py`).
+
+## 2.20.0 (PR 34, 512ff45)
 - Step through code (Raghav): every Python and Java editor has a **Step through** button. It shows the line that runs next, every variable, list, object and function call, what changed, and what has been printed so far. Go forwards, backwards, drag the slider, use the arrow keys or press Play.
 - Two names for the same list or object point to one numbered card, so shared lists, linked lists and recursion make sense.
 - Errors are shown on the line where they happen, and programs that ask for input ask at the right step. Recording stops after 1,000 steps, so an endless loop can be looked at too.

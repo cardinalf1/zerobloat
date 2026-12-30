@@ -2397,7 +2397,7 @@ onmessage = e => { const d = e.data; line = line.then(async () => {
 <script>/* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.20.0';
+const APP_VERSION = '2.21.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3637,11 +3637,12 @@ const Cloud = (() => {
     const text = canon(outgoing(m)), h = hex(await sha256(text)).slice(0, 40);
     return {text, h, zip: () => new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob()};
   }
-  async function gunzip(res){
+  async function gunText(res){
     const rd = res.body.pipeThrough(new DecompressionStream('gzip')).getReader(), parts = []; let n = 0;
     for (;;) { const {done, value} = await rd.read(); if (done) break; n += value.length; if (n > SAFE_MAX) { rd.cancel(); throw new Error('That module is too big to open.'); } parts.push(value); }
-    return JSON.parse(await new Blob(parts).text());
+    return new Blob(parts).text();
   }
+  const gunzip = async res => JSON.parse(await gunText(res));
   const unpack = async res => normaliseModule(safeModule(await gunzip(res)));
   const fileUrl = f => '/storage/v1/object/modules/' + f.split('/').map(encodeURIComponent).join('/');
   const download = async row => unpack(await send(fileUrl(row.file), {auth: !!uid() && !S.dead, raw: true}));
@@ -3725,6 +3726,14 @@ const Cloud = (() => {
   async function setLessons(m){
     const p = await pack(m), file = `shared/sat-digital-${p.h}.gz`; await putFile(file, new Blob([await p.zip()], {type: 'application/gzip'}));
     const old = await rpc('admin_set_lessons', {p_title: modTitle(m), p_version: String(m.version || ''), p_hash: p.h}); if (old) await dropFile(old); modsDirty = true; soon(500);
+  }
+  /* the calculator for people the admin picks: one private file, named after what's in it */
+  const textHash = async t => hex(await sha256(t)).slice(0, 40), dzFile = h => `desmos/${h}.gz`;
+  async function getDesmos(h){ const js = await gunText(await send(fileUrl(dzFile(h)), {auth: true, raw: true})); if (await textHash(js) !== h) throw new Error('The calculator arrived damaged.'); return js; }
+  async function setDesmos(js){
+    const h = js ? await textHash(js) : null;
+    if (h) await putFile(dzFile(h), await new Response(new Blob([js]).stream().pipeThrough(new CompressionStream('gzip'))).blob().then(b => new Blob([b], {type: 'application/gzip'})));
+    const old = await rpc('admin_desmos_file', {p_hash: h}); if (old) await dropFile(old);
   }
   async function upload(m, extra){
     if (!/^[A-Za-z0-9][A-Za-z0-9._~-]{0,99}$/.test(m.id)) throw new Error(`“${modTitle(m)}” has an id the server can't store: ${m.id}`);
@@ -3856,7 +3865,7 @@ const Cloud = (() => {
     for (const k of ['progress', 'modules', 'hiddenBundled', 'prefs', 'classes', 'work', 'drafts']) await DB.del(k + '@' + old);
     for (const k of (await DB.get('wlIdx')) || []) await DB.del('wl:' + k);   // Wikipedia pages they read
     for (const k of (await DB.get('wl2Idx')) || []) await DB.del('wl2:' + k);
-    for (const k of ['wlIdx', 'wl2Idx', 'prefs']) await DB.del(k);
+    for (const k of ['wlIdx', 'wl2Idx', 'prefs', 'desmosSite']) await DB.del(k);
     try { ['zb_theme', 'zb_custom_themes'].forEach(k => localStorage.removeItem(k)); } catch(e) {}
     history.replaceState(null, '', '#/'); location.reload();   // nothing of theirs stays in memory either
     await new Promise(() => {});
@@ -3865,7 +3874,7 @@ const Cloud = (() => {
   const password = async (name, pass) => { name = name.trim().toLowerCase(); let t; try { t = await send('/auth/v1/token?grant_type=password', {body: {email: mail(name), password: pass}}); } catch(e) { if (e.code === 'invalid_credentials') report('signin_failed', '', {who: name}); throw e; } return enter(t, name); };
   /* what the server says this person may do. It checks again every time, so this only decides which buttons show */
   let may = {};
-  async function access(){ const had = may.full_sat; may = {}; if (uid() && online() && !S.dead) try { may = await rpc('my_access'); if (had !== undefined && had !== may.full_sat) { modsDirty = true; soon(500); } } catch(e) {} const b = $('#adminbtn'); if (b) b.hidden = !may.admin; Cls.badge(); if (may.admin && /^#\/account$/.test(location.hash) && !document.querySelector('.modal')) route(); return may; }
+  async function access(){ const had = may.full_sat; may = {}; if (uid() && online() && !S.dead) try { may = await rpc('my_access'); if ('desmos' in may) Dz.tidy(may); if (had !== undefined && had !== may.full_sat) { modsDirty = true; soon(500); } } catch(e) {} const b = $('#adminbtn'); if (b) b.hidden = !may.admin; Cls.badge(); if (may.admin && /^#\/account$/.test(location.hash) && !document.querySelector('.modal')) route(); return may; }
 
   async function googleGo(){
     const v = b64url(crypto.getRandomValues(new Uint8Array(48))); sessionStorage.setItem('zb_pkce', v);
@@ -3882,7 +3891,7 @@ const Cloud = (() => {
   }
 
   return {
-    uid, status, show, run, soon, password, googleGo, guestStuff, takeGuest, upload, download, addLib, place, pack, putFile, dropFile, mine, bankCount, ownCount, setLessons, submit, report, access, may: () => may, send, rpc, account, COLS, switchTo,
+    uid, status, show, run, soon, password, googleGo, guestStuff, takeGuest, upload, download, addLib, place, pack, putFile, dropFile, mine, bankCount, ownCount, setLessons, getDesmos, setDesmos, submit, report, access, may: () => may, send, rpc, account, COLS, switchTo,
     me: () => S, google: () => google,
     touch: () => soon(3000), touchModules: () => { modsDirty = true; soon(3000); },
     signup: (u, p) => account({do: 'signup', username: u, password: p}),
@@ -4213,15 +4222,17 @@ const adAsk = (title, body, yes, bad) => new Promise(res => { const m = modal(`<
 
 /* ---- people ---- */
 async function adPeople(box){
-  const [d, k] = await Promise.all([Cloud.rpc('admin_people'), Cloud.rpc('admin_classes')]); if (!box.isConnected) return; const L = d.people, teach = new Set(k.teachers);
-  box.innerHTML = adFull(d) + `<div class="row mkbar"><input class="inp" id="mkq" type="search" placeholder="Find a person" aria-label="Find a person" value="${esc(AD.q)}"><span class="small muted">${L.length} account${L.length === 1 ? '' : 's'}, ${L.filter(p => p.last_seen && Date.now() - new Date(p.last_seen) < DAY).length} here today</span></div><div id="adl"></div>`;
-  const draw = () => { const S = L.filter(p => p.username.includes(AD.q.toLowerCase().trim())); $('#adl').innerHTML = S.map(p => `<div class="card block adp"><div class="adwho"><b>${esc(p.username)}</b> ${p.admin ? '<span class="pill acc">Admin</span>' : ''}${p.full_sat ? '<span class="pill">SAT</span>' : ''}${teach.has(p.id) ? '<span class="pill">Teacher</span>' : ''}${p.suspended ? '<span class="pill high">Suspended</span>' : ''}
+  const [d, k, z] = await Promise.all([Cloud.rpc('admin_people'), Cloud.rpc('admin_classes'), Cloud.rpc('admin_desmos')]); if (!box.isConnected) return; const L = d.people, teach = new Set(k.teachers), dz = new Set(z.people);
+  box.innerHTML = adFull(d) + `<div class="row mkbar"><input class="inp" id="mkq" type="search" placeholder="Find a person" aria-label="Find a person" value="${esc(AD.q)}"><span class="small muted">${L.length} account${L.length === 1 ? '' : 's'}, ${L.filter(p => p.last_seen && Date.now() - new Date(p.last_seen) < DAY).length} here today</span></div><p class="small muted">Desmos: its free licence only covers you and a short trial, so get Desmos's OK before you switch it on for other people.${z.copy ? '' : ' The calculator isn\'t in yet: put it in from <a href="#/admin/storage">Storage</a>.'}</p><div id="adl"></div>`;
+  const draw = () => { const S = L.filter(p => p.username.includes(AD.q.toLowerCase().trim())); $('#adl').innerHTML = S.map(p => `<div class="card block adp"><div class="adwho"><b>${esc(p.username)}</b> ${p.admin ? '<span class="pill acc">Admin</span>' : ''}${p.full_sat ? '<span class="pill">SAT</span>' : ''}${teach.has(p.id) ? '<span class="pill">Teacher</span>' : ''}${dz.has(p.id) ? '<span class="pill">Desmos</span>' : ''}${p.suspended ? '<span class="pill high">Suspended</span>' : ''}
       <div class="small muted">Joined ${new Date(p.created_at).toLocaleDateString()}. Last here ${adAgo(p.last_seen)}. ${p.items.toLocaleString()} saved item${p.items === 1 ? '' : 's'}, ${p.modules} module${p.modules === 1 ? '' : 's'}${p.public_modules ? ` (${p.public_modules} public)` : ''}${p.bank_questions ? `, a bank of ${p.bank_questions.toLocaleString()}` : ''}. ${adSize(p.data_bytes + p.file_bytes)}.${p.suspended && p.suspended.reason ? ' Reason: ' + esc(p.suspended.reason) : ''}</div></div>
-      <div class="row adacts"><label class="toggle"><input type="checkbox" data-ad="sat" data-id="${esc(p.id)}" ${p.full_sat || p.admin ? 'checked' : ''} ${p.admin ? 'disabled' : ''}><span><b>SAT</b></span></label><label class="toggle"><input type="checkbox" data-ad="teach" data-id="${esc(p.id)}" ${teach.has(p.id) ? 'checked' : ''}><span><b>Teacher</b></span></label><button class="btn sm ghost" data-ad="log" data-id="${esc(p.id)}">Logs</button>${p.admin ? '' : `<button class="btn sm" data-ad="reset" data-id="${esc(p.id)}">Lost login</button><button class="btn sm" data-ad="sus" data-id="${esc(p.id)}">${p.suspended ? 'Let back in' : 'Suspend'}</button><button class="btn sm bad" data-ad="del" data-id="${esc(p.id)}">Delete</button>`}</div></div>`).join('') || '<div class="empty">Nobody by that name.</div>'; };
+      <div class="row adacts"><label class="toggle"><input type="checkbox" data-ad="sat" data-id="${esc(p.id)}" ${p.full_sat || p.admin ? 'checked' : ''} ${p.admin ? 'disabled' : ''}><span><b>SAT</b></span></label><label class="toggle"><input type="checkbox" data-ad="teach" data-id="${esc(p.id)}" ${teach.has(p.id) ? 'checked' : ''}><span><b>Teacher</b></span></label><label class="toggle"><input type="checkbox" data-ad="dz" data-id="${esc(p.id)}" ${dz.has(p.id) || p.admin ? 'checked' : ''} ${p.admin ? 'disabled' : ''}><span><b>Desmos</b></span></label><button class="btn sm ghost" data-ad="log" data-id="${esc(p.id)}">Logs</button>${p.admin ? '' : `<button class="btn sm" data-ad="reset" data-id="${esc(p.id)}">Lost login</button><button class="btn sm" data-ad="sus" data-id="${esc(p.id)}">${p.suspended ? 'Let back in' : 'Suspend'}</button><button class="btn sm bad" data-ad="del" data-id="${esc(p.id)}">Delete</button>`}</div></div>`).join('') || '<div class="empty">Nobody by that name.</div>'; };
   draw(); $('#mkq').oninput = e => { AD.q = e.target.value; draw(); };
   const who = b => L.find(p => p.id === b.dataset.id);
   app().onchange = async e => { const t = e.target.closest('[data-ad=teach]'); if (t) { const p = who(t), on = t.checked; t.disabled = true;
       try { await Cloud.rpc('admin_set_teacher', {p_user: p.id, p_on: on}); on ? teach.add(p.id) : teach.delete(p.id); toast(on ? `${p.username} can make classes. They'll see a Class button.` : `${p.username} can't open their classes any more. Nothing in them is deleted.`, 4000); if (p.id === Cloud.uid()) Cloud.access(); } catch(x) { toast(x.message, 5000); } draw(); return; }
+    const g = e.target.closest('[data-ad=dz]'); if (g) { const p = who(g), on = g.checked; g.disabled = true;
+      try { await Cloud.rpc('admin_set_desmos', {p_user: p.id, p_on: on}); on ? dz.add(p.id) : dz.delete(p.id); toast(on ? `${p.username} has Desmos now. It loads the next time they open a graph.` : `${p.username} no longer has Desmos. It leaves their device the next time they open zeroBloat with internet.`, 4000); } catch(x) { toast(x.message, 5000); } draw(); return; }
     const b = e.target.closest('[data-ad=sat]'); if (!b) return; const p = who(b), on = b.checked; b.disabled = true;
     try { await Cloud.rpc('admin_set_full_sat', {p_user: p.id, p_on: on}); p.full_sat = on; toast(on ? `${p.username} gets the SAT the next time they sync: lessons, questions, drills and tests.` : `${p.username} no longer has the SAT. It leaves their device the next time they sync.`); } catch(x) { toast(x.message, 5000); } draw(); };
   app().onclick = async e => { const b = e.target.closest('button[data-ad]'); if (!b) return; const p = who(b), k = b.dataset.ad;
@@ -4283,7 +4294,7 @@ async function adModules(box, tab){
 
 /* ---- the 30-day log ---- */
 const adGroups = [['', 'Everything'], ['account', 'Accounts and sign-ins'], ['sync', 'Syncing'], ['market', 'Modules and banks'], ['class', 'Classes'], ['report', 'Reports'], ['admin', 'Admin actions'], ['error', 'Errors']];
-const adNames = {'error.app': 'Error in the app', 'error.server': 'Error on the server', 'account.signin_failed': 'Failed sign-in', 'account.created': 'Made an account', 'account.deleted': 'Account deleted', 'sync.sent': 'Synced: sent', 'sync.received': 'Synced: received', 'market.added': 'Added a module', 'market.removed': 'Removed an added module', 'market.submitted': 'Sent in a module', 'market.withdrawn': 'Took a module back', 'report.sent': 'Reported a module', 'class.created': 'Made a class', 'class.deleted': 'Deleted a class', 'class.joined': 'Joined a class', 'class.left': 'Left a class', 'class.removed_student': 'Took a student out', 'class.gave_module': 'Gave a class a module', 'class.set_work': 'Set work', 'class.deleted_work': 'Deleted work', 'class.gave_time': 'Gave more time', 'class.collected': 'Collected papers', 'class.fixed_key': 'Fixed an answer key', 'class.released': 'Sent grades back', 'class.took_suggestions': 'Used AI marks', 'admin.changed_ai': 'Changed the AI settings'};
+const adNames = {'error.app': 'Error in the app', 'error.server': 'Error on the server', 'account.signin_failed': 'Failed sign-in', 'account.created': 'Made an account', 'account.deleted': 'Account deleted', 'sync.sent': 'Synced: sent', 'sync.received': 'Synced: received', 'market.added': 'Added a module', 'market.removed': 'Removed an added module', 'market.submitted': 'Sent in a module', 'market.withdrawn': 'Took a module back', 'report.sent': 'Reported a module', 'class.created': 'Made a class', 'class.deleted': 'Deleted a class', 'class.joined': 'Joined a class', 'class.left': 'Left a class', 'class.removed_student': 'Took a student out', 'class.gave_module': 'Gave a class a module', 'class.set_work': 'Set work', 'class.deleted_work': 'Deleted work', 'class.gave_time': 'Gave more time', 'class.collected': 'Collected papers', 'class.fixed_key': 'Fixed an answer key', 'class.released': 'Sent grades back', 'class.took_suggestions': 'Used AI marks', 'admin.changed_ai': 'Changed the AI settings', 'admin.gave_desmos': 'Gave Desmos', 'admin.took_back_desmos': 'Took back Desmos', 'admin.put_in_desmos_file': 'Put in the Desmos calculator', 'admin.removed_desmos_file': 'Took out the Desmos calculator'};
 const adKind = k => { if (adNames[k]) return adNames[k]; const t = k.split('.')[1].replace(/_/g, ' ').replace(/\bsat\b/, 'SAT'); return t[0].toUpperCase() + t.slice(1); };
 const adBrowser = u => { const b = /Edg\//.test(u) ? 'Edge' : /OPR\//.test(u) ? 'Opera' : /Firefox\//.test(u) ? 'Firefox' : /Chrome\//.test(u) ? 'Chrome' : /Safari\//.test(u) ? 'Safari' : ''; const o = /Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac OS/.test(u) ? 'Mac' : /CrOS/.test(u) ? 'ChromeOS' : /Linux/.test(u) ? 'Linux' : ''; return b || o ? [b, o].filter(Boolean).join(' on ') : u.slice(0, 60); };
 const adDetail = d => Object.entries(d).filter(([k]) => !['module', 'from'].includes(k)).map(([k, v]) => `${k === 'message' ? '' : k.replace(/_/g, ' ') + ' '}${k === 'browser' ? adBrowser(String(v)) : k === 'bytes' ? adSize(v) : v}`).join(', ');
@@ -4318,14 +4329,16 @@ async function adStorage(box){
   box.innerHTML = adFull(d) + bar('Files', d.files_bytes, AD_FILES, 'Modules and question banks. Each account can hold 40 MB, and nobody can add files once the total passes 900 MB.') + bar('Database', d.db_bytes, AD_DB, `Accounts, progress and settings, plus ${adSize(d.log_bytes)} of logs.`) +
     `<h2>Who uses the most</h2>${top.length ? `<table class="adlog"><thead><tr><th>Person</th><th>Files</th><th>Progress and settings</th></tr></thead><tbody>${top.map(p => `<tr><td>${esc(p.n)}</td><td class="mono">${adSize(p.f)}</td><td class="mono">${adSize(p.r)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Nobody has saved anything yet.</p>'}
     <h2>SAT lessons</h2><p class="small muted">One copy, for the people you switch the SAT on for. Put in a new version by picking its <code>.zbmod.json</code> file.</p><label class="btn">Replace the lessons<input type="file" id="adsat" accept=".json" hidden></label>
-    <h2>Desmos for everyone</h2><p class="small muted">Save your Desmos key here and everyone signed in gets the graph and calculator, with no key of their own. Their browser fetches it from Desmos and keeps a copy for offline use. Anyone signed in can see the key, because Desmos sends it with every calculator.</p>
-    <p id="addzs" class="small">Checking…</p><form class="row mkbar" id="addz"><input class="inp mono" name="k" maxlength="64" placeholder="Desmos API key" aria-label="Desmos API key" autocomplete="off" spellcheck="false"><button class="btn pri">Save the key</button><button type="button" class="btn ghost" id="addzx">Remove it</button></form>`;
-  const dzShow = () => Cloud.rpc('admin_desmos').then(k => { const e = $('#addzs'); if (e) e.textContent = k.set ? `A key ending in ${k.ends} is saved${k.at ? ', since ' + new Date(k.at).toLocaleDateString([], {dateStyle: 'medium'}) : ''}.` : 'No key saved. People need their own key for Desmos.'; }).catch(x => { const e = $('#addzs'); if (e) e.textContent = x.message; });
+    <h2>Desmos calculator</h2><p class="small muted">One private copy, for the people you switch Desmos on for in <a href="#/admin/people">People</a>. It comes from this site's own storage, never from desmos.com.</p>
+    <p id="addzs" class="small">Checking…</p><div class="row mkbar"><button class="btn pri" id="addzm" hidden>Use the copy on this device</button><label class="btn">Choose calculator.js<input type="file" id="addzf" accept=".js,text/javascript" hidden></label><button class="btn ghost" id="addzx" hidden>Take it out</button></div>`;
+  const dzShow = async () => { const e = $('#addzs'); try { const c = (await Cloud.rpc('admin_desmos')).copy, here = await Dz.saved(); if (!e.isConnected) return;
+    e.textContent = c ? `It's in: ${adSize(c.bytes)}, since ${new Date(c.at).toLocaleDateString([], {dateStyle: 'medium'})}.` : 'Not in yet, so nobody has Desmos.'; $('#addzx').hidden = !c; $('#addzm').hidden = !!c || !here; } catch(x) { e.textContent = x.message; } };
   dzShow();
-  $('#addz').onsubmit = async e => { e.preventDefault(); const k = e.target.k.value.trim(); if (!/^[A-Za-z0-9]{12,64}$/.test(k)) return toast('That does not look like a Desmos key. It is the letters and numbers at desmos.com/my-api.', 5000);
-    try { await Cloud.rpc('admin_desmos_set', {p_key: k}); e.target.k.value = ''; toast('Saved. Everyone signed in gets Desmos the next time they open a graph.'); dzShow(); } catch(x) { toast(x.message, 5000); } };
-  $('#addzx').onclick = async () => { if (!await adAsk('Remove the Desmos key?', '<p>People who already have Desmos keep their copy. New people need their own key.</p>', 'Remove it', true)) return;
-    try { await Cloud.rpc('admin_desmos_set', {p_key: null}); toast('Removed.'); dzShow(); } catch(x) { toast(x.message, 5000); } };
+  const dzPut = async js => { const t = toast('Uploading the calculator…', 60000); try { if (!Dz.looksRight(js)) throw new Error('That file is not the Desmos calculator script.'); await Cloud.setDesmos(js); t.remove(); toast('Done. It works for you and everyone you switched Desmos on for.', 4000); } catch(x) { t.remove(); toast(x.message, 5000); } dzShow(); };
+  $('#addzm').onclick = async () => dzPut(await Dz.saved());
+  $('#addzf').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) dzPut(await f.text()); };
+  $('#addzx').onclick = async () => { if (!await adAsk('Take the calculator out?', '<p>Desmos stops for everyone, you too, the next time they open zeroBloat with internet. Your switches stay as they are.</p>', 'Take it out', true)) return;
+    try { await Cloud.setDesmos(null); toast('It\'s out.'); } catch(x) { toast(x.message, 5000); } dzShow(); };
   $('#adsat').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const t = toast('Uploading the lessons…', 60000);
     try { const m = safeModule(JSON.parse(await f.text())); if (m.id !== 'sat-digital' || !Array.isArray(m.chapters) || !m.chapters.length) throw new Error('That isn\'t the SAT module.'); await Cloud.setLessons(m); t.remove(); toast('Done. People with the SAT get it when they next sync.', 4000); } catch(x) { t.remove(); toast(x instanceof SyntaxError ? 'That file isn\'t a module.' : x.message, 5000); } };
 }
@@ -7856,8 +7869,8 @@ async function trPage(pb, arg){
    No Desmos key ships in this file. Each person adds their own free key once (Settings > Desmos) and the app saves an
    offline copy of the calculator in this browser, or they load a calculator.js file they already have.
    A private build can embed a copy with build.py --desmos PATH; never share a file built that way.
-   On the website (2.10.0) the admin can save one key for everyone (Admin > Storage). It never ships in the page: a signed-in
-   browser asks the account for it and fetches the calculator from desmos.com, then keeps that copy for offline use.
+   With an account (2.21.0) an admin switches Desmos on for chosen people (Admin > People). Their browser gets the calculator from the
+   site's own private storage, never from desmos.com, and keeps a copy for offline use until the switch goes off.
    Desmos 3D (2.19.0) comes in the same calculator.js: Desmos.Calculator3D. Desmos switches it on per key, so has3d() asks first. */
 const DESMOS_URL = 'https://www.desmos.com/api/v1.11/calculator.js';
 const Dz = (() => {
@@ -7868,29 +7881,30 @@ const Dz = (() => {
     const bin = Uint8Array.from(atob(b64.replace(/\s+/g, '')), c => c.charCodeAt(0));
     return await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
   }
+  const looksRight = js => /Desmos/.test(js.slice(0, 50000)) && /GraphingCalculator/.test(js);
   async function source(){
     const emb = document.getElementById('zb-desmos-gz');
     if (emb && emb.textContent.trim().length > 100) { try { return await gunzipB64(emb.textContent); } catch(e) {} }
-    return (await DB.get('desmos')) || null;
+    return (await own()) || (await site());
   }
-  /* the website's key for everyone: fetched once into this browser, or (if desmos.com won't hand the file to fetch) loaded as a script */
-  async function shared(){
-    if (typeof Cloud === 'undefined' || !Cloud.uid() || !navigator.onLine) return null;
-    let key = null; try { key = await Cloud.rpc('desmos_key'); } catch(e) { return null; }
-    if (!key || !/^[A-Za-z0-9]{12,64}$/.test(key)) return null;
-    try { await api.fetchCopy(key); return (await DB.get('desmos')) || null; }
-    catch(e) {
-      return await new Promise(res => { const s = document.createElement('script'); s.src = `${DESMOS_URL}?apiKey=${encodeURIComponent(key)}`;
-        s.onload = () => res(window.Desmos ? true : null); s.onerror = () => res(null); document.head.appendChild(s); });
-    }
+  /* a copy this person loaded themselves. Before 2.21.0 the website saved everyone's shared copy in the same place, so there it only counts with the mark */
+  const own = async () => (!ONWEB || await DB.get('desmosOwn')) ? (await DB.get('desmos')) || null : null;
+  /* the account's calculator. The server is asked each time there is internet, so turning someone off takes effect the next time they open the app */
+  let why = '';   // off: not switched on, empty: switched on but no calculator put in yet, fail: couldn't get it
+  async function site(){
+    const me = Cloud.uid(); if (!me) { why = 'off'; return null; }
+    let c = await DB.get('desmosSite'); if (c && c.uid !== me) c = null;
+    let r; try { if (!online()) throw 0; r = await Cloud.rpc('my_desmos'); } catch(e) { why = 'fail'; return c ? c.js : null; }
+    if (!r || !r.hash) { why = r ? 'empty' : 'off'; await DB.del('desmosSite'); return null; }
+    if (c && c.hash === r.hash) return c.js;
+    try { const js = await Cloud.getDesmos(r.hash); if (Cloud.uid() !== me) return null; await DB.set('desmosSite', {uid: me, hash: r.hash, js}); return js; }
+    catch(e) { why = 'fail'; return c ? c.js : null; }
   }
   function load(){
     if (window.Desmos) return Promise.resolve(true);
     if (loading) return loading;
     loading = (async () => {
-      let src = await source();
-      if (!src) src = await shared();
-      if (src === true) return !!window.Desmos;   // loaded straight from desmos.com
+      const src = await source();
       if (!src) { loading = null; return false; }
       const s = document.createElement('script'); s.textContent = src; document.head.appendChild(s);
       if (!window.Desmos) { loading = null; return false; }
@@ -7973,7 +7987,7 @@ const Dz = (() => {
   }
   const each = fn => { $$('.zpanel').forEach(p => { const s = p._dz; if (s) KINDS.forEach(k => s[k] && fn(s[k], k === 'g3')); }); inline.forEach(c => fn(c, !!c._zb3)); };
   const api = {
-    load, source, has3d, latex3, ready: () => !!window.Desmos,
+    load, source, has3d, why: () => why, latex3, ready: () => !!window.Desmos,
     plain(on){ PLAIN = !!on; this.theme(); },
     park(p){ const pk = park(); (p ? [p] : $$('.zpanel')).forEach(x => { const s = x._dz; if (s) KINDS.map(k => k + 'El').forEach(k => s[k] && s[k].parentNode !== pk && pk.appendChild(s[k])); }); },
     drop(p){ const s = p._dz; if (!s) return; KINDS.forEach(k => { try { if (s[k]) s[k].destroy(); } catch(e) {} }); KINDS.map(k => k + 'El').forEach(k => { const el = s[k]; if (el && el.parentNode) el.parentNode.removeChild(el); }); p._dz = null; },
@@ -8025,11 +8039,14 @@ const Dz = (() => {
       if (r.status === 403) throw new Error('Desmos does not recognise this key. Check it at desmos.com/my-api.');
       if (!r.ok) throw new Error(`Desmos answered with an error (HTTP ${r.status}). Try again later.`);
       const txt = await r.text(); if (!/Desmos/.test(txt.slice(0, 50000))) throw new Error('Desmos sent something that is not the calculator.');
-      await DB.set('desmos', txt); loading = null; return txt.length;
+      await DB.set('desmos', txt); await DB.set('desmosOwn', true); loading = null; return txt.length;
     },
-    async fromFile(f){ const txt = await f.text(); if (!/Desmos/.test(txt.slice(0, 50000)) || !/GraphingCalculator/.test(txt)) throw new Error('That file is not the Desmos calculator script.'); await DB.set('desmos', txt); loading = null; return txt.length; },
-    async remove(){ await DB.set('desmos', null); },
-    async status(){ if (document.getElementById('zb-desmos-gz') && document.getElementById('zb-desmos-gz').textContent.trim().length > 100) return 'built in'; return (await DB.get('desmos')) ? 'saved' : 'none'; }
+    async fromFile(f){ const txt = await f.text(); if (!looksRight(txt)) throw new Error('That file is not the Desmos calculator script.'); await DB.set('desmos', txt); await DB.set('desmosOwn', true); loading = null; return txt.length; },
+    async remove(){ await DB.del('desmos'); await DB.del('desmosOwn'); loading = null; },
+    looksRight, saved: () => DB.get('desmos'),
+    /* what the server says about this person: drop the account's copy when it's off, and the copies the website gave everyone before 2.21.0 */
+    async tidy(may){ if (!may.desmos) await DB.del('desmosSite'); if (ONWEB && !may.admin && !(await DB.get('desmosOwn'))) await DB.del('desmos'); },
+    async status(){ if (document.getElementById('zb-desmos-gz') && document.getElementById('zb-desmos-gz').textContent.trim().length > 100) return 'built in'; return (await own()) ? 'saved' : (await site()) ? 'account' : 'none'; }
   };
   return api;
 })();
@@ -8078,11 +8095,11 @@ function desmosBlock(b, three){
   const w = document.createElement('div'); w.className = 'dzb';
   const list = (b.expressions || []).map(e => typeof e === 'string' ? e : e.latex).filter(Boolean);
   w.innerHTML = `<div class="hd"><b>${inline(b.title || (three ? 'See it in Desmos 3D' : 'Graph it in Desmos'))}</b><span class="spacer"></span><button class="btn sm ghost" data-dz="big">⤢ Open in the big ${three ? '3D ' : ''}graph</button></div>
-    <div class="dz-in" style="height:${Math.max(240, Math.min(640, b.height || (three ? 440 : 380)))}px"><div class="dz-off"><p class="small muted">Desmos isn't set up on this device yet, so here's what this graph plots:</p><ul class="mono small">${list.map(l => `<li>${texHtml(esc(three ? Dz.latex3(l) : l))}</li>`).join('')}</ul><a class="btn sm" href="#/settings/desmos">Set up Desmos (takes a minute)</a></div></div>
+    <div class="dz-in" style="height:${Math.max(240, Math.min(640, b.height || (three ? 440 : 380)))}px"><div class="dz-off"><p class="small muted">Desmos isn't ${ONWEB ? 'on for you here' : 'set up on this device yet'}, so here's what this graph plots:</p><ul class="mono small">${list.map(l => `<li>${texHtml(esc(three ? Dz.latex3(l) : l))}</li>`).join('')}</ul>${ONWEB ? '' : '<a class="btn sm" href="#/settings/desmos">Set up Desmos (takes a minute)</a>'}</div></div>
     ${b.caption ? `<div class="small muted md" style="margin-top:8px">${md(b.caption)}</div>` : ''}`;
   const box = $('.dz-in', w);
   Dz.load().then(ok => { if (!ok) return;
-    if (three && !Dz.has3d()) { $('.dz-off p', box).textContent = NO3D + ' Here is what this graph plots:'; $('.dz-off a', box).remove(); return; }
+    if (three && !Dz.has3d()) { $('.dz-off p', box).textContent = NO3D + ' Here is what this graph plots:'; const a = $('.dz-off a', box); if (a) a.remove(); return; }
     box.innerHTML = ''; const el = document.createElement('div'); el.className = 'dz-live'; box.appendChild(el); three ? Dz.inline3(el, b) : Dz.inline(el, b); });
   w.addEventListener('click', e => { if (e.target.closest('[data-dz=big]')) Dz.show(b, three); });
   return w;
@@ -8094,6 +8111,11 @@ function desmosButton(spec, label){
   bt.onclick = () => Dz.show(spec); return bt;
 }
 
+/* why there's no calculator, for someone with an account or on the website */
+const dzWhy = () => (!Cloud.uid() ? '<p>Sign in first. Desmos is only for people the admin switches it on for.</p>'
+  : Dz.why() === 'empty' ? `<p>Desmos is on for you, but the calculator hasn't been put in yet.</p>${Cloud.may().admin ? '<p><a class="btn sm" href="#/admin/storage">Put it in from Admin › Storage</a></p>' : ''}`
+  : Dz.why() === 'fail' ? "<p>Couldn't get the calculator. Check your internet and open this again.</p>"
+  : "<p>Desmos isn't on for your account. The admin can switch it on for you.</p>") + '<p class="small muted">The plots and 3D scenes inside lessons still work without it.</p>';
 async function desmosPage(pb, kind, spec){
   pb.innerHTML = '<div class="muted small">Loading Desmos…</div>';
   const ok = await Dz.mount(pb, kind, spec);
@@ -8101,8 +8123,7 @@ async function desmosPage(pb, kind, spec){
   pb.classList.remove('dz-pb');
   const name = {calc: 'Calculator', graph: 'Graph', graph3d: '3D graph'}[kind];
   if (ok === 'no3d') { pb.innerHTML = `<h2 class="pt">${name}</h2><p>${NO3D}</p><p class="small muted">The 3D scenes inside lessons don't need Desmos and still work.</p>`; return; }
-  const web = document.documentElement.dataset.web === '1';
-  if (web && typeof Cloud !== 'undefined' && !Cloud.uid()) { pb.innerHTML = `<h2 class="pt">${name}</h2><p>Sign in and Desmos is ready, with nothing to set up.</p>`; return; }
+  if (ONWEB || (Cloud.uid() && Dz.why() !== 'off')) { pb.innerHTML = `<h2 class="pt">${name}</h2>${dzWhy()}`; return; }
   pb.innerHTML = `<h2 class="pt">${name}</h2><p>This uses Desmos, and Desmos needs a free key. You add it once and the app saves an offline copy, so after that it works with no internet.</p>
     <ol class="small"><li>Get a free key at <b>desmos.com/my-api</b>.</li><li>Open <a href="#/settings/desmos">Settings › Desmos</a>, paste it, press <b>Get offline copy</b>.</li></ol>
     <p class="small muted">Already have the <code>calculator.js</code> file? Drop it on the Library page or load it in Settings.</p>`;
@@ -8378,8 +8399,10 @@ async function desmosSettings(box){
   if (!box) return;
   const st = await Dz.status();
   if (st !== 'none') {
-    box.innerHTML = `<p><b>Desmos is ready${st === 'built in' ? ' (built into this file)' : ' on this device'}.</b> The Graph, 3D graph and Calculator tabs in the <kbd>/</kbd> panel work offline, and Desmos graphs in lessons draw live.</p>
+    box.innerHTML = `<p><b>Desmos is ready${st === 'built in' ? ' (built into this file)' : st === 'account' ? ' for your account' : ' on this device'}.</b> The Graph, 3D graph and Calculator tabs in the <kbd>/</kbd> panel work offline, and Desmos graphs in lessons draw live.</p>
       <div class="row"><button class="btn" data-dzs="open">Open the graph</button>${st === 'saved' ? '<button class="btn bad" data-dzs="rm">Remove the offline copy</button>' : ''}</div>`;
+  } else if (ONWEB) {
+    box.innerHTML = `${dzWhy()}<p class="small muted">Have your own copy of Desmos's <code>calculator.js</code>? <button class="btn sm ghost" data-dzs="file">Load the file</button></p><p class="small" id="dzmsg" role="status"></p>`;
   } else {
     box.innerHTML = `<p>Graphs and the calculator use Desmos. Desmos needs a free key, so this file doesn't ship with one: you add your own once, and the app saves an offline copy in this browser. The key is used for that one download and is not kept.</p>
       <ol class="small"><li>Get a free key at <b>desmos.com/my-api</b>.</li><li>Paste it here and press <b>Get offline copy</b>.</li></ol>

@@ -92,9 +92,9 @@ html = re.sub('|'.join(re.escape(k) for k in parts), lambda mo: parts[mo.group(0
 if web:
     import hashlib, shutil
     # a second wall behind safe.js: even if something slipped through, the page (and every lesson frame inside it) can only talk to these places
-    CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://www.desmos.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; " \
+    CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; " \
           "img-src 'self' data: blob: https://*.wikimedia.org https://*.wikipedia.org; media-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob: data:; " \
-          "connect-src 'self' data: blob: https://rtohgtwswxurjtdwarqy.supabase.co https://*.wikipedia.org https://*.wikimedia.org https://www.desmos.com https://*.r2.dev%s; object-src 'none'; base-uri 'none'; form-action 'none'" % (' ' + '/'.join(wiki_url.split('/')[:3]) if wiki_url else '')
+          "connect-src 'self' data: blob: https://rtohgtwswxurjtdwarqy.supabase.co https://*.wikipedia.org https://*.wikimedia.org https://*.r2.dev%s; object-src 'none'; base-uri 'none'; form-action 'none'" % (' ' + '/'.join(wiki_url.split('/')[:3]) if wiki_url else '')
     html = html.replace('<html lang="en">', '<html lang="en" data-web="1">', 1).replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="%s"><link rel="manifest" href="app.webmanifest">' % CSP, 1)
     ver = hashlib.sha256(html.encode()).hexdigest()[:12]
     open(os.path.join(web, 'sw.js'), 'w').write(open(os.path.join(here, 'web', 'sw.js')).read().replace('__VER__', ver))

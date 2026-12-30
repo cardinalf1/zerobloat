@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.21.0';
+const APP_VERSION = '2.22.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -990,7 +990,7 @@ function route(){
   if (parts[0] === 'join' && parts[1]) Cls.keepCode(parts[1]);   // a class link still works after signing in or making an account
   try {
     if (needsLogin()) return parts[0] === 'account' ? viewSignIn(parts[1]) : viewFront();
-    if (parts[0] === 'admin') return viewAdmin(parts[1]);
+    if (parts[0] === 'admin') return viewAdmin(parts[1], parts[2]);
     if (!parts.length && Cls.code()) { location.hash = '#/join/' + Cls.code(); return; }
     if (!parts.length) return viewHome();
     if (parts[0] === 'join') return viewJoin(parts[1]);

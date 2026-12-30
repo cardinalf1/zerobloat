@@ -122,9 +122,9 @@ function shapeModule(d, base){
 }
 
 /* ---- zeroBloat text ---- */
-const EZ = new Set(('module units unit paper about priority chapter syllabus marks planned lesson covers screen text def trap rule tip note exam table steps predict mcq check why cloze faded sort chain anatomy basis plot desmos ' +
+const EZ = new Set(('module units unit paper about priority chapter syllabus marks planned lesson covers screen text def trap rule tip note exam table steps predict mcq check why cloze faded sort chain anatomy basis plot desmos desmos3d ' +
   'interactive run tests solution json card term q question answer source tags end').split(' '));
-const ezLine = /^\s*(?:[-*]\s+)?(?:\*\*)?\\?@([A-Za-z]+)\b(?:\*\*)?:?[ \t]*(.*)$/;
+const ezLine = /^\s*(?:[-*]\s+)?(?:\*\*)?\\?@([A-Za-z]+(?:3[dD])?)\b(?:\*\*)?:?[ \t]*(.*)$/;
 const ezOpt = /^\s*(?:[-*]\s+)?\\?\[\s*([xX✓✔*]?)\s*\\?\]\s*(.*)$/;
 const flatWords = t => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 function ezHash(t){ let h = 5381; for (const c of String(t)) h = (Math.imul(h, 33) ^ c.codePointAt(0)) >>> 0; return h.toString(36); }
@@ -205,6 +205,15 @@ function parseEasy(text, base){
       const slots = S.map(s => ({label: s.label, stem: s.label, ...opts(s.o, {})})); if (slots.length && slots.every(s => good(s, '@chain part'))) put({type: 'chain', stem: stem.filter(Boolean).join('\n'), slots: slots.map(({label, options, answer}) => ({label, options, answer}))}); else if (!slots.length) say(`@chain “${arg}” needs parts like “Principle:” with options under each.`); continue; }
     if (k === 'anatomy') { const S = []; t.body.forEach(l => { const m = /^\s*(?:[-*]\s+|\d+[.)]\s+)?(?:\*\*)?([^:*]{2,50}?)(?:\*\*)?:(?:\*\*)?\s+(.+)$/.exec(l); if (m) S.push({label: m[1].trim(), md: m[2]}); else if (l.trim() && S.length) S[S.length - 1].md += '\n' + l.trim(); }); if (S.length > 1) put({type: 'anatomy', title: arg, parts: S}); else say(`@anatomy “${arg}” needs at least two lines like “Label: text”.`); continue; }
     if (k === 'desmos') { const E = rows(t).map(x => x.replace(/^[-*]\s+|^`|`$|^\$|\$$/g, '')), v = E.find(x => /^view:/i.test(x)), c = E.find(x => /^caption:/i.test(x)), b = {type: 'desmos', title: arg, expressions: E.filter(x => x !== v && x !== c)}; const n = v && (v.match(/-?\d+(?:\.\d+)?/g) || []).map(Number); if (n && n.length === 4) b.bounds = {left: n[0], right: n[1], bottom: n[2], top: n[3]}; if (c) b.caption = c.slice(8).trim(); if (b.expressions.length) put(b); continue; }
+    /* @desmos3d Title: one thing to draw on each line, "| 0 to 5" after a slider or a line in t. With "button:" it becomes a button under the item or question above it */
+    if (k === 'desmos3d') { const b = {title: arg, expressions: []}, nums = s => (s.replace(/[−–]/g, '-').replace(/(\d)\s*-\s*(?=-?\d)/g, '$1 ').match(/-?\d+(?:\.\d+)?/g) || []).map(Number); let button = null;
+      rows(t).forEach(l => { const x = l.replace(/^[-*]\s+/, ''), m = /^(range|view|caption|button)\s*:\s*(.+)$/i.exec(x);
+        if (m) { const f = m[1].toLowerCase(); if (f === 'caption') b.caption = m[2]; else if (f === 'button') button = m[2].replace(/`/g, '').trim(); else { const n = nums(m[2]); if (n.length) b.range = Math.max(...n.map(Math.abs)); } return; }
+        const [e, ...more] = x.replace(/`/g, '').split(/\s+\|\s+/), latex = e.replace(/^\$+|\$+$/g, '').trim(), o = {latex}; if (!latex) return;
+        more.forEach(p => { const n = nums(p.replace(/^[a-z]\s*[:=]/i, '')); if (/^#[0-9a-f]{3,6}$/i.test(p.trim())) o.color = p.trim(); else if (n.length > 1) { if (/^[A-Za-z](?:_\{?\w+\}?)?\s*=\s*[-\d.]+$/.test(latex)) o.sliderBounds = {min: n[0], max: n[1], ...(n[2] ? {step: n[2]} : {})}; else o.parametricDomain = {min: n[0], max: n[1]}; } });
+        b.expressions.push(Object.keys(o).length > 1 ? o : latex); });
+      if (!b.expressions.length) { say(`@desmos3d “${arg}” has nothing to draw. Put one equation, point or vector on each line.`); continue; }
+      const home = q || last; if (button != null && home && !['run', 'scene3d', 'desmos3d'].includes(home.type)) home.desmos3d = {button, ...b}; else put({type: 'desmos3d', ...b}); continue; }
     if (k === 'plot') { const b = {type: 'plot', title: arg, x: [0, 10], y: [0, 10], params: [], curves: [], points: []}, nums = s => (s.replace(/−/g, '-').match(/-?\d+(?:\.\d+)?/g) || []).map(Number); let bad = '';
       rows(t).forEach(l => { const m = /^(?:[-*]\s+)?(x|y|x ?label|y ?label|slider|curve|dashed|point|caption)\s*:\s*(.+)$/i.exec(l); if (!m) return; const f = m[1].toLowerCase().replace(' ', ''), v = m[2].replace(/`/g, '').trim();
         if (f === 'x' || f === 'y') { const n = nums(v.replace(/(\d)\s*(?:-|–|to|,|\.\.)\s*(?=-?\d)/gi, '$1 ')); if (n.length > 1) b[f] = n.slice(0, 2); }
@@ -231,7 +240,7 @@ function parseEasy(text, base){
       x.expected_latency_ms = Math.min(600000, Math.round({mcq: 6000 + 9000 * x.marks, numerical: 25000 * x.marks, short: 25000 * x.marks, long: 60000 * x.marks}[x.kind])); return true; });
     if (c.lessons.length || c.questions.length || c.mug.length || c._plan) plan.chapters.push({title: c.title, unit: c.unit || '', syllabus: c.syllabus || '', marks: c.marks, lessons: c._plan || []});
     c.lessons = c.lessons.filter(s => { if (s.blocks.length) return true; where = `Lesson “${s.title}”`; say('nothing in it could be read.'); return false; });
-    c.lessons.forEach(s => s.blocks.forEach((b, i) => { if (['plot', 'interactive', 'desmos'].includes(b.type) && ![s.blocks[i - 1], s.blocks[i + 1]].some(x => x && ['predict', 'mcq'].includes(x.type))) { where = `Lesson “${s.title}”`; say(`put a @predict right before the @${b.type} “${b.title || ''}”.`); } }));
+    c.lessons.forEach(s => s.blocks.forEach((b, i) => { if (['plot', 'interactive', 'desmos', 'desmos3d'].includes(b.type) && ![s.blocks[i - 1], s.blocks[i + 1]].some(x => x && ['predict', 'mcq'].includes(x.type))) { where = `Lesson “${s.title}”`; say(`put a @predict right before the @${b.type} “${b.title || ''}”.`); } }));
     delete c._plan;
   });
   M.chapters = M.chapters.filter(c => c.lessons.length || c.questions.length || c.mug.length);

@@ -7,7 +7,15 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.18.1
+## 2.19.0
+- Desmos 3D (Raghav). The `/` panel has a **3D graph** tab next to the 2D one, in your theme's colours. It uses the Desmos you already have, so there's nothing new to set up.
+- Type `z = x^2 - y^2`, `x + 2y + 3z = 6` or `(1, 2, 3)` in the `/` menu to plot it in 3D. `xy` now means x times y there.
+- Modules can have Desmos 3D graphs (the `desmos3d` block) and a **Visualize in Desmos 3D** button on any block or question. Only the graphs near the screen are kept running, so a lesson can have many.
+- The module instructions and both prompts ask for those buttons wherever something has an equation in x, y and z. Gemini and ChatGPT write them as `@desmos3d`.
+- If a Desmos key has no 3D, the app says so and lists the equations. The app's own 3D scenes don't need Desmos and work as before.
+- New: `source/examples/desmos3d_test.js`, `source/skill-tools/desmos3d_patch.py`.
+
+## 2.18.1 (PR 32, 1e73338)
 - The language check in the module instructions is stricter (Raghav), and no longer trips on names that happen to contain a listed word.
 
 ## 2.18.0 (PR 31, adb3307)

@@ -136,11 +136,12 @@ function openPanel(tab, arg, opts){
   return p;
 }
 /* the Desmos button in the top bar: bring a graph panel forward, or open one */
-function openGraph(spec){
-  if (locked('graph')) return toast('Desmos is off until you finish. The graph under the answer still works.');
-  const g = openPanels().find(p => p._tab === 'graph');
+function openGraph(spec, three){
+  const tab = three ? 'graph3d' : 'graph';
+  if (locked(tab)) return toast('Desmos is off until you finish. The graph under the answer still works.');
+  const g = openPanels().find(p => p._tab === tab);
   if (g) { front(g); if (spec) { g._arg = spec; renderPanel(g); } return g; }
-  return openPanel('graph', spec, {fresh: true});
+  return openPanel(tab, spec, {fresh: true});
 }
 function closePanel(p){
   if (p === undefined) { if (!openPanels().length) return; p = openPanels().sort((a, b) => (+b.style.zIndex || 0) - (+a.style.zIndex || 0))[0]; }
@@ -159,6 +160,7 @@ const P_ICON = {
   tr: PI('<path d="M4 6h9M8.5 4v2c0 4-2 7-5 9M6 10c1.5 2.5 3.5 4 6 5"/><path d="m13 21 4-9 4 9M14.5 18h5"/>'),
   wiki: PI('<path d="m3 6 3.5 12L10 9l2 0 3.5 9L19 6"/><path d="M2 6h3M19 6h3"/>'),
   graph: PI('<path d="M3 3v18h18"/><path d="M6 16c3 0 4-9 7-9s3 6 6 6"/>'),
+  graph3d: PI('<path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M12 12v9M12 12 4 7.5M12 12l8-4.5"/>'),
   calc: PI('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>'),
   code: PI('<path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>'),
   ref: PI('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>'),
@@ -179,7 +181,7 @@ function renderPanel(p){
   p = p || PANEL || primaryPanel();
   if (window.Dz) Dz.park(p);
   const tab = p._tab || 'search', arg = p._arg;
-  const tabs = LOCK ? CALC_TABS : [['search','Search'],['dict','Dictionary'],['tr','Translate'],['wiki','Wikipedia'],['graph','Graph'],['calc','Calculator'],['code','Code'], ...(tab === 'ref' ? [['ref','Reference']] : [])];
+  const tabs = LOCK ? CALC_TABS : [['search','Search'],['dict','Dictionary'],['tr','Translate'],['wiki','Wikipedia'],['graph','Graph'],['graph3d','3D graph'],['calc','Calculator'],['code','Code'], ...(tab === 'ref' ? [['ref','Reference']] : [])];
   p.innerHTML = `<div class="ph" title="Drag to move. Drop on the left or right edge to dock it."><div class="ptabs" role="tablist">${tabs.map(([k,n]) => `<button class="ptab${tab===k?' on':''}" data-pt="${k}" role="tab" aria-selected="${tab===k}" title="${n}" aria-label="${n}">${P_ICON[k] || ''}<span>${n}</span></button>`).join('')}${tab==='term'?`<button class="ptab on" role="tab" aria-selected="true">${P_ICON.term}<span>Term</span></button>`:''}</div>
     <span class="ptools"><button class="pico" data-ppin title="Pin it here: clicking elsewhere won't hide it" aria-label="Pin it here" aria-pressed="false">${P_ICON.pin}</button><span class="pmodes" role="group" aria-label="Where the panel sits"><button class="pico" data-pm="left" title="Dock on the left" aria-label="Dock on the left">${P_ICON.left}</button><button class="pico" data-pm="pop" title="Float" aria-label="Float">${P_ICON.pop}</button><button class="pico" data-pm="right" title="Dock on the right" aria-label="Dock on the right">${P_ICON.right}</button></span>${LOCK ? '' : `<button class="pico" data-pnew title="Open another panel" aria-label="Open another panel">${P_ICON.plus}</button>`}<button class="pico" data-pc title="Close" aria-label="Close">${P_ICON.close}</button></span></div><div class="pb"></div>
     <div class="pgrip" title="Drag to resize"></div><div class="pcorner" title="Drag to resize"></div>`;
@@ -193,7 +195,7 @@ function renderPanel(p){
   if (tab === 'wiki') wikiPage(pb, arg);
   if (tab === 'ref') refPage(pb);
   if (tab === 'code') codePage(pb);
-  if (tab === 'graph' || tab === 'calc') desmosPage(pb, tab, arg);
+  if (tab === 'graph' || tab === 'graph3d' || tab === 'calc') desmosPage(pb, tab, arg);
   placePanel(p);
 }
 /* drag to move / dock, drag edges to resize */
@@ -316,10 +318,10 @@ function searchPage(pb, initial){
     const groups = {}; res.forEach(r => (groups[r.type] = groups[r.type] || []).push(r));
     flat = []; let h = '';
     // maths first: a sum gets its answer, an equation gets a Desmos button
-    if (/[+\-*/^%!(×÷]|\b(sqrt|sin|cos|tan|log|ln|pi|of)\b|π/i.test(q) && !filter) {
+    if (/[+\-*/^%!(×÷=]|\b(sqrt|sin|cos|tan|log|ln|pi|of)\b|π/i.test(q) && !filter) {
       const cv = QC.evaluate(q);
       if (cv != null) { flat.push({href: 'calc:' + QC.fmt(cv)}); h += `<div class="sgrp">Calculator</div><a class="sres qcalc" data-i="${flat.length-1}"><b>= ${esc(QC.fmt(cv))}</b><div class="small muted">${esc(q)} · Enter copies the answer</div></a>`; }
-      else { const lt = QC.plottable(q); if (lt) { flat.push({href: 'plot:' + lt}); h += `<div class="sgrp">Desmos</div><a class="sres qplot" data-i="${flat.length-1}"><b>📈 Plot it in Desmos</b><div class="small muted mono">${esc(q)}</div></a>`; } }
+      else { const l3 = QC.plottable3(q), lt = l3 ? null : QC.plottable(q); if (l3) { flat.push({href: 'plot3:' + l3}); h += `<div class="sgrp">Desmos</div><a class="sres qplot" data-i="${flat.length-1}"><b>◈ Plot it in Desmos 3D</b><div class="small muted mono">${esc(q)}</div></a>`; } if (lt) { flat.push({href: 'plot:' + lt}); h += `<div class="sgrp">Desmos</div><a class="sres qplot" data-i="${flat.length-1}"><b>📈 Plot it in Desmos</b><div class="small muted mono">${esc(q)}</div></a>`; } }
     }
     // quick answers: dictionary + wikipedia
     const dw = q.split(/\s+/).length <= 2 && DICT ? dictLookup(q) : null;
@@ -336,6 +338,7 @@ function searchPage(pb, initial){
     const r = flat[i]; if (!r) return; const q = inp.value.trim();
     prefs.history = [q, ...prefs.history.filter(x => x !== q)].slice(0, 15); savePrefs();
     if (r.href.startsWith('calc:')) { const v = r.href.slice(5); (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => toast('Copied ' + v), () => toast('= ' + v)); return; }
+    if (r.href.startsWith('plot3:')) return Dz.plot3(r.href.slice(6));
     if (r.href.startsWith('plot:')) return Dz.plot(r.href.slice(5));
     if (r.href.startsWith('term:')) return openPanel('term', +r.href.slice(5));
     if (r.href.startsWith('dict:')) return openPanel('dict', r.href.slice(5));
@@ -368,7 +371,7 @@ function openSearch(initial){
     back.forEach(p => { p.hidden = false; front(p); placePanel(p); const pb = p.querySelector('.pb'); if (pb && p._scroll) { pb.scrollTop = p._scroll; requestAnimationFrame(() => pb.scrollTop = p._scroll); } });
     const top = back[back.length - 1], inp = top.querySelector('.pb input:not([type=checkbox])');
     if (window.Dz) Dz.resize();
-    if (inp && top._tab !== 'graph' && top._tab !== 'calc') inp.focus();
+    if (inp && !['graph', 'graph3d', 'calc'].includes(top._tab)) inp.focus();
     return;
   }
   openPanel('search', initial);

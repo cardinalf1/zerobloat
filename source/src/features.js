@@ -456,45 +456,44 @@ async function pickZim(){
   const i = document.createElement('input'); i.type = 'file'; i.accept = '.zim'; i.onchange = () => i.files[0] && connectZim(i.files[0]); i.click();
 }
 let wikiHist = [];
-/* Raghav, 2.13.2: online it's always the full English Wikipedia, live, with the school filter. Offline it's your own .zim file or nothing. */
-async function wikiSource(){
-  const inf = Wiki.ready() && Wiki.info();
-  if (Net.online) { if (inf && inf.remote) Wiki.close(); return 'live'; }
-  return inf && !inf.remote ? 'file' : null;
-}
-const wikiApi = src => src === 'live' ? WikiLive : Wiki;
+/* Raghav, 2.23: online it's zeroBloat's own copy of Simple English Wikipedia, with nothing asked of wikipedia.org. The "Full Wikipedia"
+   switch (off unless someone turns it on) reads the English one live instead. Offline it's your own .zim file or nothing. */
+const wFull = () => prefs.wikiFull === true;
+const wikiSource = () => Net.online ? (wFull() ? 'live' : 'ours') : Wiki.ready() ? 'file' : null;
+const wikiApi = src => src === 'live' ? WikiLive : src === 'ours' ? WikiOurs : Wiki;
 Net.on(() => openPanels().filter(p => p._tab === 'wiki').forEach(p => renderPanel(p)));
 async function wikiPage(pb, arg){
   pb.innerHTML = '<div class="muted small zw-load">Finding Wikipedia…</div>';
-  const src = await wikiSource();
+  const src = wikiSource();
   if (!src) {
     const h = canPick ? await DB.get('zimHandle') : null;
-    pb.innerHTML = `<h2 class="pt">${Net.online ? 'Wikipedia' : 'Offline Wikipedia'}</h2><div class="md">${Net.online ? '' : '<p><b>You\'re offline.</b> Online, this tab reads Wikipedia straight away. Offline it needs a Wikipedia file on this device.</p>'}<p>Grab a Wikipedia file from Kiwix once, then search it here with zero internet.</p><ol><li>Download <code>wikipedia_en_simple_all_maxi</code> (or any <code>.zim</code>) from <b>download.kiwix.org/zim/wikipedia</b> or the Kiwix app library.</li><li>Click <b>Connect</b> and pick the file. It stays on your disk; nothing gets copied or uploaded.</li></ol><p class="small muted">Chrome and Edge remember the file, so next time it's one click. Other browsers ask you to pick it each visit. Articles you opened online are kept on this device too.</p></div>
+    pb.innerHTML = `<h2 class="pt">${Net.online ? 'Wikipedia' : 'Offline Wikipedia'}</h2><div class="md">${Net.online ? '' : '<p><b>You\'re offline.</b> Online, this tab reads Wikipedia straight away. Offline it needs a Wikipedia file on this device.</p>'}<p>Grab a Wikipedia file from Kiwix once, then search it here with zero internet.</p><ol><li>Download <code>wikipedia_en_simple_all_maxi</code> (or any <code>.zim</code>) from <b>download.kiwix.org/zim/wikipedia</b> or the Kiwix app library.</li><li>Click <b>Connect</b> and pick the file. It stays on your disk; nothing gets copied or uploaded.</li></ol><p class="small muted">Chrome and Edge remember the file, so next time it's one click. Other browsers ask you to pick it each visit.</p></div>
       <div class="row">${h ? `<button class="btn pri" data-zr>Reconnect ${esc(h.name)}</button>` : ''}<button class="btn ${h ? '' : 'pri'}" data-zp>${h ? 'Pick a different file' : 'Connect a .zim file'}</button>${''}</div>`;
     pb.onclick = async e => { if (e.target.closest('[data-zp]')) pickZim(); if (e.target.closest('[data-zr]')) { const f = await zimFromHandle(true); if (f) connectZim(f); else toast('Browser said no to reading the file. Pick it again.'); }
     };
     return;
   }
-  const api = wikiApi(src), inf = src === 'live' ? null : Wiki.info();
-  const name = src === 'live' ? WikiLive.title() : inf.title;
-  const about = src === 'live' ? 'live, online' : src === 'shared' ? 'shared copy, online' : `${(inf.size/1e9).toFixed(2)} GB on this device · ${inf.fulltext ? 'full-text search' : 'title search'}`;
+  const api = wikiApi(src), inf = src === 'file' ? Wiki.info() : null;
+  const name = inf ? inf.title : api.title();
+  const about = src === 'live' ? 'live from wikipedia.org' : src === 'ours' ? 'zeroBloat\'s own copy, no pictures' : `${(inf.size/1e9).toFixed(2)} GB on this device · ${inf.fulltext ? 'full-text search' : 'title search'}`;
   pb.innerHTML = `<div class="row"><input id="wq" class="sq" style="flex:1" placeholder="Search ${esc(name)}" autocomplete="off"><button class="pico pbox" data-wb title="Back" aria-label="Back">${P_ICON.back}</button></div><div id="wsug"></div><div id="wart"></div>
-    <p class="small dim">${esc(name)} · ${esc(about)} <button class="ptoggle${wSafe() ? ' on' : ''}" data-zs role="switch" aria-checked="${wSafe()}" title="Hides adult articles, pictures and slurs. The file isn't changed."><i></i>School mode</button></p>
-    <details class="small dim zw-src"><summary>Wikipedia source</summary><p>Online, this reads the full English Wikipedia, with school mode filtering it. Offline, it reads your own <code>.zim</code> file, or nothing.</p>
-      <div class="row" style="margin-top:6px">${Wiki.ready() && !Wiki.info().remote ? '<button class="btn sm ghost" data-zx>Disconnect my file</button>' : '<button class="btn sm ghost" data-zp>Connect my own .zim file (for offline)</button>'}</div></details>`;
+    <p class="small dim">${esc(name)} · ${esc(about)} <button class="ptoggle${wSafe() ? ' on' : ''}" data-zs role="switch" aria-checked="${wSafe()}" title="Hides adult articles, pictures and slurs. The file isn't changed."><i></i>School mode</button>${src === 'file' ? '' : ` <button class="ptoggle${wFull() ? ' on' : ''}" data-zf role="switch" aria-checked="${wFull()}" title="Reads the full English Wikipedia, with pictures, from wikipedia.org. Off, nothing is asked of wikipedia.org."><i></i>Full Wikipedia</button>`}</p>
+    <details class="small dim zw-src"><summary>Wikipedia source</summary><p>Online, this reads zeroBloat's own copy of Simple English Wikipedia: every article, without pictures. Turn on <b>Full Wikipedia</b> to read the English one from wikipedia.org instead, if your network allows it. Offline, it reads your own <code>.zim</code> file, or nothing.</p>
+      <div class="row" style="margin-top:6px">${Wiki.ready() ? '<button class="btn sm ghost" data-zx>Disconnect my file</button>' : '<button class="btn sm ghost" data-zp>Connect my own .zim file (for offline)</button>'}</div></details>`;
   const inp = $('#wq', pb), sug = $('#wsug', pb), art = $('#wart', pb);
   const fail = e => { sug.innerHTML = `<div class="small muted">${esc(e.message || 'Wikipedia didn\'t answer.')}</div>`; };
   let tmr; inp.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(async () => { const q = inp.value.trim(); if (q.length < 2) { sug.innerHTML = ''; return; } try { const r = wSafeList(await api.suggest(q, 12)).slice(0, 8); if (inp.value.trim() !== q) return; sug.innerHTML = r.map(x => `<a class="sres" data-wp="${esc(x.path)}"><b>${esc(x.title)}</b>${x.desc ? `<div class="small muted">${esc(x.desc)}</div>` : ''}</a>`).join('') || '<div class="small muted">No title matches. Press Enter for full-text.</div>'; } catch(e) { fail(e); } }, src === 'live' ? 250 : 150); });
-  inp.addEventListener('keydown', async e => { if (e.key !== 'Enter') return; try { const r = wSafeList(await api.search(inp.value.trim(), 25)).slice(0, 15); sug.innerHTML = r.map(x => `<a class="sres" data-wp="${esc(x.path)}"><b>${esc(x.title)}</b>${x.snippet ? `<div class="small muted">${x.snippet.replace(/<(?!\/?b>)[^>]*>/g, '')}</div>` : ''}</a>`).join('') || '<div class="small muted">Nada.</div>'; } catch(err) { fail(err); } });
+  inp.addEventListener('keydown', async e => { if (e.key !== 'Enter') return; clearTimeout(tmr); try { const r = wSafeList(await api.search(inp.value.trim(), 25)).slice(0, 15); sug.innerHTML = r.map(x => `<a class="sres" data-wp="${esc(x.path)}"><b>${esc(x.title)}</b>${x.snippet ? `<div class="small muted">${x.snippet.replace(/<(?!\/?b>)[^>]*>/g, '')}</div>` : ''}</a>`).join('') || '<div class="small muted">Nada.</div>'; } catch(err) { fail(err); } });
   pb.onchange = null;
   pb.onclick = e => { const a = e.target.closest('[data-wp]'); if (a) { sug.innerHTML = ''; showArticle(art, a.dataset.wp); }
     if (e.target.closest('[data-wb]') && wikiHist.length > 1) { wikiHist.pop(); showArticle(art, wikiHist.pop()); }
     if (e.target.closest('[data-zs]')) { prefs.wikiSafe = !wSafe(); savePrefs(); toast(wSafe() ? 'School mode on: adult articles and pictures stay hidden.' : 'School mode off.'); renderPanel(pb.closest('.zpanel')); return; }
+    if (e.target.closest('[data-zf]')) { prefs.wikiFull = !wFull(); savePrefs(); toast(wFull() ? 'Full Wikipedia on: articles and pictures come from wikipedia.org.' : 'Back to zeroBloat\'s own copy. Nothing is asked of wikipedia.org.'); openPanels().filter(p => p._tab === 'wiki').forEach(p => renderPanel(p)); return; }
     if (e.target.closest('[data-zp]')) pickZim();
     if (e.target.closest('[data-zx]')) { Wiki.close(); renderPanel(pb.closest(".zpanel")); } };
   if (arg && arg.path) showArticle(art, arg.path);
   else if (arg && arg.q) { inp.value = arg.q; inp.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter'})); }
-  else { const mp = await api.main(); if (mp) showArticle(art, mp); }
+  else { try { const mp = await api.main(); if (mp) showArticle(art, mp); } catch(e) { fail(e); } }
 }
 /* Wikipedia articles, rebuilt as zeroBloat pages. Wikipedia's own stylesheets and scripts are dropped;
    the article is cut down to a safe set of tags, its parts (infobox, figures, tables, notes) are given
@@ -650,16 +649,16 @@ function wikiResolve(from, u){
 async function showArticle(box, path){
   const panel = box.closest('.pb') || box;
   box.innerHTML = '<div class="muted small zw-load">Loading…</div>';
-  let html = null, live = path.startsWith('@');
+  let html = null, live = path.startsWith('@'); const ours = !wFull();
   try {
     if (!live && Net.online) { live = true; path = '@' + path.split('/').pop(); }   // a file path from history: online reads live
     if (!live) { const r = Wiki.ready() ? await Wiki.get(path) : null;
       if (r) html = new TextDecoder().decode(r.data);
       }
     if (live && !Net.online) { box.innerHTML = `<div class="muted">You're offline. Offline, Wikipedia comes only from your own <code>.zim</code> file.</div>`; return; }
-    if (live) { const r = await WikiLive.get(path.slice(1)); if (r) html = r.html; }
+    if (live) { const r = await (ours ? WikiOurs : WikiLive).get(path.slice(1)); if (r) { html = r.html; if (r.key) path = '@' + r.key; } }
   } catch(e) { box.innerHTML = `<div class="muted">${esc(e.message)}${Net.online ? '' : ' You\'re offline, and this article isn\'t kept on the device.'}</div>`; return; }
-  if (!html) { box.innerHTML = '<div class="muted">Couldn\'t find that page.</div>'; return; }
+  if (!html) { box.innerHTML = `<div class="muted">${live && ours ? 'Simple English Wikipedia has no page with that name. The <b>Full Wikipedia</b> switch below may find it, if your network allows wikipedia.org.' : 'Couldn\'t find that page.'}</div>`; return; }
   if (wikiHist[wikiHist.length - 1] !== path) wikiHist.push(path);
   const zp = box.closest('.zpanel'); if (zp) zp._arg = {path};
   const doc = new DOMParser().parseFromString(html.replace(/<base\b[^>]*>/gi, ''), 'text/html');
@@ -669,7 +668,7 @@ async function showArticle(box, path){
     box.innerHTML = `<div class="wart zw-hidden"><h1 class="zw-title">Hidden in school mode</h1><p class="muted">This article is mostly adult content, so school mode keeps it out. The file itself isn't changed. You can turn school mode off at the bottom of this panel.</p></div>`; return;
   }
   wikiUrls.forEach(u => URL.revokeObjectURL(u)); wikiUrls = []; if (wikiObs) wikiObs.disconnect();
-  box.innerHTML = `<article class="wart"><h1 class="zw-title">${esc(title)}</h1><nav class="zw-toc" hidden></nav><div class="md zw-body">${body}</div></article>`;
+  box.innerHTML = `<article class="wart"><h1 class="zw-title">${esc(title)}</h1><nav class="zw-toc" hidden></nav><div class="md zw-body">${body}</div>${live ? `<p class="small dim zw-by">From <a href="https://${ours ? 'simple' : 'en'}.wikipedia.org/wiki/${esc(encodeURIComponent(path.slice(1)))}" target="_blank" rel="noopener noreferrer">${esc(title)}</a> on ${ours ? 'Simple English ' : ''}Wikipedia, by its contributors, under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>.${ours ? ` Copied ${esc(WikiOurs.when())}, with pictures and page furniture removed.` : ''}</p>` : ''}</article>`;
   const art = box.firstElementChild;
   art.querySelectorAll('[data-tex]').forEach(s => { s.innerHTML = texHtml(esc(s.getAttribute('data-tex')), s.classList.contains('zw-texd')); });
   // contents: a row of chips to jump between sections

@@ -23,6 +23,8 @@ node_modules/
 source/s_*.jpg
 _libs/
 _langs/
+_wiki/
+_wiki.zim
 
 # the SAT module is private
 modules/sat-*

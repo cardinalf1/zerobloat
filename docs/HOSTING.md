@@ -60,7 +60,9 @@ Google counts its limits per project, so two keys only add up if they come from 
 
 - **Running code.** Python and Java run in the visitor's own browser, so they cost the server nothing. `run/` holds the engines (from the repo) and `run/lib/` the Python libraries, about 50 MB, which the Website action downloads with `source/tools/libs.py`. Every file is checked against a hash built into the app, on the build machine and again in the browser. If a library can't be fetched or doesn't match, the action stops and the old site stays up.
 
-- **Translation** also runs in the visitor's browser. `tr/` holds Mozilla's engine (from the repo) and the language models, about 320 MB, which the Website action downloads from Mozilla with `source/tools/langs.py` and checks by hash. GitHub Pages allows 1 GB for the whole site, so there's room for more languages, but not all of them. If Mozilla withdraws a model, the site still goes up without that language: run `langs.py` with no arguments to pick the current ones.
+- **Translation** also runs in the visitor's browser. `tr/` holds Mozilla's engine (from the repo) and the language models, about 320 MB, which the Website action downloads from Mozilla with `source/tools/langs.py` and checks by hash. GitHub Pages allows 1 GB for the whole site, and Wikipedia takes most of what's left, so there's little room for more languages. If Mozilla withdraws a model, the site still goes up without that language: run `langs.py` with no arguments to pick the current ones.
+
+- **Wikipedia** is a copy of Simple English Wikipedia in `wiki/`, so a network only has to allow the site itself. The Website action takes Kiwix's newest edition without pictures, checks it against the SHA-256 Kiwix publishes, and repacks it with `source/tools/wikipack.py` into files of about 250 KB that a browser fetches one at a time. The result is kept in the action's cache and made again when Kiwix has a newer edition or the tool changes. If Kiwix can't be reached, the last pack is used; if there's none, the action stops and the old site stays up. wikipedia.org is contacted only by someone who turns on **Full Wikipedia**.
 
 ## Limits
 

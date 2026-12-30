@@ -33,6 +33,20 @@ jobs:
           path: _langs
           key: langs-${{ hashFiles('source/assets/tr/langs.json') }}
       - run: python3 source/tools/langs.py _langs && cp _langs/* _site/tr/
+      # Simple English Wikipedia without pictures: Kiwix's newest file, repacked by source/tools/wikipack.py. About 1 GB to download, so it is kept between builds.
+      # If Kiwix can't be reached, the last pack is used; with none at all the build stops and the old site stays up.
+      - run: python3 -m pip install --quiet zstandard==0.25.0 lxml==6.0.2
+      - id: wiki
+        run: echo "name=$(python3 source/tools/wikipack.py --newest || echo last)" >> "$GITHUB_OUTPUT"
+      - id: wikikept
+        uses: actions/cache@v4
+        with:
+          path: _wiki
+          key: wiki-${{ steps.wiki.outputs.name }}-${{ hashFiles('source/tools/wikipack.py') }}
+          restore-keys: |
+            ${{ steps.wiki.outputs.name == 'last' && 'wiki-' || 'wiki-none' }}
+      - run: test -f _wiki/index.json || python3 source/tools/wikipack.py _wiki
+      - run: cp -r _wiki _site/wiki && du -sm _site && test "$(du -sm _site | cut -f1)" -lt 950
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

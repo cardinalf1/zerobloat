@@ -25,10 +25,10 @@ const Wiki = (() => {
   }
   async function open(f){
     close(); file = f;
-    try { if (f._remote) throw new Error('remote file: JS reader'); await startWasm(f); }
+    try { await startWasm(f); }
     catch (e) { console.warn('libzim wasm failed, using JS reader', e); if (worker) worker.terminate(); worker = null; js = await new ZimReader(f).open(); mode = 'js'; }
     if (!js) { try { js = await new ZimReader(f).open(); } catch (e) { js = null; } }
-    info = {name: f.name, size: f.size, mode, remote: !!f._remote, title: js && js.meta.Title || f.name.replace(/\.zim$/, ''), fulltext: false};
+    info = {name: f.name, size: f.size, mode, title: js && js.meta.Title || f.name.replace(/\.zim$/, ''), fulltext: false};
     if (mode === 'wasm') { try { const r = await call({action: 'search', text: 'the', numResults: 1}); info.fulltext = !!(r.results && r.results.length); } catch(e) {} }
     return info;
   }
@@ -72,39 +72,58 @@ const Wiki = (() => {
   return {open, close, suggest, search, get, main, info: () => info, ready: () => !!mode};
 })();
 
-/* A .zim file on a web server (Cloudflare R2 or any host that answers Range requests with CORS):
-   looks like a Blob to ZimReader, and fetches only the byte ranges it reads, in cached 64 KB blocks. */
-class RemoteZim {
-  constructor(url, size){ this.url = url; this.size = size; this.name = decodeURIComponent(url.split('/').pop().split('?')[0]) || 'shared.zim'; this._remote = true; this.blocks = new Map(); }
-  static async open(url){
-    const r = await fetch(url, {headers: {Range: 'bytes=0-0'}});
-    if (r.status !== 206) throw new Error(r.ok ? 'the server ignores Range requests' : 'the server said ' + r.status);
-    const m = /\/(\d+)\s*$/.exec(r.headers.get('Content-Range') || '');
-    if (!m) throw new Error('no Content-Range (expose it in the bucket CORS settings)');
-    return new RemoteZim(url, +m[1]);
+/* Our own copy of Simple English Wikipedia, every article without its pictures. The website build packs it from Kiwix's
+   file (tools/wikipack.py) and serves it from the same address as the app, so nothing here talks to Wikipedia.
+   titles.zst comes once per visit; an article comes with its pack of neighbours, about 250 KB. */
+const WikiOurs = (() => {
+  const base = () => embedded('zb-wikiurl') || 'wiki/';
+  let meta = null, list = null, loading = null; const packs = new Map();
+  async function grab(p, what){
+    let r; try { r = await fetch(base() + p, what === 'index' ? {cache: 'no-cache'} : {}); } catch(e) { throw new Error('Couldn\'t reach zeroBloat\'s Wikipedia. Check the internet and try again.'); }
+    if (r.status === 404 && what !== 'index') { loading = null; packs.clear(); throw new Error('zeroBloat\'s Wikipedia was just updated. Try that again.'); }   // a newer copy replaced the one this page knew
+    if (!r.ok) throw new Error(r.status === 404 && what === 'index' ? 'This copy of zeroBloat has no Wikipedia of its own.' : 'zeroBloat\'s Wikipedia said ' + r.status + '. Reload the page and try again.');
+    return r;
   }
-  async range(a, b){   // [a, b)
-    const r = await fetch(this.url, {headers: {Range: `bytes=${a}-${b - 1}`}});
-    if (r.status !== 206 && r.status !== 200) throw new Error('shared Wikipedia: ' + r.status);
-    const buf = new Uint8Array(await r.arrayBuffer());
-    return r.status === 200 ? buf.slice(a, b) : buf;
+  const load = () => loading || (loading = (async () => {
+    meta = await (await grab('index.json', 'index')).json();
+    const text = new TextDecoder().decode(fzstd.decompress(new Uint8Array(await (await grab(meta.dir + '/titles.zst')).arrayBuffer())));
+    const cut = text.lastIndexOf('\n=') , arts = text.slice(0, cut < 0 ? undefined : cut).split('\n'), also = cut < 0 ? '' : text.slice(cut + 3);
+    const key = [], at = [], by = new Map(); let pack = 0, n = 0;
+    for (const k of arts) { if (!k) { pack++; n = 0; continue; } by.set(k, key.length); key.push(k); at.push([pack, n++]); }
+    const names = key.map((k, i) => [k.replace(/_/g, ' ').toLowerCase(), i, null]);
+    if (also) for (const l of also.split('\n')) { const t = l.indexOf('\t'); if (t < 0) continue; const nm = l.slice(0, t), i = +l.slice(t + 1); if (!by.has(nm)) by.set(nm, i); names.push([nm.replace(/_/g, ' ').toLowerCase(), i, nm]); }
+    list = {key, at, by, names};
+  })().catch(e => { loading = null; throw e; }));
+  // whole title, then titles that start with the words, then a word that starts with them, then anywhere; short titles first
+  function find(words, q, n){
+    const best = new Map();
+    for (const [nm, i, alias] of list.names) {
+      let ok = true; for (const w of words) if (!nm.includes(w)) { ok = false; break; }
+      if (!ok) continue;
+      const s = (nm === q ? 0 : nm.startsWith(q) ? 1000 : (' ' + nm).includes(' ' + q) ? 2000 : words.every(w => (' ' + nm).includes(' ' + w)) ? 3000 : 4000) + Math.min(nm.length, 900) + (alias ? .5 : 0);
+      const b = best.get(i); if (!b || s < b.s) best.set(i, {s, alias});
+    }
+    return [...best].sort((a, b) => a[1].s - b[1].s).slice(0, n).map(([i, b]) => ({path: '@' + list.key[i], title: list.key[i].replace(/_/g, ' '), also: b.alias ? 'Also called ' + b.alias.replace(/_/g, ' ') : ''}));
   }
-  async read(a, b){
-    b = Math.min(b, this.size); if (b <= a) return new ArrayBuffer(0);
-    const B = 65536;
-    if (b - a > 4 * B) return (await this.range(a, b)).buffer;
-    const first = Math.floor(a / B), last = Math.floor((b - 1) / B), out = new Uint8Array(b - a);
-    const need = []; for (let i = first; i <= last; i++) if (!this.blocks.has(i)) need.push(i);
-    if (need.length) { const lo = need[0] * B, hi = Math.min(this.size, (need[need.length - 1] + 1) * B), d = await this.range(lo, hi);
-      for (let i = need[0]; i <= need[need.length - 1]; i++) { this.blocks.set(i, d.subarray((i - need[0]) * B, (i - need[0] + 1) * B)); }
-      while (this.blocks.size > 512) this.blocks.delete(this.blocks.keys().next().value); }
-    for (let i = first; i <= last; i++) { const blk = this.blocks.get(i), s0 = i * B, from = Math.max(a, s0), to = Math.min(b, s0 + blk.length); out.set(blk.subarray(from - s0, to - s0), from - a); }
-    return out.buffer;
+  async function suggest(q, n = 10){
+    await load(); q = String(q).replace(/_/g, ' ').trim().toLowerCase().replace(/\s+/g, ' '); if (!q) return [];
+    const words = q.split(' '), r = find(words, q, n); if (r.length || words.length < 2) return r;
+    // nothing has every word: go by the longest ones
+    for (const w of words.filter(w => w.length > 3).sort((a, b) => b.length - a.length)) { const x = find([w], w, n); if (x.length) return x; }
+    return [];
   }
-  slice(a, b){ return {arrayBuffer: () => this.read(a, b == null ? this.size : b)}; }
-}
+  async function get(t){
+    await load(); const k = String(t).replace(/ /g, '_'), i = list.by.get(k) ?? list.by.get(k.charAt(0).toUpperCase() + k.slice(1)); if (i === undefined) return null;
+    const [p, n] = list.at[i]; let d = packs.get(p);
+    if (!d) { d = fzstd.decompress(new Uint8Array(await (await grab(meta.dir + '/' + p + '.zst')).arrayBuffer())); packs.set(p, d); if (packs.size > 6) packs.delete(packs.keys().next().value); }
+    const v = new DataView(d.buffer, d.byteOffset, d.byteLength), count = v.getUint32(0, true), from = 4 * (count + 2);
+    return {html: new TextDecoder().decode(d.subarray(from + v.getUint32(4 + 4 * n, true), from + v.getUint32(8 + 4 * n, true))), key: list.key[i]};
+  }
+  const when = () => { const m = /^(\d{4})-(\d\d)$/.exec(meta && meta.date || ''); return m ? new Date(+m[1], m[2] - 1).toLocaleString('en', {month: 'long', year: 'numeric'}) : ''; };
+  return {suggest: async (q, n) => (await suggest(q, n)).map(x => ({...x, desc: x.also})), search: async (q, n) => (await suggest(q, n)).map(x => ({...x, snippet: esc(x.also)})), get, main: async () => { await load(); return '@' + meta.main; }, title: () => 'Simple English Wikipedia', when};
+})();
 
-/* Live Wikipedia (Simple English by default) through the public Wikimedia REST APIs. No key. Browsers that aren't
+/* Full Wikipedia, live, through the public Wikimedia REST APIs. Used only while the "Full Wikipedia" switch is on. No key. Browsers that aren't
    logged in get about 200 requests a minute per IP address, so articles are kept on the device (the last 80) and
    come back from there first, even offline. */
 const WikiLive = (() => {

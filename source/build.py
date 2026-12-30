@@ -11,7 +11,6 @@ usage:
   --run       put Python and Java inside the file (about 14 MB more), so code runs with no internet at all;
               without it they are downloaded from the website the first time someone presses Run, then kept in the browser
   --web DIR   the website version, which asks people to sign in and gets its lessons from the server: DIR/index.html, the dictionary as its own file, and a service worker so it opens with no internet
-  --wiki-url URL  the shared Wikipedia copy (a .zim on a server that answers Range requests with CORS) used when online
   --no-wiki   leave out the libzim WASM engine (assets/libzim-wasm.*, ~3 MB); the pure-JS ZIM reader stays
 Bundled modules load on first open; users can still import more.
 """
@@ -19,9 +18,6 @@ import json, sys, glob, os, base64, re
 here = os.path.dirname(os.path.abspath(__file__))
 argv = sys.argv[1:]
 desmos_path = None
-wiki_url = ''
-if '--wiki-url' in argv:
-    i = argv.index('--wiki-url'); wiki_url = argv[i + 1]; del argv[i:i + 2]
 if '--desmos' in argv:
     i = argv.index('--desmos'); desmos_path = argv[i + 1]; del argv[i:i + 2]
 web = None
@@ -72,7 +68,7 @@ parts = {
     '/*RUNBOX*/': src('stepbox.js') + '\n' + src('runbox.js'), '/*SPACE3D*/': src('space3d.js'), '/*THREE*/': b64(asset('run/three.min.js.gz')),
     '/*TR*/': jsonsafe({'url': 'tr/' if web else 'https://zerobloat.cardinalsystems.org/tr/', 'engine': {'size': len(TR), 'sha': __import__('hashlib').sha256(TR).hexdigest()}, 'langs': json.load(open(asset('tr/langs.json'), encoding='utf-8'))}), '/*TRBOX*/': src('trbox.js'),
     '/*RUNPY*/': b64(asset('run/python.zbrun')) if '--run' in flags else '', '/*RUNJAVA*/': b64(asset('run/java.zbrun')) if '--run' in flags else '',
-    '/*WIKIURL*/': jsonsafe(wiki_url),
+    '/*WIKIURL*/': jsonsafe('wiki/' if web else 'https://zerobloat.cardinalsystems.org/wiki/'),   # packed by tools/wikipack.py, in pages.yml
     '/*SKILL*/': jsonsafe(open(asset('SKILL.md'), encoding='utf-8').read()),
     '/*FORMAT*/': jsonsafe(fmt_text),
     '/*EXAMPLE*/': jsonsafe(open(asset('example-demand-supply.zbmod.json'), encoding='utf-8').read()),
@@ -94,7 +90,7 @@ if web:
     # a second wall behind safe.js: even if something slipped through, the page (and every lesson frame inside it) can only talk to these places
     CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; " \
           "img-src 'self' data: blob: https://*.wikimedia.org https://*.wikipedia.org; media-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob: data:; " \
-          "connect-src 'self' data: blob: https://rtohgtwswxurjtdwarqy.supabase.co https://*.wikipedia.org https://*.wikimedia.org https://*.r2.dev%s; object-src 'none'; base-uri 'none'; form-action 'none'" % (' ' + '/'.join(wiki_url.split('/')[:3]) if wiki_url else '')
+          "connect-src 'self' data: blob: https://rtohgtwswxurjtdwarqy.supabase.co https://*.wikipedia.org https://*.wikimedia.org; object-src 'none'; base-uri 'none'; form-action 'none'"
     html = html.replace('<html lang="en">', '<html lang="en" data-web="1">', 1).replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="%s"><link rel="manifest" href="app.webmanifest">' % CSP, 1)
     ver = hashlib.sha256(html.encode()).hexdigest()[:12]
     open(os.path.join(web, 'sw.js'), 'w').write(open(os.path.join(here, 'web', 'sw.js')).read().replace('__VER__', ver))

@@ -1,0 +1,33 @@
+# Packs the real Simple English Wikipedia and reads it in three browsers, checking that wikipedia.org is never asked for anything.
+name: Wikipedia copy
+on:
+  pull_request:
+    paths: ['source/src/wiki.js', 'source/src/net.js', 'source/tools/wikipack.py', 'source/examples/wiki_own_test.js', '.github/workflows/wiki.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wiki-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  wiki:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python3 -m pip install --quiet zstandard==0.25.0 lxml==6.0.2
+      - id: wiki
+        run: echo "name=$(python3 source/tools/wikipack.py --newest)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: _wiki
+          key: wiki-${{ steps.wiki.outputs.name }}-${{ hashFiles('source/tools/wikipack.py') }}
+      - run: test -f _wiki/index.json || python3 source/tools/wikipack.py _wiki
+      - run: cat _wiki/index.json && du -sm _wiki
+      - run: npm install --no-save --prefix source/examples playwright@1.63.0 && npx --prefix source/examples playwright install --with-deps chromium firefox webkit
+      - run: python3 source/build.py app.html --no-wiki --no-dict
+      - run: for b in chromium firefox webkit; do echo "== $b"; BROWSER=$b timeout 300 node source/examples/wiki_own_test.js app.html _wiki || bad=1; done; exit ${bad:-0}
+        shell: bash {0}

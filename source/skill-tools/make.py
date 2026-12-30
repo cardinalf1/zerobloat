@@ -1,4 +1,4 @@
-# After running this, also run desmos_patch.py, answer_spread_patch.py and interactive_patch.py, then live_patch.py, steps_patch.py, scope_patch.py and levels_patch.py on the outputs (Desmos block, answer-spread rule, themed interactives and the zb kit, syllabus-only rule, levels).
+# After running this, also run desmos_patch.py, answer_spread_patch.py and interactive_patch.py, then live_patch.py, steps_patch.py, scope_patch.py and levels_patch.py on the outputs (Desmos block, answer-spread rule, themed interactives and the zb kit, syllabus-only rule, levels), docs_patch.py and desmos3d_patch.py.
 import re, sys
 src = open('/home/claude/zbskill/teacher_orig.md', encoding='utf-8').read()
 

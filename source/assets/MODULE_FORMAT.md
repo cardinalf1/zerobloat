@@ -110,6 +110,7 @@ The app groups every module with the same `board` + `class` + `subject` into one
 | `interactive` | `title`, `height` (px), `html` | **Preferred for diagrams.** A complete HTML document (CSS + JS inline) run in a sandboxed iframe. |
 | `plot` | see below | Built-in function plotter with sliders, no code. |
 | `desmos` | `title`, `expressions` [Desmos LaTeX or objects], `bounds`, `height`, `caption` | **Optional.** A live Desmos graph inside the lesson, with sliders, plus a button that opens it in the big Desmos graph in the side panel. See below. |
+| `desmos3d` | `title`, `expressions` [Desmos LaTeX or objects], `range` or `bounds`, `height`, `caption` | A live Desmos 3D graph: surfaces, planes, lines, vectors and solids to turn, with sliders and equations they can edit. Also a button on any block or question. See "Desmos 3D". |
 | `run` | `lang`: `python` or `java`, `code`, `title`, `task`, `tests`, `solution`, `seconds` | Code the student edits and runs inside the lesson, with optional checks. See "Code that runs". |
 | `scene3d` | `objects`, `params`, `range`, `camera`, `readouts`, `goal`, `mission`, `caption` | A 3D scene they can turn, zoom and change with sliders: vectors, planes, surfaces, solids, molecules, fields. Only data, no code. See "3D scenes". |
 | `mcq` | `stem`, `options`, `answer` (index), `solution` | Quick inline check inside a lesson. Not recorded in analytics. |
@@ -212,6 +213,26 @@ Use a button when the code or the scene is an extra look at something already ex
 - The first run downloads Python (6 MB) or Java (4 MB) once, and each library once. Prefer plain Python when a library adds nothing.
 - **Java** is one file with a `main` method, in Java 25 with the usual `java.lang` and `java.util` classes. No files, windows (Swing) or network. Two differences from a normal computer: using `null` or a wrong array index stops the program with the right message, but `catch` can't catch it; and a wrong cast such as `(Integer) obj` goes unnoticed. So don't build a lesson on catching `NullPointerException`, `ArrayIndexOutOfBoundsException` or `ClassCastException`. Dividing by zero, `NumberFormatException`, `ArrayList` and `String` index errors and your own exceptions can be caught as usual.
 - Run every program and every test yourself before handing over, if you can run code. If you can't, read them line by line and say which ones you did not run.
+
+**Desmos 3D: `desmos3d` (app 2.19+)**
+Any block and any question can carry `desmos3d`. The app adds a **Visualize in Desmos 3D** button under it that opens the graph right there (on a question, after answering, next to the solution). Add one wherever a step or a solution has an equation, plane, line, vector or surface in x, y and z, so the student can turn it round and change the numbers.
+```json
+{ "type": "md", "md": "Put the line into the plane: $(1+t)+2t+2(1+t)=6$, so $t=\\frac{3}{5}$.",
+  "desmos3d": { "button": "See where they meet", "range": 5, "expressions": [
+    { "latex": "x+2y+2z=k", "color": "#7aa7ff" },
+    { "latex": "k=6", "sliderBounds": { "min": "0", "max": "10", "step": "1" } },
+    { "latex": "\\left(1,0,1\\right)+t\\left(1,1,1\\right)", "parametricDomain": { "min": "-5", "max": "5" } },
+    { "latex": "M=\\left(1.6,0.6,1.6\\right)", "color": "#ff5c8a" } ] } }
+```
+When the graph is the lesson, use it as a block of its own: `{ "type": "desmos3d", "title": "...", "expressions": [...], "caption": "..." }`.
+- What it draws: surfaces (`z=x^2-y^2`, `x^2+y^2+z^2=9`, `z=\\sin(x)\\cos(y)`), planes (`x+2y+2z=6`), points (`(1,2,3)`), `\\operatorname{vector}(A,B)`, `\\operatorname{segment}(A,B)`, `\\operatorname{triangle}(A,B,C)`, `\\operatorname{sphere}(A,r)`, lines and curves in `t` (`(\\cos t,\\sin t,t/5)`), surfaces in `u` and `v` (`(u,v,uv)`), and parts of a surface (`z=x^2+y^2\\left\\{z<4\\right\\}`).
+- Lines and curves in `t` only run from 0 to 1 unless you give `parametricDomain`. For `u` and `v` it is `parametricDomain3Du` and `parametricDomain3Dv`.
+- Vector maths works on named points: with `a=(3,0,0)` and `b=(1,2,1)`, `a\\times b` is the cross product, `a\\cdot b` the dot product, `\\left|a\\right|` the length. A plane from its normal: `n\\cdot(x,y,z)=6`. Don't write `\\vec{a}`, `\\hat{i}` or column vectors here.
+- An equation without z draws a flat curve on the floor of the box. For the upright plane or surface, add `0z`: `x+y+0z=1`, `x^2+y^2+0z=4` for a cylinder.
+- Points don't show labels in 3D. Name them (`M=(1,2,3)`), give each its own colour, and say in the text which colour is which.
+- `range: 5` shows -5 to 5 every way. Different ends: `"bounds": { "x": [0, 4], "y": [0, 4], "z": [0, 8] }`. Everything important has to fit inside. `button` stays under 30 characters.
+- `scene3d` or `desmos3d`? `desmos3d` for equations the student should read, type and change. `scene3d` for missions, goals and live readouts, and for things without an equation (molecules, fields). `scene3d` also works for students with no Desmos, so never put the only explanation in a `desmos3d` graph.
+- At most 8 expressions and 3 sliders, a colour for each thing the text talks about, and work out every number: a point that should lie on the plane has to satisfy it. As a block it needs a `predict` before it or an `mcq` after it, like `plot`.
 
 **Stepping through code: `trace` (app 2.20+)**
 Every `run` block and `live` button already has a **Step through** button. It records the program and lets the student go forwards and backwards one line at a time, with every variable, list, object and function call drawn beside the code. To open a program straight into that view, put `trace` on any block or question:
@@ -359,6 +380,7 @@ Restoring merges: modules are added or replaced by id, attempts are deduplicated
 - **Spread the right answers.** In every set of options (practice MCQs, `mcq`/`check`/`predict` blocks, `faded` step choices, `chain` slot choices) put the correct one in a different position each time, roughly evenly across A, B, C and D over a chapter. Never default to the second option, and never make the first chain choice always right. Write each set, then shuffle it and set `answer` to the new index (move `feedback[]` with the options). The app also reshuffles options when it shows them, unless they say things like "both A and B" or the solution names a letter, so don't refer to options by letter.
 - **Optional Desmos (app 1.2+):** you can use a `desmos` block for a live Desmos graph in a lesson, or add `"desmos": {"expressions": [...], "bounds": {...}}` to a question so its solution shows the graph. Use it where it helps (inequalities, regressions, families of curves, transformations, "solve it in Desmos" methods). Don't force it.
 - **Live code and 3D (app 2.5+):** for computer science, data, statistics or any method a student should try, add a `run` block or a `live` button (Python or Java, with checks). Where the order of the steps is the hard part (loops, recursion, sorting, references), add a `trace` button that steps through the code. For anything that lives in space (vectors, planes, solids, fields, molecules), add a `scene3d` block or a `view3d` button. Use them where they teach something, not in every lesson.
+- **Desmos 3D (app 2.19+):** wherever a step or a solution has an equation, plane, line, vector or surface in x, y and z, add a `desmos3d` button under it. Skip it where a flat graph shows the same thing.
 1. Teach the official syllabus and nothing else (rule zero). Copy syllabus wording verbatim into `syllabus` / chapter `syllabus`.
 1b. Check the levels: every chapter has a `unit` from `syllabus`, and nothing sits a level too high or too low (see "The levels").
 2. Keep ids stable and lowercase-with-dashes. Bump `version` on every change.
@@ -378,7 +400,7 @@ JSON is easy to break and too long for some chat AIs. The app also reads parts w
 - A line that starts with `@` begins an item. Its text goes on the lines under it. A code block around it and chat outside the block are ignored.
 - The first line is `@module id | board | class | subject`. Every part ends with `@end`, so the app can tell when one was cut off.
 - **The plan:** `@units` (one per line: `Unit 3: Production | 12`), `@paper`, `@about`, `@priority topic | high | why`, and for each `@chapter`: `@unit`, `@marks`, `@syllabus`, `@planned` (a list of lesson names).
-- **A lesson:** `@lesson title`, `@covers` (exact syllabus words, `|` between several), then its items: `@screen` `@text` `@def` `@trap` `@rule` `@tip` `@note` `@exam` `@table` `@steps` `@predict` `@mcq` `@cloze` `@faded` `@sort` `@chain` `@anatomy` `@basis` `@plot` `@desmos` `@interactive` (HTML under it) `@run python` or `@run java` (with `@tests` and `@solution`), and `@json` for any other block as JSON.
+- **A lesson:** `@lesson title`, `@covers` (exact syllabus words, `|` between several), then its items: `@screen` `@text` `@def` `@trap` `@rule` `@tip` `@note` `@exam` `@table` `@steps` `@predict` `@mcq` `@cloze` `@faded` `@sort` `@chain` `@anatomy` `@basis` `@plot` `@desmos` `@desmos3d` (one equation, point or vector a line, `range: 5`, `| -5 to 5` after a slider or a line in `t`; with a `button:` line it becomes a button on the item or question above it) `@interactive` (HTML under it) `@run python` or `@run java` (with `@tests` and `@solution`), and `@json` for any other block as JSON.
 - **Options:** `[x] the right one => why` and `[ ] a wrong one => why`. `@why` under them is the full reason.
 - **Outside lessons:** `@card question` with the answer under it, `@term name, alias` with the meaning under it, and `@q marks` with `@answer` (numbers only), `@why`, `@tags` and `@source`.
 - Ids, question kinds and expected times are worked out by the app. A lesson or a question sent again replaces the old copy, and everything else in the chapter stays.

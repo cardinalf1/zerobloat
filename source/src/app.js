@@ -295,6 +295,7 @@ function renderBlock(b, ctx){
       case 'steps': d.appendChild(stepsBlock(b)); break;
       case 'plot': { d.appendChild(gated(b, plotBlock(b), ctx)); const dz = b.desmos || plotToDesmos(b); if (dz && dz.expressions.length) { const r = document.createElement('div'); r.className = 'dzrow'; r.appendChild(desmosButton(dz, '📈 Open in Desmos')); d.appendChild(r); } break; }
       case 'desmos': d.appendChild(desmosBlock(b)); break;
+      case 'desmos3d': d.appendChild(gated(b, desmosBlock(b, true), ctx)); break;
       case 'run': d.appendChild(gated(b, runBlock(b, ctx), ctx)); break;
       case 'scene3d': d.appendChild(gated(b, sceneBlock(b), ctx)); break;
       case 'image': case 'svg': d.innerHTML = (b.svg ? cleanHtml(b.svg) : `<img src="${esc(b.src)}" alt="${esc(b.alt||'')}" style="max-width:100%;border-radius:10px">`) + (b.caption ? `<div class="small muted">${inline(b.caption)}</div>` : ''); break;

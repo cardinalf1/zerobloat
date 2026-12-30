@@ -170,6 +170,7 @@ The app groups every module with the same `board` + `class` + `subject` into one
 | `interactive` | `title`, `height` (px), `html` | **Main tool for diagrams.** A complete HTML document with inline CSS and JS. |
 | `plot` | see below | Built-in function plotter with sliders, no code needed. |
 | `desmos` | `title`, `expressions` [Desmos LaTeX or objects], `bounds`, `height`, `caption` | **Optional.** A live Desmos graph inside the lesson, with sliders, plus a button that opens it in the big Desmos graph in the side panel. See below. |
+| `desmos3d` | `title`, `expressions` [Desmos LaTeX or objects], `range` or `bounds`, `height`, `caption` | A live Desmos 3D graph: surfaces, planes, lines, vectors and solids to turn, with sliders and equations they can edit. Also a button on any block or question. See "Desmos 3D". |
 | `run` | `lang`: `python` or `java`, `code`, `title`, `task`, `tests`, `solution`, `seconds` | Code the student edits and runs inside the lesson, with optional checks. See "Code that runs". |
 | `scene3d` | `objects`, `params`, `range`, `camera`, `readouts`, `goal`, `mission`, `caption` | A 3D scene they can turn, zoom and change with sliders: vectors, planes, surfaces, solids, molecules, fields. Only data, no code. See "3D scenes". |
 | `mcq` | `stem`, `options`, `answer` (0-based index), `feedback` [one line per option], `solution` | Quick check inside a lesson (not scored). `feedback[i]` shows inline for the picked option; `solution` says why the right one holds. |
@@ -281,6 +282,26 @@ Use a button when the code or the scene is an extra look at something already ex
 - **Java** is one file with a `main` method, in Java 25 with the usual `java.lang` and `java.util` classes. No files, windows (Swing) or network. Two differences from a normal computer: using `null` or a wrong array index stops the program with the right message, but `catch` can't catch it; and a wrong cast such as `(Integer) obj` goes unnoticed. So don't build a lesson on catching `NullPointerException`, `ArrayIndexOutOfBoundsException` or `ClassCastException`. Dividing by zero, `NumberFormatException`, `ArrayList` and `String` index errors and your own exceptions can be caught as usual.
 - Run every program and every test yourself before handing over, if you can run code. If you can't, read them line by line and say which ones you did not run.
 
+**Desmos 3D: `desmos3d` (app 2.19+)**
+Any block and any question can carry `desmos3d`. The app adds a **Visualize in Desmos 3D** button under it that opens the graph right there (on a question, after answering, next to the solution). Add one wherever a step or a solution has an equation, plane, line, vector or surface in x, y and z, so the student can turn it round and change the numbers.
+```json
+{ "type": "md", "md": "Put the line into the plane: $(1+t)+2t+2(1+t)=6$, so $t=\\frac{3}{5}$.",
+  "desmos3d": { "button": "See where they meet", "range": 5, "expressions": [
+    { "latex": "x+2y+2z=k", "color": "#7aa7ff" },
+    { "latex": "k=6", "sliderBounds": { "min": "0", "max": "10", "step": "1" } },
+    { "latex": "\\left(1,0,1\\right)+t\\left(1,1,1\\right)", "parametricDomain": { "min": "-5", "max": "5" } },
+    { "latex": "M=\\left(1.6,0.6,1.6\\right)", "color": "#ff5c8a" } ] } }
+```
+When the graph is the lesson, use it as a block of its own: `{ "type": "desmos3d", "title": "...", "expressions": [...], "caption": "..." }`.
+- What it draws: surfaces (`z=x^2-y^2`, `x^2+y^2+z^2=9`, `z=\\sin(x)\\cos(y)`), planes (`x+2y+2z=6`), points (`(1,2,3)`), `\\operatorname{vector}(A,B)`, `\\operatorname{segment}(A,B)`, `\\operatorname{triangle}(A,B,C)`, `\\operatorname{sphere}(A,r)`, lines and curves in `t` (`(\\cos t,\\sin t,t/5)`), surfaces in `u` and `v` (`(u,v,uv)`), and parts of a surface (`z=x^2+y^2\\left\\{z<4\\right\\}`).
+- Lines and curves in `t` only run from 0 to 1 unless you give `parametricDomain`. For `u` and `v` it is `parametricDomain3Du` and `parametricDomain3Dv`.
+- Vector maths works on named points: with `a=(3,0,0)` and `b=(1,2,1)`, `a\\times b` is the cross product, `a\\cdot b` the dot product, `\\left|a\\right|` the length. A plane from its normal: `n\\cdot(x,y,z)=6`. Don't write `\\vec{a}`, `\\hat{i}` or column vectors here.
+- An equation without z draws a flat curve on the floor of the box. For the upright plane or surface, add `0z`: `x+y+0z=1`, `x^2+y^2+0z=4` for a cylinder.
+- Points don't show labels in 3D. Name them (`M=(1,2,3)`), give each its own colour, and say in the text which colour is which.
+- `range: 5` shows -5 to 5 every way. Different ends: `"bounds": { "x": [0, 4], "y": [0, 4], "z": [0, 8] }`. Everything important has to fit inside. `button` stays under 30 characters.
+- `scene3d` or `desmos3d`? `desmos3d` for equations the student should read, type and change. `scene3d` for missions, goals and live readouts, and for things without an equation (molecules, fields). `scene3d` also works for students with no Desmos, so never put the only explanation in a `desmos3d` graph.
+- At most 8 expressions and 3 sliders, a colour for each thing the text talks about, and work out every number: a point that should lie on the plane has to satisfy it. As a block it needs a `predict` before it or an `mcq` after it, like `plot`.
+
 **Stepping through code: `trace` (app 2.20+)**
 Every `run` block and `live` button already has a **Step through** button. It records the program and lets the student go forwards and backwards one line at a time, with every variable, list, object and function call drawn beside the code. To open a program straight into that view, put `trace` on any block or question:
 ```json
@@ -358,6 +379,7 @@ Include every term the syllabus names, and no terms from outside it. ALL-CAPS al
 3. Write the lessons the section 2 way: concrete situation, then diagram or table, then formal definition; a `screen` block per idea; a `predict` block before each interactive or plot; worked `steps`, then `faded`, then solo practice; `cloze` for every must-learn definition; `basis` for distinctions; `anatomy` for long answers; `chain` for give-reasons; `def`, `trap` and `rule` callouts only. Every syllabus point gets covered.
    **Optional Desmos (app 1.2+):** you can use a `desmos` block for a live Desmos graph in a lesson, or add `"desmos": {"expressions": [...], "bounds": {...}}` to a question so its solution shows the graph. Use it where it helps (inequalities, regressions, families of curves, transformations, "solve it in Desmos" methods). Don't force it.
    **Live code and 3D (app 2.5+):** for computer science, data, statistics or any method a student should try, add a `run` block or a `live` button (Python or Java, with checks). Where the order of the steps is the hard part (loops, recursion, sorting, references), add a `trace` button that steps through the code. For anything that lives in space (vectors, planes, solids, fields, molecules), add a `scene3d` block or a `view3d` button. Use them where they teach something, not in every lesson.
+   **Desmos 3D (app 2.19+):** wherever a step or a solution has an equation, plane, line, vector or surface in x, y and z, add a `desmos3d` button under it. Skip it where a flat graph shows the same thing.
 4. Do a voice pass: every non-definition line funny and memorable, every definition and model answer clean exam wording.
 5. Write `mug` cards for everything that must be memorised.
 6. Add PYQs (deduplicated, with sources and model answers), then original questions to fill any gaps (including the cloze, faded-step and interleaved method-picker questions from section 2), each with a how-to-solve method and full solution.
@@ -401,7 +423,7 @@ for c in m['chapters']:
         for w in [cov] if isinstance(cov, str) else cov:
             if not flat(w) or flat(w) not in flat(c.get('syllabus')): err.append(s['id'] + ': covers is not in the chapter syllabus word for word: ' + str(w)[:80])
         for b in s.get('blocks', []):
-            if b.get('type') not in ('md', 'callout', 'table', 'steps', 'interactive', 'plot', 'mcq', 'image', 'screen', 'predict', 'cloze', 'faded', 'sort', 'chain', 'anatomy', 'basis', 'desmos', 'run', 'scene3d'):
+            if b.get('type') not in ('md', 'callout', 'table', 'steps', 'interactive', 'plot', 'mcq', 'image', 'screen', 'predict', 'cloze', 'faded', 'sort', 'chain', 'anatomy', 'basis', 'desmos', 'desmos3d', 'run', 'scene3d'):
                 err.append(s['id'] + ': unknown block ' + str(b.get('type')))
         blocks = s.get('blocks', [])
         if not any(b.get('type') in ('mcq', 'predict', 'cloze', 'sort', 'faded', 'chain') or b.get('tests') for b in blocks):
@@ -411,7 +433,7 @@ for c in m['chapters']:
         for i, b in enumerate(blocks):
             if b.get('type') == 'md' and len(re.sub(r'[#*_`|>-]', ' ', b.get('md', '')).split()) > 150:
                 print('note: md block over 150 words, split it:', s['id'], 'block', i)
-            if b.get('type') in ('interactive', 'plot', 'desmos', 'scene3d'):
+            if b.get('type') in ('interactive', 'plot', 'desmos', 'desmos3d', 'scene3d'):
                 near = [blocks[j].get('type') if 0 <= j < len(blocks) else None for j in (i - 1, i + 1)]
                 if 'predict' not in near[:1] and 'mcq' not in near: err.append(s['id'] + ': interactive/plot block ' + str(i) + ' needs a predict block before it or an mcq after it')
             for r in [b if b.get('type') == 'run' else None, b.get('live'), b.get('trace')]:
@@ -420,11 +442,13 @@ for c in m['chapters']:
                     if 'expect' not in t: err.append(s['id'] + ': a test in run block ' + str(i) + ' has no expect')
             for r in [b if b.get('type') == 'scene3d' else None, b.get('view3d')]:
                 if r is not None and not r.get('objects'): err.append(s['id'] + ': scene3d block ' + str(i) + ' has no objects')
+            r = b.get('desmos3d') if b.get('type') != 'desmos3d' else b
+            if r is not None and not r.get('expressions'): err.append(s['id'] + ': desmos3d in block ' + str(i) + ' has no expressions')
             if b.get('type') in ('mcq', 'predict') and len(b.get('feedback') or []) != len(b.get('options') or []):
                 err.append(s['id'] + ': block ' + str(i) + ' needs one feedback line per option')
             if b.get('type') == 'cloze' and '[[' not in b.get('text', ''):
                 err.append(s['id'] + ': cloze block ' + str(i) + ' has no [[keywords]]')
-        if not any(b.get('type') in ('interactive', 'plot', 'steps', 'desmos', 'run', 'scene3d') for b in s.get('blocks', [])):
+        if not any(b.get('type') in ('interactive', 'plot', 'steps', 'desmos', 'desmos3d', 'run', 'scene3d') for b in s.get('blocks', [])):
             print('note: lesson with nothing to play with:', c['id'], s['id'])
     taught = ' '.join(flat(w) for s in c.get('lessons') or c.get('submodules') or [] for w in ([s['covers']] if isinstance(s.get('covers'), str) else s.get('covers') or []))
     for part in re.split(r'[;\n]|\.\s', str(c.get('syllabus') or '')):

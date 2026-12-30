@@ -90,7 +90,7 @@ function looseJSON(text){
   return {docs, cut, fixed};
 }
 /* "\frac" written with one backslash is legal JSON, but it means a form feed and "rac". Put the LaTeX back. Also: answers given as "B" or as the option's own words */
-const RAW_KEYS = new Set(['code', 'html', 'svg', 'src', 'input', 'expect', 'after', 'tests', 'live']);
+const RAW_KEYS = new Set(['code', 'html', 'svg', 'src', 'input', 'expect', 'after', 'tests', 'live', 'trace']);
 function tidyJSON(v, key){
   if (typeof v === 'string') {
     if (RAW_KEYS.has(key) || !/[\b\f\t\n\r]/.test(v)) return v;
@@ -123,7 +123,7 @@ function shapeModule(d, base){
 
 /* ---- zeroBloat text ---- */
 const EZ = new Set(('module units unit paper about priority chapter syllabus marks planned lesson covers screen text def trap rule tip note exam table steps predict mcq check why cloze faded sort chain anatomy basis plot desmos desmos3d ' +
-  'interactive run tests solution json card term q question answer source tags end').split(' '));
+  'interactive run trace tests solution json card term q question answer source tags end').split(' '));
 const ezLine = /^\s*(?:[-*]\s+)?(?:\*\*)?\\?@([A-Za-z]+(?:3[dD])?)\b(?:\*\*)?:?[ \t]*(.*)$/;
 const ezOpt = /^\s*(?:[-*]\s+)?\\?\[\s*([xX✓✔*]?)\s*\\?\]\s*(.*)$/;
 const flatWords = t => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -141,7 +141,7 @@ function parseEasy(text, base){
   const problems = [], T = []; let code = false;
   for (const l of ezUnfence(text)) {
     const m = ezLine.exec(l), k = m && (code ? m[1] : m[1].toLowerCase());
-    if (m && EZ.has(k)) { T.push({k, arg: m[2].trim(), body: []}); code = ['run', 'interactive', 'json'].includes(k) || (k === 'solution' && code === 'run') ? k === 'solution' ? 'run' : k : false; if (k === 'tests' && T.some(t => t.k === 'run')) code = 'run'; }
+    if (m && EZ.has(k)) { T.push({k, arg: m[2].trim(), body: []}); code = ['run', 'trace', 'interactive', 'json'].includes(k) || (k === 'solution' && code === 'run') ? k === 'solution' ? 'run' : k : false; if (k === 'tests' && T.some(t => t.k === 'run')) code = 'run'; }
     else if (T.length) T[T.length - 1].body.push(l);
   }
   const M = {zb: 1, ...(base || {}), chapters: []}, plan = {units: [], chapters: []}; delete M.chapter;
@@ -225,6 +225,10 @@ function parseEasy(text, base){
       if (bad) say(`@plot “${arg}” can't be drawn: ${bad}. Formulas use x, the slider letters, numbers and + - * / ^ ( ), with * for every multiplication.`); else put(b); continue; }
     if (k === 'interactive') { const h = t.body.join('\n').trim(); if (/<[a-z]/i.test(h)) { if (/(?:src|href)\s*=\s*["']?https?:/i.test(h)) say(`@interactive “${arg}” loads something from the internet, which is blocked. Everything has to be inside it.`); put({type: 'interactive', title: arg, height: 440, html: h}); } else say(`@interactive “${arg}” has no HTML in it.`); continue; }
     if (k === 'run') { const p = arg.split(/\s+/), lang = (p.shift() || '').toLowerCase(), L = t.body.slice(); let task = ''; while (L.length && (!L[0].trim() || /^\s*task:/i.test(L[0]))) { const x = L.shift(); if (x.trim()) task = x.replace(/^\s*task:\s*/i, ''); } const c = L.join('\n').replace(/\s+$/, ''); if (/^(python|java)$/.test(lang) && c) put({type: 'run', lang, title: p.join(' '), ...(task ? {task} : {}), code: c}); else say(`@run needs python or java after it, and the program under it.`); continue; }
+    /* @trace python Words on the button: a button that steps through the program, under the item or question above it */
+    if (k === 'trace') { const [, lang, button] = /^(\w*)\s*(.*)$/.exec(arg), typed = [], L = t.body.slice(); while (L.length && (!L[0].trim() || /^\s*input:/i.test(L[0]))) { const x = L.shift(); if (x.trim()) typed.push(x.replace(/^\s*input:\s*/i, '')); }
+      const code = L.join('\n').replace(/\s+$/, ''), b = {lang: lang.toLowerCase(), ...(button ? {button: button.trim()} : {}), ...(typed.length ? {input: typed.join('\n')} : {}), code}, home = q || last;
+      if (!/^(python|java)$/.test(b.lang) || !code) say('@trace needs python or java after it, and the program under it.'); else if (home && !['run', 'scene3d', 'desmos3d'].includes(home.type)) home.trace = b; else { const {button: title, ...o} = b; put({type: 'run', ...(title ? {title} : {}), ...o}); } continue; }
     if (k === 'json') { const r = looseJSON([arg, ...t.body].join('\n')).docs.map(d => tidyJSON(d, '')); if (r.length) r.flat().forEach(b => b && b.type && put(b)); else say('an “@json” block could not be read.'); continue; }
   }
   if (T.length && T[T.length - 1].k !== 'end') { where = ''; say('the part has no @end line, so it may have been cut off. Send it again with fewer lessons or questions in it.'); }

@@ -67,12 +67,14 @@ const Runner = (() => {
       if (l.started || l.asked) return; l.asked = true; clearTimeout(l.clock);
       library(l, d.names).then(libs => ({libs}), x => { l.why = x.message; return {libs: null, why: x.message}; }).then(a => { if (live !== l || !l.end) return; if (!a.libs) return kill('broken'); time(l, 120000); e.source.postMessage(a, '*'); });
     }
+    else if (d.t === 'step') { if (!l.on.step || typeof d.s !== 'string') return; l.rec += d.s.length; if (l.rec > 12e6) return kill('flood'); let a; try { a = JSON.parse(d.s); } catch(x) { return; } if (Array.isArray(a)) for (const x of a) { if (++l.steps > 1100) break; const c = stepClean(x); if (c) l.on.step(c); } }
+    else if (d.t === 'full') l.full = true;
     else if (d.t === 'pic') { const p = ++l.pics <= 20 && l.on.pic && png(d.b); if (p) l.on.pic(p, s.slice(0, 300), d.x === 1.6 ? 1.6 : 1); }
     else if (d.t === 'out') { l.size += s.length; if (l.size > 210000) return kill('flood'); l.on.out(d.k === 'err' ? 'err' : d.k === 'in' ? 'in' : 'out', s); }
     else if (d.t === 'flood') kill('flood');
     else if (d.t === 'late') l.late = true;
     else if (d.t === 'need') { if (l.need) return; l.need = true; time(l, 1500); }   // it should wind up by itself; a loop that swallows the end of input gets cut off
-    else if (d.t === 'done') { const end = l.end; l.end = null; clearTimeout(l.clock); end({end: l.need ? 'need' : l.late ? 'time' : 'done', ok: !!d.ok && !l.need && !l.late, ms: +d.ms || 0}); }
+    else if (d.t === 'done') { const end = l.end; l.end = null; clearTimeout(l.clock); end({end: l.need ? 'need' : l.late ? 'time' : 'done', ok: !!d.ok && !l.need && !l.late, full: l.full, ms: +d.ms || 0}); }
   });
   const time = (l, ms) => { clearTimeout(l.clock); l.clock = setTimeout(() => { if (live === l) kill(!l.started ? 'stuck' : l.need ? 'need' : gone(l) ? 'memory' : 'time'); }, ms); };
   const gone = l => performance.now() - l.beat > 6000;   // the frame says it's alive every second, unless the browser has killed it (a program that ate all the memory can do that)
@@ -90,13 +92,13 @@ const Runner = (() => {
     catch(e) { l.fail(e); if (live === l) kill('broken'); }
     return up;
   }
-  /* job: {code, inputs, eof, seconds, seed}; on: {out(kind, text), stage(text)} -> {end: done|need|time|flood|stopped|broken, ok, ms, why} */
+  /* job: {code, inputs, eof, seconds, seed, trace}; on: {out(kind, text), stage(text), step(step) when trace is on} -> {end: done|need|time|flood|stopped|broken, ok, ms, why} */
   async function run(owner, lang, job, on, again){
     if (live && live.end) kill();   // one program at a time
     let l; try { l = await open(owner, lang, on.stage); } catch(e) { return {end: e.message === 'Stopped.' ? 'stopped' : 'broken', ok: false, why: e.message}; }
     if (live !== l) return {end: 'stopped', ok: false};
-    const r = await new Promise(res => { l.end = res; l.on = on; l.size = 0; l.pics = 0; l.need = l.started = l.asked = l.late = false; l.limit = Math.max(1, Math.min(30, +job.seconds || 10)) * 1000; time(l, again ? 60000 : 20000);
-      l.frame.contentWindow.postMessage({run: {lang, code: String(job.code), inputs: (job.inputs || []).map(String), eof: !!job.eof, seed: job.seed >>> 0, limit: l.limit}}, '*'); });
+    const r = await new Promise(res => { l.end = res; l.on = on; l.size = l.pics = l.steps = l.rec = 0; l.full = false; l.need = l.started = l.asked = l.late = false; l.limit = Math.max(1, Math.min(30, +job.seconds || 10)) * 1000; time(l, again ? 60000 : 20000);
+      l.frame.contentWindow.postMessage({run: {lang, code: String(job.code), inputs: (job.inputs || []).map(String), eof: !!job.eof, trace: !!job.trace, seed: job.seed >>> 0, limit: l.limit}}, '*'); });
     return r.end === 'stuck' && !again ? run(owner, lang, job, on, true) : r;   // Safari's engine now and then freezes while building; a fresh one works
   }
   addEventListener('hashchange', () => setTimeout(() => { if (live && !live.owner.isConnected) kill(); }, 200));
@@ -155,36 +157,59 @@ const RUN_KEEP = new Map();   // what each editor held, so moving between screen
 const runTidy = s => String(s).replace(/\r/g, '').split('\n').map(l => l.trimEnd()).join('\n').trim();
 // the end of what was printed must be the expected text, so "Enter n: 24" still counts when 24 is expected, but "124" doesn't
 const runSame = (got, want) => { got = runTidy(got); want = runTidy(want); return got === want || (!!want && got.endsWith(want) && /[\s:?>]/.test(got[got.length - want.length - 1])); };
-function runBlock(b, ctx){
+function runBlock(b, ctx, auto){
   const lang = RUN_LANG[b.lang] ? b.lang : 'python', L = RUN_LANG[lang], key = ctx && ctx.k, tests = (Array.isArray(b.tests) ? b.tests : []).filter(t => t && t.expect != null).slice(0, 12), start = String(b.code || '').replace(/\r\n?/g, '\n').replace(/\t/g, '    ');
   const w = document.createElement('div'); w.className = 'runb';
   w.innerHTML = `<div class="hd"><b>${esc(b.title || 'Try it')}</b><span class="pill">${L.name}</span><span class="spacer"></span><button type="button" class="btn sm ghost" data-r="reset" title="Put the starting code back">↺ Reset</button><button type="button" class="btn sm ghost" data-r="full" title="Fill the window">⤢ Expand</button></div>
     ${b.task ? `<div class="md rtask">${md(b.task)}</div>` : ''}<div class="red"></div>
-    <div class="rbar"><button type="button" class="btn pri" data-r="run">▶ Run it live</button>${tests.length ? '<button type="button" class="btn" data-r="check">✓ Check my code</button>' : ''}<button type="button" class="btn bad" data-r="stop" hidden>■ Stop</button><span class="small muted rst" role="status"></span>${b.solution ? '<span class="spacer"></span><button type="button" class="btn sm ghost" data-r="sol" hidden>Show one way</button>' : ''}</div>
+    <div class="rbar"><button type="button" class="btn pri" data-r="run">▶ Run it live</button><button type="button" class="btn" data-r="step" title="Go through it one line at a time and watch the variables">⏯ Step through</button><button type="button" class="btn" data-r="edit" hidden>✎ Back to the code</button>${tests.length ? '<button type="button" class="btn" data-r="check">✓ Check my code</button>' : ''}<button type="button" class="btn bad" data-r="stop" hidden>■ Stop</button><span class="small muted rst" role="status"></span>${b.solution ? '<span class="spacer"></span><button type="button" class="btn sm ghost" data-r="sol" hidden>Show one way</button>' : ''}</div>
     <div class="rchk"></div><div class="rout" hidden tabindex="0" role="log" aria-label="What the program printed"><div class="rtx"></div><form class="rin" hidden><input aria-label="Type what the program asked for" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn sm pri">Enter ↵</button><button type="button" class="btn sm ghost" data-r="eof" title="Tell the program there is nothing more to read">No more input</button></form></div><div class="rsol" hidden></div>`;
   const st = $('.rst', w), out = $('.rout', w), tx = $('.rtx', w), form = $('.rin', w), inp = $('input', form), chk = $('.rchk', w), B = k => $(`[data-r=${k}]`, w);
   const ed = codeEditor(key && RUN_KEEP.get(key) || start, lang, () => go()); $('.red', w).appendChild(ed);
   ed.addEventListener('input', () => { if (key) RUN_KEEP.set(key, ed.get()); });
-  let inputs = [], seed = 1, busy = false, code = '', t0 = 0;
+  let inputs = [], seed = 1, busy = false, code = '', t0 = 0, view = null, stepping = false, segs = [];
   Runner.have(lang).then(h => { if (!h && !busy && !st.textContent) st.textContent = `The first run downloads ${L.name} (${Runner.size(lang)}).`; });
-  const on = v => { busy = v; ['run', 'check', 'reset'].forEach(k => { if (B(k)) B(k).disabled = v; }); B('stop').hidden = !v; };
+  const on = v => { busy = v; ['run', 'step', 'check', 'reset', 'edit'].forEach(k => { if (B(k)) B(k).disabled = v; }); B('stop').hidden = !v; };
   const say = s => { st.textContent = s; };
   const add = (k, s) => { const l = tx.lastChild; if (l && l.className === 'o' + k) l.textContent += s; else { const e = document.createElement('span'); e.className = 'o' + k; e.textContent = s; tx.appendChild(e); } out.scrollTop = out.scrollHeight; };
   const pic = (p, title, x) => { const im = new Image(), n = $$('.opic', tx).length + 1; im.className = 'opic'; im.alt = title ? 'Chart: ' + title : 'Chart ' + n + ', drawn by the program'; im.width = Math.round(p.w / x); im.src = URL.createObjectURL(p.blob); im.onload = () => { URL.revokeObjectURL(im.src); out.scrollTop = out.scrollHeight; }; tx.appendChild(im); };
   const END = {time: () => `Stopped after ${Math.max(1, Math.min(30, +b.seconds || 10))} seconds. Is there a loop that never ends?`, flood: () => 'Stopped, because it printed far too much. Is there a loop that never ends?', stopped: () => 'Stopped.', memory: () => 'Stopped, because it used too much memory.', stuck: () => 'It took too long to get going. Press Run again.'};
+  const broken = r => { say(''); add('err', (r.why || L.name + ' could not start.') + '\n'); if (!/internet|built without|download|librar/i.test(r.why || '')) add('err', `${L.name} needs an up-to-date browser. Update this one, or try Chrome or Edge.\n`); };
   async function go(eof){
-    if (busy) return; if (eof === undefined) { inputs = []; code = ed.get(); seed = 1 + Math.floor(Math.random() * 1e9); chk.innerHTML = ''; }
+    if (busy) return; edit(); if (eof === undefined) { inputs = []; code = ed.get(); seed = 1 + Math.floor(Math.random() * 1e9); chk.innerHTML = ''; }
     on(true); form.hidden = true; out.hidden = false; let fresh = true; const clear = () => { if (fresh) { fresh = false; tx.textContent = ''; } };
     if (eof === undefined) clear();
     const r = await Runner.run(w, lang, {code, inputs, eof: !!eof, seconds: b.seconds, seed}, {stage: say, out: (k, s) => { clear(); add(k, s); }, pic: (...a) => { clear(); pic(...a); }});
     clear(); on(false); if (B('sol')) B('sol').hidden = false;
     if (r.end === 'need') { say('It is waiting for you to type something.'); form.hidden = false; inp.value = ''; inp.focus({preventScroll: true}); out.scrollTop = out.scrollHeight; return; }
-    if (r.end === 'broken') { say(''); add('err', (r.why || L.name + ' could not start.') + '\n'); if (!/internet|built without|download|librar/i.test(r.why || '')) add('err', `${L.name} needs an up-to-date browser. Update this one, or try Chrome or Edge.\n`); return; }
+    if (r.end === 'broken') return broken(r);
     say(END[r.end] ? END[r.end]() : r.ok ? `Finished in ${r.ms < 1000 ? r.ms + ' ms' : (r.ms / 1000).toFixed(1) + ' s'}.` : 'It stopped with an error. The last lines say where.');
     if (r.end === 'done' && r.ok && !tx.firstChild) add('note', '(It ran, but it didn\'t print anything.)');
   }
+  /* one line at a time: the whole run is recorded first, then walked through (src/steps.js) */
+  const edit = () => { stepping = false; if (view) { view.stop(); view.hidden = true; } $('.red', w).hidden = false; bar(false); };
+  const bar = v => { ['run', 'step', 'check'].forEach(k => { if (B(k)) B(k).hidden = v; }); B('edit').hidden = !v; };
+  function shown(s, i, last){   // what had been printed by this step
+    tx.textContent = ''; let left = last ? Infinity : s.o;
+    for (const g of segs) { if (g.pic) { if (last || g.at <= i) pic(...g.pic); continue; } if (left <= 0) continue; add(g.k, g.s.slice(0, left)); left -= g.s.length; }
+    out.hidden = !tx.firstChild && !(last && !form.hidden); form.classList.toggle('later', !last);
+  }
+  async function step(eof){
+    if (busy) return; const more = eof !== undefined, from = more && view ? view.at() : 0;
+    if (!more) { inputs = b.input == null || b.input === '' ? [] : String(b.input).replace(/\n$/, '').split('\n'); code = ed.get(); seed = 1 + Math.floor(Math.random() * 1e9); chk.innerHTML = ''; edit(); out.hidden = true; }
+    on(true); form.hidden = true; segs = []; const S = [];
+    const r = await Runner.run(w, lang, {code, inputs, eof: !!eof, seconds: b.seconds, seed, trace: true}, {stage: s => say(s.replace('Running', 'Recording each step')), out: (k, s) => segs.push({k, s}), pic: (...a) => segs.push({pic: a, at: S.length}), step: s => S.push(s)});
+    on(false); if (B('sol')) B('sol').hidden = false; say('');
+    if (r.end === 'broken' || !S.length) { edit(); out.hidden = false; tx.textContent = ''; segs.forEach(g => g.pic ? pic(...g.pic) : add(g.k, g.s)); if (r.end === 'broken') return broken(r); say(END[r.end] ? END[r.end]() : r.ok ? 'There was nothing to step through.' : 'It can\'t be stepped through. The lines below say why.'); return; }
+    // a program can end in a way the recording can't see: exit(), or a Java crash that nothing can catch
+    const z = S[S.length - 1]; if (r.end === 'done' && !r.full && z.k === 'l') { const e = r.ok ? '' : segs.filter(g => g.k === 'err').map(g => g.s).join('').trim().split('\n')[0]; S.push({...z, k: e ? 'x' : 'e', x: e.replace(/^Exception in thread "main" /, '')}); }
+    if (!view) { view = stepView(lang, {move: shown}); $('.red', w).after(view); }
+    form.hidden = r.end !== 'need'; stepping = true; view.hidden = false; $('.red', w).hidden = true; bar(true);
+    view.load(code, S, r.end === 'need' && !more ? 0 : more ? Math.min(from, S.length - 1) : 0, r.end === 'need' ? 'It is waiting for you to type something below.' : r.full ? `The recording stops here, after ${S.length.toLocaleString('en')} steps.` : END[r.end] ? END[r.end]() : '');
+    if (r.end === 'need') { say('It asks you to type something. Go to the last step (⏭) to answer.'); inp.value = ''; if (more) inp.focus({preventScroll: true}); } else view.focus({preventScroll: true});
+  }
   async function check(){
-    if (busy) return; on(true); form.hidden = true; out.hidden = true; if (!t0) t0 = performance.now(); const src = ed.get(), res = []; let halt = '';
+    if (busy) return; edit(); on(true); form.hidden = true; out.hidden = true; if (!t0) t0 = performance.now(); const src = ed.get(), res = []; let halt = '';
     for (let i = 0; i < tests.length && !halt; i++) {
       const t = tests[i]; let got = '', err = '';
       const r = await Runner.run(w, lang, {code: src + (t.after ? '\n\n' + t.after : ''), inputs: t.input == null || t.input === '' ? [] : String(t.input).replace(/\n$/, '').split('\n'), eof: true, seconds: b.seconds, seed: 7}, {stage: s => say(`Check ${i + 1} of ${tests.length}: ${s}`), out: (k, s) => { if (k === 'out') got += s; if (k === 'err') err += s; }});
@@ -198,13 +223,14 @@ function runBlock(b, ctx){
   }
   w.addEventListener('click', e => {
     const x = e.target.closest('[data-r]'); if (!x) return; const k = x.dataset.r;
-    if (k === 'run') go(); if (k === 'check') check(); if (k === 'stop') Runner.stop(); if (k === 'eof') go(true);
-    if (k === 'reset') { ed.set(start); if (key) RUN_KEEP.delete(key); chk.innerHTML = ''; out.hidden = true; say(''); }
+    if (k === 'run') go(); if (k === 'step') step(); if (k === 'edit') { edit(); out.hidden = true; say(''); ed.focusEd(); } if (k === 'check') check(); if (k === 'stop') Runner.stop(); if (k === 'eof') (stepping ? step : go)(true);
+    if (k === 'reset') { edit(); ed.set(start); if (key) RUN_KEEP.delete(key); chk.innerHTML = ''; out.hidden = true; say(''); }
     if (k === 'full') { const f = w.classList.toggle('full'); x.textContent = f ? '✕ Close' : '⤢ Expand'; }
     if (k === 'sol') { const s = $('.rsol', w); s.hidden = !s.hidden; x.textContent = s.hidden ? 'Show one way' : 'Hide it'; s.innerHTML = `<pre><code>${hlCode(String(b.solution), lang)}</code></pre>`; }
   });
-  form.addEventListener('submit', e => { e.preventDefault(); if (busy) return; inputs.push(inp.value); go(false); });
+  form.addEventListener('submit', e => { e.preventDefault(); if (busy) return; inputs.push(inp.value); (stepping ? step : go)(false); });
   w.addEventListener('keydown', e => { if (!e.target.closest('textarea')) e.stopPropagation(); });   // the lesson's own keys stay quiet while typing here
+  if (auto === 'step') setTimeout(step);
   return w;
 }
 
@@ -221,10 +247,11 @@ function sceneBlock(b){
   return w;
 }
 
-/* any block or question can carry `live` (a run block), `view3d` (a scene) or `desmos3d` (a Desmos 3D graph): it gets a button that opens it underneath */
+/* any block or question can carry `live` (a run block), `trace` (a run block that opens stepping through its code), `view3d` (a scene) or `desmos3d` (a Desmos 3D graph): it gets a button that opens it underneath */
 function extraButtons(o, ctx){
   const L = [];
   if (o && o.live && typeof o.live === 'object') L.push([o.live.button || '▶ Run it live', () => runBlock(o.live, ctx && ctx.k ? {k: ctx.k + ':live'} : ctx)]);
+  if (o && o.trace && typeof o.trace === 'object' && !Array.isArray(o.trace)) L.push([o.trace.button || '⏯ Step through it', () => runBlock(o.trace, ctx && ctx.k ? {k: ctx.k + ':trace'} : ctx, 'step')]);
   if (o && o.view3d && typeof o.view3d === 'object') L.push([o.view3d.button || '◈ See it in 3D', () => sceneBlock(o.view3d)]);
   if (o && o.desmos3d && typeof o.desmos3d === 'object' && Array.isArray(o.desmos3d.expressions)) L.push([o.desmos3d.button || '◈ Visualize in Desmos 3D', () => desmosBlock(o.desmos3d, true)]);
   if (!L.length) return null;

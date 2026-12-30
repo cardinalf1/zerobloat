@@ -93,7 +93,7 @@ Use whichever of these fit the chapter:
 - **Physics:** predict-first on counter-intuitive setups, snap-to-place force and ray diagrams, and numericals that start by listing the givens and converting to SI units.
 - **Chemistry:** reaction steppers, predict-first Le Chatelier shifts, reagent and condition cloze, conversion chains (A -> B -> C).
 - **Biology:** hide-and-reveal labels on diagrams, process flowcharts, "what breaks if X is missing?" predictions, sequence ordering.
-- **Computer Science:** dry-run trace tables linked to highlighted code lines, reorder-the-scrambled-lines problems, output prediction. Every program in the lesson runs: a `run` block with a gap or a bug and `tests`, after a prediction of its output.
+- **Computer Science:** dry-run trace tables linked to highlighted code lines, reorder-the-scrambled-lines problems, output prediction. Every program in the lesson runs: a `run` block with a gap or a bug and `tests`, after a prediction of its output. Dry runs get a `trace` button, so students check their table line by line.
 - **Accounts and Commerce:** one transaction changed, every account and statement updates; strict proforma slot-filling.
 - **History and Political Science:** cause -> trigger -> event -> consequence timelines; Point-Evidence-Explain answer builders; chronology sorting.
 - **English:** tap a device to see its effect; weak vs strong thesis comparisons; Claim -> Quote -> Analysis -> Link paragraph builders.
@@ -302,6 +302,17 @@ When the graph is the lesson, use it as a block of its own: `{ "type": "desmos3d
 - `scene3d` or `desmos3d`? `desmos3d` for equations the student should read, type and change. `scene3d` for missions, goals and live readouts, and for things without an equation (molecules, fields). `scene3d` also works for students with no Desmos, so never put the only explanation in a `desmos3d` graph.
 - At most 8 expressions and 3 sliders, a colour for each thing the text talks about, and work out every number: a point that should lie on the plane has to satisfy it. As a block it needs a `predict` before it or an `mcq` after it, like `plot`.
 
+**Stepping through code: `trace` (app 2.20+)**
+Every `run` block and `live` button already has a **Step through** button. It records the program and lets the student go forwards and backwards one line at a time, with every variable, list, object and function call drawn beside the code. To open a program straight into that view, put `trace` on any block or question:
+```json
+{ "type": "md", "md": "Each pass of the loop compares `n` with the best mark **so far**.",
+  "trace": { "button": "Watch best change", "lang": "python", "code": "best = 0\nfor n in [41, 78, 56]:\n    if n > best:\n        best = n\nprint(best)" } }
+```
+- `trace` takes the fields of a `run` block, plus `input` (what gets typed, one line each, so nobody has to type while stepping). On a question the button appears after answering, next to the solution. `"button"` changes the words on it.
+- Use it for dry runs, loops, swapping, searching and sorting, recursion, references (two names for one list), objects and linked lists. Ask first: a `predict` such as "What is `best` after the second pass?", then the button on the block after it.
+- Keep it small. Aim for under 60 steps (one step per line run) and lists of up to 8 items. Recording stops after 1,000 steps.
+- Python and Java both work. In Java, code inside a lambda or an anonymous class counts as one step, and a few unusual programs can't be recorded; the app says so and Run it live still works.
+
 **3D scenes: `scene3d` (app 2.5+)**
 Use one when flat paper hides the idea: vectors in space, planes and lines, surfaces, solids of revolution, magnetic and electric fields, molecule shapes, crystal cells. Don't use 3D for something a flat graph shows just as well, and never for 3D bar or pie charts. `z` points up.
 ```json
@@ -367,7 +378,7 @@ Include every term the syllabus names, and no terms from outside it. ALL-CAPS al
 2. Plan the units, chapters and lessons in syllabus order, with ids (see "The levels" in section 3). Show the teacher the plan in a few lines if they're around; otherwise go ahead.
 3. Write the lessons the section 2 way: concrete situation, then diagram or table, then formal definition; a `screen` block per idea; a `predict` block before each interactive or plot; worked `steps`, then `faded`, then solo practice; `cloze` for every must-learn definition; `basis` for distinctions; `anatomy` for long answers; `chain` for give-reasons; `def`, `trap` and `rule` callouts only. Every syllabus point gets covered.
    **Optional Desmos (app 1.2+):** you can use a `desmos` block for a live Desmos graph in a lesson, or add `"desmos": {"expressions": [...], "bounds": {...}}` to a question so its solution shows the graph. Use it where it helps (inequalities, regressions, families of curves, transformations, "solve it in Desmos" methods). Don't force it.
-   **Live code and 3D (app 2.5+):** for computer science, data, statistics or any method a student should try, add a `run` block or a `live` button (Python or Java, with checks). For anything that lives in space (vectors, planes, solids, fields, molecules), add a `scene3d` block or a `view3d` button. Use them where they teach something, not in every lesson.
+   **Live code and 3D (app 2.5+):** for computer science, data, statistics or any method a student should try, add a `run` block or a `live` button (Python or Java, with checks). Where the order of the steps is the hard part (loops, recursion, sorting, references), add a `trace` button that steps through the code. For anything that lives in space (vectors, planes, solids, fields, molecules), add a `scene3d` block or a `view3d` button. Use them where they teach something, not in every lesson.
    **Desmos 3D (app 2.19+):** wherever a step or a solution has an equation, plane, line, vector or surface in x, y and z, add a `desmos3d` button under it. Skip it where a flat graph shows the same thing.
 4. Do a voice pass: every non-definition line funny and memorable, every definition and model answer clean exam wording.
 5. Write `mug` cards for everything that must be memorised.
@@ -425,7 +436,7 @@ for c in m['chapters']:
             if b.get('type') in ('interactive', 'plot', 'desmos', 'desmos3d', 'scene3d'):
                 near = [blocks[j].get('type') if 0 <= j < len(blocks) else None for j in (i - 1, i + 1)]
                 if 'predict' not in near[:1] and 'mcq' not in near: err.append(s['id'] + ': interactive/plot block ' + str(i) + ' needs a predict block before it or an mcq after it')
-            for r in [b if b.get('type') == 'run' else None, b.get('live')]:
+            for r in [b if b.get('type') == 'run' else None, b.get('live'), b.get('trace')]:
                 if r and (r.get('lang') not in ('python', 'java') or not r.get('code')): err.append(s['id'] + ': run block ' + str(i) + ' needs code, and lang python or java')
                 for t in (r or {}).get('tests', []):
                     if 'expect' not in t: err.append(s['id'] + ': a test in run block ' + str(i) + ' has no expect')

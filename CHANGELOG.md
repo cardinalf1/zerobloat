@@ -7,7 +7,10 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.18.0
+## 2.18.1
+- The language check in the module instructions is stricter (Raghav), and no longer trips on names that happen to contain a listed word.
+
+## 2.18.0 (PR 31, adb3307)
 - Make a module has one funny voice instead of two, and it's toned down (Raghav). Answers saved with either old voice move to it.
 - The age notices on the front page, the sign-up page and in Admin > AI are gone. Admin > AI links to Google's own terms instead.
 - `build.py` no longer has `--clean`: there's no separate voice file left to leave out.

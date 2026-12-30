@@ -42,6 +42,7 @@ async def main():
     print('csp:', await pg.evaluate("!!document.querySelector('meta[http-equiv=Content-Security-Policy]')"))
     # the website wants an account first: open the panel directly, as a signed-in person would
     await pg.evaluate("()=>{ const C=__zb.Cloud; C.uid=()=>'u-test'; }"); await pg.evaluate("__zb.openPanel('wiki')"); await pg.wait_for_timeout(1200)
+    await pg.click('[data-zf]'); await pg.wait_for_timeout(1000)   # pictures only come with the Full Wikipedia switch
     await pg.fill('#wq','leaf'); await pg.wait_for_timeout(900); await pg.click('#wsug .sres'); await pg.wait_for_timeout(1500)
     for i in range(10): await pg.evaluate("document.querySelector('.zpanel .pb').scrollTop += 300"); await pg.wait_for_timeout(120)
     await pg.wait_for_timeout(2500)

@@ -7,7 +7,16 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.22.0
+## 2.23.0
+- Wikipedia without Wikipedia (Raghav). The Wikipedia tab now reads zeroBloat's own copy of Simple English Wikipedia, served from the same address as the site, so it works where wikipedia.org is blocked. Every article is there with its text, tables, maths and references, but no pictures.
+- wikipedia.org is contacted only while the new **Full Wikipedia** switch is on. It starts off, it's at the bottom of the tab, and it brings back the English one with pictures.
+- Search in our copy goes by title and other names for the same thing ("Also called"), not by words inside articles.
+- School mode works on both. Each article credits its authors and names its licence.
+- The online check no longer asks wikipedia.org either. The unused way of sharing a `.zim` from another server (`--wiki-url`) is gone.
+- The website build makes the copy from Kiwix's newest file with `source/tools/wikipack.py` and keeps it between builds.
+- New: `source/examples/wiki_own_test.js`, run on the real copy in three browsers by the "Wikipedia copy" check. It replaces `wiki_online_test.py`.
+
+## 2.22.0 (PR 36, bbc6bdf)
 - A page for each person (Raghav). In Admin > People, click someone to see their activity calendar, questions answered, how many were right, time spent, lessons read, progress by module, classes, modules, devices, storage and recent log.
 - Everything you can do to an account is on that page: SAT, Teacher and Desmos switches, lost login, suspend and delete, add to or take out of a class, hide a module or take it off the marketplace.
 - New: send someone a message (they see it once, the next time they open zeroBloat, never during practice or a test), keep a private note, sign out one device or all of them.

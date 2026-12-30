@@ -33,6 +33,8 @@ Because the full build links libzim (GPL-3.0), the built `zeroBloat.html` is dis
 
 WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved. WordNet is a registered trademark of Princeton University.
 
+The website also hosts a copy of Simple English Wikipedia, made from Kiwix's edition without pictures (https://download.kiwix.org/zim/wikipedia/) by `source/tools/wikipack.py`, which removes styles, navigation boxes and page furniture. The text is by Wikipedia's contributors under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Every article in the app links to its original, where the authors are listed.
+
 Offline Wikipedia (`.zim`) files are not part of this repository. You load your own; their articles are licensed by their authors (usually CC BY-SA).
 
 ISC and CISCE are names of the Council for the Indian School Certificate Examinations. zeroBloat is not affiliated with or endorsed by CISCE. The Economics module follows the published ISC syllabus; its practice questions are original. Past-paper questions are not included in this repository.

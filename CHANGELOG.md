@@ -15,7 +15,7 @@ The app shows its version at the bottom of the home page and writes it into ever
 - Java has no built-in way to do this, so zeroBloat writes recording calls into a copy of the program before building it. The few programs it can't follow say so, and still run as before.
 - New: `source/src/stepbox.js`, `source/src/steps.js`, `source/skill-tools/steps_patch.py` and the `steps` part of `source/examples/live_test.js`.
 
-## 2.19.0
+## 2.19.0 (PR 33, bf9cd21)
 - Desmos 3D (Raghav). The `/` panel has a **3D graph** tab next to the 2D one, in your theme's colours. It uses the Desmos you already have, so there's nothing new to set up.
 - Type `z = x^2 - y^2`, `x + 2y + 3z = 6` or `(1, 2, 3)` in the `/` menu to plot it in 3D. `xy` now means x times y there.
 - Modules can have Desmos 3D graphs (the `desmos3d` block) and a **Visualize in Desmos 3D** button on any block or question. Only the graphs near the screen are kept running, so a lesson can have many.

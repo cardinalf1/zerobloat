@@ -1,4 +1,4 @@
-# Raghav's voice rule: gen-z texting, soft profanity (max "shit"), not too hyped. Applied to explanations,
+# Raghav's voice rule: gen-z texting, mild language, not too hyped. Applied to explanations,
 # tips, traps and MCQ solutions. Definitions, mug answers and model long answers stay exam-formal (you write those in the paper).
 P={  # question-id suffix -> punchy prefix for the solution
 "laws-of-returns":{1:"Easy one.",2:"Think cricket averages: score above your average and the average goes up.",3:"Heck no, not MPP max. That's the classic trap.",4:"Stage II. Always. Write it in your sleep.",5:"Short run, obviously.",6:"Lol that's returns to scale, wrong law.",7:"Still rising, just slower. TPP doesn't fall till MPP goes negative.",8:"MPP goes negative, not APP. APP chills above zero.",9:"Inputs doubled, output 2.5x. More than proportionate, so IRS.",10:"Don't you dare divide here.",11:"Too many people, not enough land. Simple.",12:"Inflexion = where MPP peaks. Half the class gets this wrong.",13:"Just divide.",14:"Just subtract."},

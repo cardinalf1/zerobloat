@@ -33,7 +33,7 @@ Off until an admin turns it on, and students can never use it.
 1. Supabase **Edge Functions > Secrets**: add `GEMINI_KEY_1` and `GEMINI_KEY_2` (up to `_9`). For another service that speaks the OpenAI format, add `AI_URL` (its address up to but not including `/chat/completions`), `AI_KEY_1` and `AI_KEY_2`. Keys go nowhere else: not in the repo, the site or the database.
 2. On the site, **Admin > AI**: pick the service, tick **AI is on**, save, then press **Try the keys**. Leave the model empty: the light Gemini models do the marking (about 500 requests a day for each free project), stronger ones read answer keys (about 20), and when one runs out another takes over.
 
-Google counts its limits per project, so two keys only add up if they come from two different Google projects. Google's terms don't allow Gemini in apps for under-18s, so only turn it on if everyone in the classes is 18 or older. The console says so next to the switch, and teachers aren't asked. On Google's free plan, people at Google may read what's sent; the paid plan doesn't use it.
+Google counts its limits per project, so two keys only add up if they come from two different Google projects. Read [Google's Gemini API terms](https://ai.google.dev/gemini-api/terms) before turning it on; they say who an app using Gemini can be for. On Google's free plan, people at Google may read what's sent; the paid plan doesn't use it.
 
 ## How it works
 
@@ -64,7 +64,7 @@ Google counts its limits per project, so two keys only add up if they come from 
 
 Per account: 100 modules, 5 MB per module zipped, 15 MB per question bank zipped, 40 MB in total. The site stops taking files at 900 MB of the free 1 GB. Free Supabase projects pause after a week without activity and have no backups.
 
-Students under 18: check what India's DPDP Act asks for (a parent's consent) before opening sign-ups widely. The app doesn't ask teachers for a parent's permission: a student reads what the teacher will see and presses Join.
+Check what India's DPDP Act asks for before opening sign-ups widely. The app doesn't ask teachers for a parent's permission: a student reads what the teacher will see and presses Join.
 
 ## Tests
 

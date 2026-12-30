@@ -7,7 +7,12 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.17.0
+## 2.18.0
+- Make a module has one funny voice instead of two, and it's toned down (Raghav). Answers saved with either old voice move to it.
+- The age notices on the front page, the sign-up page and in Admin > AI are gone. Admin > AI links to Google's own terms instead.
+- `build.py` no longer has `--clean`: there's no separate voice file left to leave out.
+
+## 2.17.0 (PR 30, 7b7dbcd)
 - Making a module with Gemini or ChatGPT is much easier (Raghav). They get a short prompt (about 9,000 characters instead of 62,000) and send the module in parts, each a small file: add the part, type "next", repeat. zeroBloat joins the parts. The old prompt was about twice what Gemini's message box takes and filled half of what its free plan can remember.
 - The parts are `.txt` files in a simple format, because Gemini can make those and can't make `.json`. If the AI shows a part in the chat instead, copy it and press **Add what I copied**.
 - The page shows how many lessons and questions are in. If the chat gets lost, or something in a part can't be used, it writes the exact message to send. A new chat picks up where the last one stopped.

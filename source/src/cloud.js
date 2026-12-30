@@ -370,7 +370,15 @@ const Cloud = (() => {
   const password = async (name, pass) => { name = name.trim().toLowerCase(); let t; try { t = await send('/auth/v1/token?grant_type=password', {body: {email: mail(name), password: pass}}); } catch(e) { if (e.code === 'invalid_credentials') report('signin_failed', '', {who: name}); throw e; } return enter(t, name); };
   /* what the server says this person may do. It checks again every time, so this only decides which buttons show */
   let may = {};
-  async function access(){ const had = may.full_sat; may = {}; if (uid() && online() && !S.dead) try { may = await rpc('my_access'); if ('desmos' in may) Dz.tidy(may); if (had !== undefined && had !== may.full_sat) { modsDirty = true; soon(500); } } catch(e) {} const b = $('#adminbtn'); if (b) b.hidden = !may.admin; Cls.badge(); if (may.admin && /^#\/account$/.test(location.hash) && !document.querySelector('.modal')) route(); return may; }
+  /* messages from the admin, one at a time, and never over practice or a test: then they wait for the next page */
+  function letters(){
+    const m = (may.messages || [])[0], me = uid(); if (!m || document.querySelector('.modal')) return;
+    if (document.body.classList.contains('locked') || /^#\/work\//.test(location.hash)) return;
+    const d = modal(`<h2 style="margin-top:0">A message from the admin</h2><p class="clnote" id="admsg">${esc(m.body)}</p><p class="small muted">${esc(new Date(m.at).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'}))}</p><button class="btn pri" data-close>Got it</button>`);
+    d.addEventListener('click', e => { if (d.isConnected || uid() !== me) return; may.messages = may.messages.filter(x => x.id !== m.id); rpc('my_message_seen', {p_id: m.id}).catch(() => {}); letters(); });
+  }
+  window.addEventListener('hashchange', () => setTimeout(letters, 0));
+  async function access(){ const had = may.full_sat; may = {}; if (uid() && online() && !S.dead) try { may = await rpc('my_access'); if ('desmos' in may) Dz.tidy(may); if (had !== undefined && had !== may.full_sat) { modsDirty = true; soon(500); } } catch(e) {} const b = $('#adminbtn'); if (b) b.hidden = !may.admin; Cls.badge(); letters(); if (may.admin && /^#\/account$/.test(location.hash) && !document.querySelector('.modal')) route(); return may; }
 
   async function googleGo(){
     const v = b64url(crypto.getRandomValues(new Uint8Array(48))); sessionStorage.setItem('zb_pkce', v);
@@ -494,7 +502,7 @@ function askName(s){
   const m = modal(`<h2 style="margin-top:0">Pick a username</h2><p class="small muted">It's shown on modules you make public. Your Google name and email aren't.</p><form class="acf"><label>Username<input class="inp" name="u" autocomplete="off" maxlength="20" required></label><p class="acerr" role="alert"></p><button class="btn pri">Done</button></form>`);
   $('form', m).onsubmit = async e => { e.preventDefault(); const b = $('button', m); b.disabled = true; try { await Cloud.nameIt(s, e.target.u.value); m.remove(); await signedIn(); } catch(x) { $('.acerr', m).textContent = x.message; b.disabled = false; } };
 }
-const LOGNOTE = 'To keep the site running, the admin can see a 30-day log of sign-ins, syncs, modules you share and errors. Never your password, your answers or your notes. If you join a class, its teacher sees the work they set you and your practice in modules they gave the class.';
+const LOGNOTE = 'To keep the site running, the admin can see a 30-day log of sign-ins, syncs, modules you share and errors. The admin can also see totals of your study: which modules and classes you use, how many questions you answered, how many were right, time spent and which days. Never your password, your answers or your notes. If you join a class, its teacher sees the work they set you and your practice in modules they gave the class.';
 function viewAccount(tab){
   if (!Cloud.uid()) return viewSignIn(tab);
   crumbs([['Library', '#/'], ['Account']]);

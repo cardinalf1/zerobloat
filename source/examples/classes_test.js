@@ -24,7 +24,7 @@ const mod = {id: 'econ', title: 'Economics', subject: 'Economics', board: 'Test'
   // the admin makes a teacher
   const R = await dev(); await signup(R, 'raghav'); await sql("insert into private.admins select id from public.profiles where username='raghav'"); await R.evaluate(() => __zb.Cloud.access());
   const T = await dev(); await signup(T, 'mstone'); ok(!await T.isVisible('#classbtn'), 'no Class button for someone in no class'); await go(T, '#/class'); ok(!/Make the class/.test(await txt(T)), 'and no way to make one');
-  await go(R, '#/admin/people'); await R.click('.adp:has(b:text-is("mstone")) .toggle:has-text("Teacher")'); await R.waitForSelector('.adp:has(b:text-is("mstone")) .pill:text-is("Teacher")'); await shot(R, 'admin-people');
+  await go(R, '#/admin/people'); await R.click('.adp:has(.adname:text-is("mstone")) .toggle:has-text("Teacher")'); await R.waitForSelector('.adp:has(.adname:text-is("mstone")) .pill:text-is("Teacher")'); await shot(R, 'admin-people');
   await T.evaluate(() => __zb.Cloud.access()); await sync(T); ok(await T.isVisible('#classbtn'), 'the teacher gets a Class button'); await T.evaluate(m => __zb.importText(JSON.stringify(m), 'm.json'), mod);
   await go(T, '#/class'); await T.fill('#clnew [name=n]', '12 Economics'); await T.click('#clnew .btn'); await T.waitForSelector('.clbig'); const code = (await T.innerText('.clbig')).trim(), cid = await T.evaluate(() => location.hash.split('/')[2]); await shot(T, 'new-class');
   await go(T, `#/class/${cid}/modules`); await T.waitForSelector('[data-tc=give][data-id=econ]'); await T.click('[data-tc=give][data-id=econ]'); await T.waitForSelector('[data-tc=take]'); ok(true, 'a module is given to the class');

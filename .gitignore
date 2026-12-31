@@ -25,6 +25,7 @@ _libs/
 _langs/
 _wiki/
 _wiki.zim
+_calc/
 
 # the SAT module is private
 modules/sat-*

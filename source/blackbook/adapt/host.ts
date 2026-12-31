@@ -13,9 +13,11 @@ export interface RoomHost {
   /** What was saved before: the test record, its modules and their answers. */
   load(): { sessions: SessionRecord[]; attempts: StoredAttempt[] };
   save(session: SessionRecord, attempts: readonly StoredAttempt[]): Promise<void>;
-  /** The Desmos script, or null when this copy has none. */
+  /** The Desmos script, or null when this person has none. hasDesmos says whether there is any calculator at all. */
   hasDesmos: boolean;
   desmos(): Promise<string | null>;
+  /** zeroBloat's own graphing calculator, for people without Desmos. */
+  calculator(el: HTMLElement, mode: 'graphing' | 'scientific', saved: unknown): { getState(): unknown; resize(): void; destroy(): void };
   tools: { get(): Record<string, never>; set(patch: Record<string, unknown>): void };
   finished(report: TestReport): void;
   leave(): void;

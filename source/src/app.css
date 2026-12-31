@@ -839,6 +839,8 @@ html.light #sky .star i{color:var(--acc);text-shadow:0 0 5px color-mix(in srgb,v
 
 /* ---------- v1.2: Desmos ---------- */
 .zpanel .pb.dz-pb{padding:0;overflow:hidden;display:flex}
+.zpanel.pop .pb.dz-pb{border-radius:0 0 calc(var(--r) - 1px) calc(var(--r) - 1px)}
+html[data-style=brutal] .zpanel.pop .pb.dz-pb{border-radius:0}
 .zpanel .pb.dz-pb .dz-big{flex:1;min-height:0;height:100%}
 .zpanel[data-tab=graph] .pb,.zpanel[data-tab=graph3d] .pb,.zpanel[data-tab=calc] .pb{height:calc(var(--ph,600px) - 52px)}
 .dzb{border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:12px 14px;margin:14px 0}

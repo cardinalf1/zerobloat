@@ -56,7 +56,8 @@ async function btOpen(m, open){
       if (s.test) { tid = s.id; const t = P.tests[s.id]; if (t) t.rec = s; else P.tests[s.id] = {id: s.id, mid: m._mids ? m._mids.find(id => (realMod(id) || {}).exam_mode) || m._mids[0] : m.id, active: !!cfg.active, rec: s, mods: {}, atts: {}}; }
       else { const t = P.tests[s.exam && s.exam.testId]; if (t) { t.mods[s.id] = s; atts.forEach(a => { t.atts[a.id] = JSON.parse(JSON.stringify(a)); }); } }
       return write(); },
-    hasDesmos: dz !== 'none', desmos: () => Dz.source(),
+    hasDesmos: dz !== 'none' || Gg.ok(), desmos: () => Dz.source(),
+    calculator: (el, mode, saved) => { const c = Gg.make(mode === 'graphing' ? 'graph' : 'calc', el, {plain: true, state: saved}); return {getState: () => c.getState(), resize(){}, destroy: () => c.destroy()}; },   // no Desmos: the app's own calculator
     tools: {get: () => prefs.bbtools || {}, set: p => { prefs.bbtools = Object.assign({}, prefs.bbtools, JSON.parse(JSON.stringify(p))); savePrefs(); }},
     finished: r => { btFile(m, tid, JSON.parse(JSON.stringify(r, (k, v) => k === 'question' ? null : v))); write(); btClose(); const h = `#/m/${m.id}/bb/test/${tid}`; if (location.hash === h) route(); else location.hash = h; },
     leave: () => { btClose(); route(); }

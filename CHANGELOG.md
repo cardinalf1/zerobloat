@@ -7,7 +7,17 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.23.0
+## 2.24.0
+- A graphing calculator for everyone (Raghav). Graph, 3D graph and Calculator now work for every account and signed out, not only for people with Desmos. People the admin switches Desmos on for still get Desmos.
+- It works the way Desmos does: type maths, get sliders for the letters, tables, regressions, lists, `{x>0}` limits, polar and parametric curves, inequalities, derivatives, integrals and sums, statistics, points you can drag, and tap a curve for its zeros, turning points and crossings. There's a keypad, undo, folders, notes, colours, and it follows your theme.
+- Lesson graphs, the graph buttons under plots and questions, drills and SAT test mode all draw with it. For people without Desmos those buttons say "graph" instead of Desmos. Typing "desmos", "geogebra" or "graph" in the / menu opens it.
+- The list, keypad and maths are zeroBloat's own (`source/calc/`). GeoGebra draws the graph and is credited on it. It's served from the site, so nothing contacts geogebra.org or desmos.com. After its first use on the website it works with no internet; a downloaded copy of the app needs internet for it.
+- Not in it: Desmos actions, shading inside polar curves, solid 3D inequalities, the t distribution, `with`, and Desmos geometry.
+- What you graphed in the panel is still there after closing the app.
+- Popup panels no longer have square bottom corners over a rounded frame.
+- New: `source/tools/calc.py` fetches GeoGebra and MathLive for the site, and `source/examples/calc_test.js` runs in three browsers as the "Graphing calculator" check.
+
+## 2.23.0 (PR 37, 32410fd)
 - Wikipedia without Wikipedia (Raghav). The Wikipedia tab now reads zeroBloat's own copy of Simple English Wikipedia, served from the same address as the site, so it works where wikipedia.org is blocked. Every article is there with its text, tables, maths and references, but no pictures.
 - wikipedia.org is contacted only while the new **Full Wikipedia** switch is on. It starts off, it's at the bottom of the tab, and it brings back the English one with pictures.
 - Search in our copy goes by title and other names for the same thing ("Also called"), not by words inside articles.

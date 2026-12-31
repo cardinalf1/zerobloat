@@ -20,7 +20,7 @@ zeroBloat has Desmos built in: a full graphing calculator and a scientific calcu
 - Single-letter slider names (`a`, `k`) or subscripts (`P_1`). Desmos treats `ab` as `a*b`.
 - Same learning rules as `plot`: a `predict` before it (or an `mcq` after), one idea per graph, labels on the graph.
 - Any `plot` block also gets an "Open in Desmos" button automatically, and any `plot` or question can carry `"desmos": { "expressions": [...], "bounds": {...} }` to choose exactly what that button (or, for a question, the graph under the solution) shows.
-- Desmos needs each student to add their own free key once (Settings > Desmos). Until then the block shows its expressions as a list and a set-up button, so the lesson must still make sense without it: never put the only explanation inside the graph.
+- Everyone sees these graphs. Some students have Desmos and the rest get zeroBloat's own graphing calculator, which reads the same expressions, so don't write "click the Desmos button" in the text. It has no Desmos actions (`a -> a+1`), polar shading (`r < 2`), `with`, or Desmos geometry, so leave those out. With no internet a downloaded copy may only list the expressions: never put the only explanation inside the graph.
 '''
 NOTE = "- **Optional Desmos (app 1.2+):** you can use a `desmos` block for a live Desmos graph in a lesson, or add `\"desmos\": {\"expressions\": [...], \"bounds\": {...}}` to a question so its solution shows the graph. Use it where it helps (inequalities, regressions, families of curves, transformations, \"solve it in Desmos\" methods). Don't force it."
 for f in sys.argv[1:]:

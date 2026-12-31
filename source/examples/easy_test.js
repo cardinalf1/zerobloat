@@ -8,13 +8,14 @@ let bad = 0; const ok = (n, v, info = '') => { console.log((v ? 'ok   ' : 'FAIL 
   await c.grantPermissions(['clipboard-read', 'clipboard-write']);
   await p.goto('file://' + APP + '#/make'); await p.waitForFunction('window.__zb');
   const next = () => p.click('[data-mk=next]'), pick = (k, v) => p.click(`[data-pick="${k}"][data-v="${v}"]`), clip = () => p.evaluate(() => navigator.clipboard.readText());
-  await pick('board', 'ISC'); await pick('cls', 'XII'); await p.fill('[data-f=subject]', 'Economics'); await next(); await next(); await pick('goal', 'pass'); await next(); await next();
-  await p.check('[data-mat=other]'); await p.fill('[data-f=docs]', 'an IGCSE workbook'); await p.fill('[data-f=syl]', 'Laws of Returns: meaning only'); await next();
-  await pick('ai', 'claude'); const full = await p.inputValue('#mk-prompt');
+  const read = async () => { const w = await p.$('[data-mk=word]'); return w ? w.click() : next(); };
+  await p.fill('[data-f=subject]', 'Economics'); await p.fill('[data-f=board]', 'ISC'); await p.fill('[data-f=cls]', 'XII'); await next(); await p.click('[data-more=files] summary');
+  await p.check('[data-mat=other]'); await p.fill('[data-f=docs]', 'an IGCSE workbook'); for (const m of ['syllabus', 'papers']) await p.check(`[data-mat=${m}]`); await next(); await next(); await p.fill('[data-f=syl]', 'Laws of Returns: meaning only'); await p.click('[data-more=depth] summary'); await pick('goal', 'pass'); await next();
+  ok('two ways to make it without an AI Studio link', await p.$$eval('[data-pick=how]', b => b.map(x => x.dataset.v).join()) === 'ext,here'); await pick('how', 'ext'); ok('nothing to press until the paragraph is read', !await p.isVisible('[data-mk=next]')); await read(); await pick('ai', 'claude'); const full = await p.inputValue('#mk-prompt');
   ok('Claude keeps the full instructions', full.includes('### Rule zero') && full.length > 50000, full.length);
   ok('both prompts take documents from any publisher', /How to use my files, whoever wrote/.test(full) && /an IGCSE workbook/.test(full) && full.includes('<syllabus>\nLaws of Returns: meaning only\n</syllabus>'));
-  const P = {}; for (const ai of ['chatgpt', 'other', 'gemini']) { await p.click('[data-go="7"]'); await pick('ai', ai); P[ai] = await p.inputValue('#mk-prompt'); }
-  ok('Gemini and ChatGPT get the same short prompt', P.gemini === P.chatgpt && P.gemini.length < 16000, P.gemini.length); console.log('     short prompt:', P.gemini.length, 'characters, full:', full.length);
+  const P = {}; for (const ai of ['chatgpt', 'other', 'gemini']) { await pick('ai', ai); P[ai] = await p.inputValue('#mk-prompt'); }
+  ok('Gemini and ChatGPT get the same short prompt', P.gemini === P.chatgpt && P.gemini.length < 18500, P.gemini.length); console.log('     short prompt:', P.gemini.length, 'characters, full:', full.length);
   ok('it asks for parts as .txt files, with the chat as the way out', !/zbmod\.json|validator/i.test(P.gemini) && /isc-xii-economics\.partN\.txt/.test(P.gemini) && /If you cannot make a file/.test(P.gemini) && /When I say "next"/.test(P.gemini));
   ok('it keeps the syllabus rule and the documents', /Only the syllabus/.test(P.gemini) && /They are sources, not the syllabus/.test(P.gemini) && /# The official syllabus\nLaws of Returns/.test(P.gemini));
   const paste = async t => { await p.evaluate(t => navigator.clipboard.writeText(t), t); await p.click('[data-mk=clip]'); await p.waitForTimeout(200); };
@@ -69,7 +70,7 @@ let bad = 0; const ok = (n, v, info = '') => { console.log((v ? 'ok   ' : 'FAIL 
   r = await imp('@module hi | CBSE | X | Hindi\n@chapter संधि\n@lesson स्वर संधि\n@text नमस्ते\n@lesson व्यंजन संधि\n@text नमस्ते\n@end'); C = await get('hi'); ok('Hindi names keep separate lessons', C.chapters[0].submodules.length === 2, C);
 
   // two parts picked together, in the wrong order
-  await p.evaluate(() => { location.hash = '#/make'; }); await p.waitForTimeout(200); await p.click('[data-go="2"]'); await p.fill('[data-f=subject]', 'Geography'); for (let i = 0; i < 6; i++) if (await p.$('[data-mk=next]')) await next(); await p.waitForSelector('[data-mk=file]');
+  await p.evaluate(() => { location.hash = '#/make'; }); await p.waitForTimeout(200); await p.click('[data-go="0"]'); await p.fill('[data-f=subject]', 'Geography'); for (let i = 0; i < 6; i++) if (await p.$('[data-mk=next]')) await next(); await p.waitForSelector('[data-mk=file]');
   const G = '@module isc-xii-geography | ISC | XII | Geography\n';
   await files([['isc-xii-geography.part10.txt', G + '@chapter Rivers\n@lesson Deltas\n@covers deltas\n@text d\n@end'], ['isc-xii-geography.part2.txt', G + '@units\nUnit 1: Water | 10\n@chapter Rivers\n@unit Water\n@syllabus Meanders and deltas\n@planned\n- Meanders\n- Deltas\n@chapter Rivers\n@lesson Meanders\n@covers Meanders\n@text m\n@end']]);
   C = await get('isc-xii-geography'); ok('several parts at once join in order, and part 1 can hold the plan and lessons', C && C.chapters.length === 1 && C.chapters[0].submodules.map(x => x.title).join() === 'Meanders,Deltas' && C.chapters[0].unit === 'Unit 1: Water' && /2 parts added/.test(await p.textContent('#mk-pasted')), C);

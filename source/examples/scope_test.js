@@ -7,20 +7,24 @@ let bad = 0; const ok = (n, v, info = '') => { console.log((v ? 'ok   ' : 'FAIL 
   const b = await chromium.launch(), p = await b.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + APP + '#/make'); await p.waitForFunction('window.__zb');
   const next = () => p.click('[data-mk=next]'), pick = (k, v) => p.click(`[data-pick="${k}"][data-v="${v}"]`);
-  await pick('board', 'ISC'); await pick('cls', 'XII'); await p.fill('[data-f=subject]', 'History'); await next();
-  await pick('scope', 'some'); await p.fill('[data-f=chapters]', 'The Second World War'); await next();
-  await pick('goal', 'top'); await next(); await p.fill('[data-f=weak]', 'dates'); await next();
+  const read = async () => { const w = await p.$('[data-mk=word]'); return w ? w.click() : next(); };
+  await p.fill('[data-f=subject]', 'History'); await p.fill('[data-f=board]', 'ISC'); await p.fill('[data-f=cls]', 'XII'); await p.fill('[data-f=chapters]', 'The Second World War'); await next();
+  await p.click('[data-more=files] summary'); for (const m of ['syllabus', 'papers']) await p.check(`[data-mat=${m}]`); await next(); ok('sixteen styles and one of your own', await p.$$eval('[data-pick=style]', b => b.length) === 17); await next();
+  await p.fill('[data-f=extra]', 'use football'); await p.click('[data-more=depth] summary'); await pick('goal', 'top'); await p.fill('[data-f=weak]', 'dates');
   const prompt = async ai => { await pick('ai', ai); await p.waitForSelector('#mk-prompt', {state: 'attached'}); return p.inputValue('#mk-prompt'); };
-  await next();
+  await next(); await pick('how', 'ext'); await read();
   const one = await prompt('claude'), rule = one.indexOf('## Only the syllabus'), at = one.indexOf('### Rule zero');
   ok('the prompt has the rule near the top', rule > 0 && rule < one.indexOf('## Research first'), rule);
   ok('the instructions inside it have rule zero before the numbered rules', at > rule && at < one.indexOf('1. **If it can be a curve'), at);
   ok('it says to delete what the sources add', /delete everything else they contain/.test(one) && /Scope pass \(delete\)/.test(one));
   ok('full marks no longer means everything', !/Everything, plus/.test(one) && /Every syllabus point in full depth/.test(one));
   ok('it never works from a remembered syllabus', /Do not write one from memory/.test(one) && !/carry on with my attachments and what you know/.test(one));
-  await p.click('[data-go="6"]'); for (const m of ['syllabus', 'papers']) await p.uncheck(`[data-mat=${m}]`); await next();
+  await p.click('[data-go="1"]'); if (!await p.isVisible('[data-mat=syllabus]')) await p.click('[data-more=files] summary'); for (const m of ['syllabus', 'papers']) await p.uncheck(`[data-mat=${m}]`); for (let i = 0; i < 4; i++) if (await p.$('[data-mk=next]')) await next();
   const none = await prompt('chatgpt');
   ok('with nothing attached it looks the syllabus up', /find the current official ISC XII History syllabus/.test(none) && /Do not write one from memory/.test(none));
+  // every style reaches both prompts, and only Explorer mode may leave the syllabus
+  const ST = await p.evaluate(() => { const {STYLES, mkPrompt, mkEasyPrompt, MK} = __zb.mk; return Object.entries({...STYLES, own: null}).map(([k, v]) => { const a = {...MK.a, style: k, ownStyle: k === 'own' ? 'Like a football coach at half-time' : ''}, t = v ? v.r : 'football coach at half-time', P = [mkPrompt(a), mkEasyPrompt(a)]; return {k, all: P.every(x => x.includes(t) && x.includes('absolutely no bullshit') && x.includes('Follow it strictly')), extra: P.every(x => x.includes('Explorer mode is the one exception to "only')), len: P[1].length}; }); });
+  ok('every style is in the prompt for Claude and in the short one', ST.length === 17 && ST.every(x => x.all), ST.filter(x => !x.all)); ok('only Explorer mode may leave the syllabus', ST.filter(x => x.extra).map(x => x.k).join() === 'explorer', ST); ok('the short prompt stays short in every style', ST.every(x => x.len < 18500), ST.map(x => x.len));
   ok('no page errors', !errs.length, errs); await b.close();
 
   // the validator inside the skill

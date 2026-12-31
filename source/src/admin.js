@@ -10,7 +10,7 @@ function viewAdmin(tab, who){
   AD.tab = tab = adTabs.some(t => t[0] === tab) ? tab : 'people';
   app().innerHTML = `<h1>Admin</h1><div class="tabs">${adTabs.map(([k, l]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}" ${k === 'queue' ? 'id="adqt"' : ''}>${l}</a>`).join('')}</div><div id="adm"><p class="muted">Loading…</p></div>`;
   const box = $('#adm'); if (!online()) { box.innerHTML = offNote('The console needs the internet.'); return; }
-  const go = {people: who ? b => adPerson(b, who) : adPeople, classes: adClasses, queue: adQueue, modules: adModules, reports: adModules, logs: adLogs, ai: async b => { await adAI(b); await adMaker(b); }, storage: adStorage}[tab];
+  const go = {people: who ? b => adPerson(b, who) : adPeople, classes: adClasses, queue: adQueue, modules: adModules, reports: adModules, logs: adLogs, ai: async b => { await adAI(b); await adMaker(b); await adFind(b); await adBoards(b); }, storage: adStorage}[tab];
   go(box, tab).catch(e => { if (box.isConnected) box.innerHTML = `<div class="empty">${esc(/admins only/.test(e.message) ? 'This page is for the admin.' : e.message)}</div>`; });
   if (tab !== 'queue') Cloud.rpc('admin_queue').then(q => adBadge(q.length)).catch(() => {});
 }

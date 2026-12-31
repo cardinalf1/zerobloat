@@ -45,9 +45,16 @@ Off until an admin turns it on in **Admin > AI > Making modules here**.
 - **Limits, all checked on the server.** 3 chapters a day for a person, 1 for an account in its first week, 12 for everyone together. An Explorer chapter counts as two. A module that fails after sending requests still counts, and each module has a ceiling of 60 requests plus 50 a chapter over its whole life. One module at a time for a person, three people at once, five in line. Change one person's limit on their page in **Admin > People**.
 - **Free keys:** modules use at most 80% of each model's day. The database counts the request before it's sent, so requests at the same moment can't go over. **Keys that pay** have a limit in dollars a month, and the most a request could cost is set aside first.
 - **People's own keys** are used only for their own modules and don't count towards these limits. One key for each company, and keys of one company are never added together.
-- **The AI Studio app:** the link is a setting on the same page. zeroBloat leaves `fullscreenApplet` out of it so that AI Studio's own bar, with Remix, stays in view.
 
 A module is a row in `private.maker_runs`, written by the `maker` function in turns of at most 150 seconds. The open page starts the next turn, and a job in the database does it once a minute when the page is closed. Files people add are deleted once they've been read. Deploy `supabase/functions/maker` with `verify_jwt` off, like `ai`: it checks the sign-in itself. New models go in `MODELS` in `providers.ts`, teaching styles in `styles.js`, which the app and the prompts share.
+
+### Finding syllabuses and papers (optional)
+
+Off until **Admin > AI > Finding syllabuses and papers** has a [Tavily](https://app.tavily.com) key. The free plan needs no card and has 1,000 searches a month. One press uses 3.
+
+- `find` (`supabase/functions/maker/find.ts`) searches and reads up to 8 pages for PDF links. `get` fetches one PDF of up to 10 MB: public https addresses only, checked again after every redirect, within robots.txt, 80 files a day each. A site whose robots.txt has `ai-input=no` or `use=reference` is linked, not copied. Search results aren't stored, as Tavily's terms ask.
+- `realcheck.js` decides whether a file looks real. It runs in the browser on words read by PDF.js, which `source/tools/pdf.py` puts in `pdf/` on the site. It can't prove that a file is real.
+- **Official websites** on the same page: the pages shown for each board. With "List its files" ticked, the `maker` function reads them once a week and keeps names, years and links. Read a website's terms before ticking it.
 
 ## How it works
 

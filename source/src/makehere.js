@@ -13,7 +13,7 @@ const mhTime = t => new Date(t).toLocaleString([], {weekday: 'short', hour: 'num
 async function mhLoad(){ if (!mhCan()) return; MH.uid = Cloud.uid(); try { MH.st = await Cloud.rpc('maker_state'); MH.err = ''; } catch(e) { MH.err = e.message; } }
 
 /* the choice, and what's needed for it, in the last step */
-const HOWS = {ext: ['Use your own AI', 'Paste one message into Claude Pro or another strong AI you already use.'], here: ['Let zeroBloat make it', 'The simplest. Nothing to copy, and it\'s written in front of you.'], studio: ['Use the AI Studio app', 'The most control. Your own copy of a free Google app.']};
+const HOWS = {ext: ['Use your own AI', 'Paste one message into Claude Pro or another strong AI you already use.'], here: ['Let zeroBloat make it', 'The simplest. Nothing to copy, and it\'s written in front of you.']};
 /* what a card says, the steps, and the paragraph to read. {word} is what they click to go on */
 const HOWTO = {
   ext: {who: 'You have Claude Pro or another good AI plan', need: 'An AI account and about 5 minutes of copying and pasting', q: 'Best, with a strong AI', cap: 'Your AI\'s own limits',
@@ -21,16 +21,12 @@ const HOWTO = {
     read: 'Your AI does the writing, so the module is as good as the AI you use. A strong one, such as Claude Pro, can look up the syllabus and past papers itself and writes the best modules. A free plan often stops half-way, and then you {wait} for its limit to reset and type “continue”. Every AI makes mistakes, so check anything that looks wrong with your book or teacher.'},
   here: {who: 'You\'re new to this, or have no AI account', need: 'Your syllabus and a list of chapters', q: 'Good for learning and practice, with simpler lessons', cap: '',
     steps: ['Give it the syllabus: paste it, or add the PDF.', 'Click the word below. Writing starts at once.', 'Watch it, open each lesson when it\'s finished, or close the page.', 'The finished module is in your library by itself.'],
-    read: 'zeroBloat writes the module on its own server with the AI keys it has. This is the easiest way and the most limited one. It works from the syllabus and the files you give it and doesn\'t search the web, so real past questions come only from papers you add. The answers are worked out a second time to {check} them, but an AI can still be wrong. If the day\'s limit runs out in the middle, your work is saved and it goes on by itself later.'},
-  studio: {who: 'You like to control every part', need: 'A personal Google account, not a school one', q: 'Good, and better the more you check and fix', cap: 'Google\'s free limit on your own account',
-    steps: ['Click the word below. The app opens in its own window beside zeroBloat, and your choices are copied.', 'zeroBloat stays open and tells you what to press, one small step at a time.', 'When it\'s finished, drop the file here and it\'s in your library.'],
-    read: 'The app runs in Google AI Studio on your own account. You make your own {copy} of it first, so it uses your free limit and nobody else\'s. You can change the plan before it writes, watch every piece, and have one written again if you don\'t like it. A big module can take more than one day on the free limit. How good it gets depends on how carefully you check the plan and the answers.'}};
+    read: 'zeroBloat writes the module on its own server with the AI keys it has. This is the easiest way and the most limited one. It works from the syllabus and the files you give it and doesn\'t search the web, so real past questions come only from papers you add. The answers are worked out a second time to {check} them, but an AI can still be wrong. If the day\'s limit runs out in the middle, your work is saved and it goes on by itself later.'}};
 const mkRead = a => !!(prefs.mkRead || {})[a.how];   // read once for each way, then it's only there to open again
-const mhStudio = () => MH.st && MH.uid === Cloud.uid() && MH.st.studio || '';   // the admin's link. Without one the choice isn't there
 function mhStep(a){
   const s = MH.uid === Cloud.uid() ? MH.st : null, cap = s && s.on ? s.first && s.own ? 'Your own key\'s limit' : s.ai.length ? `${clS(s.day, 'chapter')} a day. You have ${s.left} left today.` : s.own ? 'Your own key\'s limit' : 'Add your own key to use it' : s ? 'Switched off right now' : 'A few chapters a day';
   const H = HOWTO[a.how], para = H.read.replace(/\{(\w+)\}/, '<button type="button" class="mk-word" data-mk="word">$1</button>'), word = /\{(\w+)\}/.exec(H.read)[1];
-  return `<div class="choices mk-ways" role="group" aria-label="Who should write it">${Object.entries(HOWS).filter(([k]) => k !== 'studio' || mhStudio()).map(([k, [t, d]]) => `<button type="button" class="choice${k === a.how ? ' on' : ''}" data-pick="how" data-v="${k}" aria-pressed="${k === a.how}"><b>${t}</b><span>${d}</span><span class="mk-facts"><span><i>For you if</i>${HOWTO[k].who}</span><span><i>You need</i>${HOWTO[k].need}</span><span><i>Quality</i>${HOWTO[k].q}</span><span><i>Limit</i>${esc(HOWTO[k].cap || cap)}</span></span></button>`).join('')}</div>
+  return `<div class="choices mk-ways" role="group" aria-label="Who should write it">${Object.entries(HOWS).map(([k, [t, d]]) => `<button type="button" class="choice${k === a.how ? ' on' : ''}" data-pick="how" data-v="${k}" aria-pressed="${k === a.how}"><b>${t}</b><span>${d}</span><span class="mk-facts"><span><i>For you if</i>${HOWTO[k].who}</span><span><i>You need</i>${HOWTO[k].need}</span><span><i>Quality</i>${HOWTO[k].q}</span><span><i>Limit</i>${esc(HOWTO[k].cap || cap)}</span></span></button>`).join('')}</div>
     <h3>${HOWS[a.how][0]}, step by step</h3><ol class="mh-steps">${H.steps.map(x => `<li>${x}</li>`).join('')}</ol>
     ${a.how === 'here' ? `<div id="mh">${mhSetup(a)}</div><div id="mhown">${mhOwn()}</div>` : ''}
     ${mkRead(a) ? `<details class="mk-peek"><summary>Read about this way again</summary><p>${H.read.replace(/[{}]/g, '')}</p></details>` : `<div class="mk-read"><b>Read this first</b><p>${para}</p><p>When you've read it, click the word <b>${word}</b> in the paragraph above to go on.</p></div>`}`;
@@ -164,38 +160,9 @@ async function officeText(buf, ext){
   }
   return parts.sort((a, b) => a[0] - b[0]).map(x => x[1]).join('\n\n').trim();
 }
-/* the answers in the form the AI Studio app takes from a paste (github.com/cardinalf1/zerobloat-module-maker), and the app itself */
+/* the answers, as the server takes them */
 const mhSyl = a => (a.syl || '').trim() || (a.own ? a.chapters.trim() : '');   // their own list, when there's no official one
 const mhBrief = a => ({board: a.board, cls: a.cls, subject: a.subject, title: (mhScope(a)[0] || a.subject || '').split(':')[0].slice(0, 100), scope: mhScope(a).join('\n'), syllabus: mhSyl(a), own: a.own && !(a.syl || '').trim(), extra: a.extra, lang: a.lang, weak: a.weak, style: a.style, ownStyle: a.style === 'own' ? a.ownStyle : '', voice: a.style === 'plain' ? 'plain' : 'funny', perChapter: GOALS[a.goal][2]});
-/* AI Studio can't run inside zeroBloat (it needs its own sign-in), so it opens in a window beside it and this page says what to press next. what, button to look for, where it is in the little drawing */
-const MHGUIDE = [
-  ['Sign in to Google', 'Use your personal account. School accounts don\'t work there. If it says the app is from another developer, press <b>Continue to the app</b>.', 'Sign in', 'c'],
-  ['Make it your own', 'Press <b>Remix</b> or <b>Copy app</b> near the top right, then <b>Apply</b>. Now it uses your own free limit.', 'Remix', 'tr'],
-  ['Say it\'s your copy', 'Tick <b>This is my own copy</b> and press <b>Continue</b>. If it asks for a key, open <b>Settings</b>, then <b>Secrets</b>, and pick one for GEMINI_API_KEY.', '☑ This is my own copy', 'c'],
-  ['Paste your choices', 'Click anywhere in the app and press <b>Ctrl+V</b> (<b>⌘V</b> on a Mac). Everything you answered here fills in.', 'Ctrl + V', 'c', 'copy'],
-  ['Add your papers', 'Drop your syllabus, notes and papers into the app, or press <b>Find every sample paper</b>.', 'Drop files here', 'c'],
-  ['Let it write', 'Press <b>Make the plan</b>. Read it, change what\'s wrong, then press <b>Looks right, write it</b>. You can keep that window open and do something else.', 'Looks right, write it', 'b'],
-  ['Bring it back', 'Download the file there and drop it here.', 'Download', 'b', 'drop']];
-const mhLink = () => mhStudio().replace(/([?&])fullscreenApplet=\w+&?/, '$1').replace(/[?&]$/, '');   // full screen hides AI Studio's own bar, and the Remix button is in it
-const mhCopy = async a => { try { await navigator.clipboard.writeText('My answers from zeroBloat. Paste all of this into the app.\nzeroBloat:' + JSON.stringify({v: 1, ...mhBrief(a)})); toast('Your choices are copied.'); return true; } catch(e) { toast('Your browser didn\'t let zeroBloat copy. Press Copy my choices.', 5000); return false; } };
-function mhBeside(){   // a window on the right half, or a tab on a phone
-  const w = screen.availWidth, h = screen.availHeight; window.open(mhLink(), '_blank', w < 1000 ? 'noopener' : `noopener,popup,width=${Math.round(w * .6)},height=${h},left=${Math.round(w * .4)},top=0`);
-}
-async function mhOpen(a){ await mhCopy(a); mhBeside(); MK.guide = 0; MK.step = STEPS.length; mkSave(); viewMake(); }   // copied first: the new window takes the focus, and copying needs it
-function mhGuide(a){
-  const i = Math.min(MK.guide || 0, MHGUIDE.length - 1), [t, d, b, at, x] = MHGUIDE[i], end = i === MHGUIDE.length - 1;
-  return `<div class="mk-q mh-guide"><span class="mk-n">In the app: ${i + 1} of ${MHGUIDE.length}</span><h2>${t}</h2>
-    <div class="mh-win" aria-hidden="true"><span class="mh-dots"><i></i><i></i><i></i></span><b class="at-${at}">${b}</b></div><p>${d}</p>
-    ${x === 'copy' ? '<p><button type="button" class="btn" data-mh="copy">Copy my choices again</button></p>' : ''}
-    ${x === 'drop' ? `<div class="mk-dropz" id="mh-dz"><b>Drop the finished file here</b><button type="button" class="btn pri" data-mh="pick">Choose the file</button></div>` : ''}
-    <div class="row mk-nav"><button type="button" class="btn ghost" data-mh="gback">◂ Back</button><span class="spacer"></span>${end ? '' : '<button type="button" class="btn pri" data-mh="gnext">Done, next ▸</button>'}</div>
-    <p class="small muted">Can't see the app? <a href="${esc(mhLink())}" target="_blank" rel="noopener">Open it again</a>. The drawing shows roughly where to look. Google moves things around now and then.</p></div>`;
-}
-async function mhBring(files){
-  for (const f of files) { let r; try { r = await importText(await f.text(), f.name); } catch(e) { r = null; } if (!r || !r.ok) return toast(`${f.name} isn't a module from the app. Drop the file you downloaded there.`, 5000); }
-  MK.guide = 0; MK.step = 0; mkSave(); location.hash = '#/';
-}
-const mhGuideWire = () => { const z = $('#mh-dz'); if (!z) return; z.ondragover = e => { e.preventDefault(); z.classList.add('over'); }; z.ondragleave = () => z.classList.remove('over'); z.ondrop = e => { e.preventDefault(); z.classList.remove('over'); if (e.dataTransfer.files.length) mhBring([...e.dataTransfer.files]); }; };
 
 /* the button at the end of the steps. Gives back what's missing, or starts it */
 async function mhGo(a){
@@ -278,9 +245,6 @@ async function mhClick(b){
   const k = b.dataset.mh, a = MK.a, d = async (fn, say) => { b.disabled = true; try { await fn(); if (say) toast(say); } catch(e) { toast(e.message, 5000); } b.disabled = false; };
   if (k === 'drop') { MH.files.splice(+b.dataset.i, 1); return mhFilesDraw(); }
   if (k === 'open') { MH.run = b.dataset.id; MH.w = null; MK.step = STEPS.length; viewMake(); return mhWatch(); }
-  if (k === 'gnext' || k === 'gback') { if (k === 'gback' && !MK.guide) MK.step = STEPS.length - 1; else MK.guide = (MK.guide || 0) + (k === 'gnext' ? 1 : -1); mkSave(); return viewMake(); }
-  if (k === 'copy') return void mhCopy(a);
-  if (k === 'pick') { const i = document.createElement('input'); i.type = 'file'; i.accept = '.txt,.md,.json,.zbmod'; i.onchange = () => i.files.length && mhBring([...i.files]); return i.click(); }
   if (k === 'new') { MH.run = MH.w = MH.st = null; clearTimeout(MH.timer); a.chapters = ''; a.scope = 'all'; MK.step = 0; mkSave(); return viewMake(); }
   if (k === 'share') { const m = realMod((mhGot()[MH.run] || {}).id); if (m) return d(async () => { if (!m._cloud || !m._cloud.id) await Cloud.upload(m); mkPublish(m); }); }
   if (k === 'stop') { if (!confirm('Stop making it? Lessons already in your library stay there.')) return; return d(async () => { await Cloud.rpc('maker_stop', {p_run: MH.run}); MH.run = MH.w = MH.st = null; clearTimeout(MH.timer); MK.step = STEPS.length - 1; viewMake(); }); }
@@ -307,7 +271,6 @@ async function adMaker(box){
     <form class="acf" id="mhset"><label class="toggle"><input type="checkbox" name="on" ${s.on ? 'checked' : ''}><span><b>Everyone can make modules here</b><small>Turning it off stops everything at the next request. Nothing is lost.</small></span></label>
       <div class="row tcdates"><label>Chapters a day for one person<input class="inp" type="number" name="person" min="0" max="50" value="${s.person_day}"></label><label>Chapters a day for everyone together<input class="inp" type="number" name="all" min="0" max="1000" value="${s.all_day}"></label><label>For an account in its first week<input class="inp" type="number" name="new" min="0" max="50" value="${s.new_day}"></label><label>Most of each free model's day, in %<input class="inp" type="number" name="share" min="1" max="100" value="${s.share}"></label></div>
       <p class="small muted">An Explorer chapter counts as two. The part of a free model's day that's left over stays free for marking and the assistant. People's own keys don't count here. Give one person another limit on their page in <a href="#/admin/people">People</a>.</p>
-      <label class="f"><span>Link to the Module Maker app in Google AI Studio. Empty hides that choice.</span><input class="inp" name="studio" value="${esc(s.studio)}" placeholder="https://ai.studio/apps/..." autocomplete="off"></label>
       ${s.keys.length ? `<details class="mk-peek"><summary>Which model does what</summary><p class="small muted">Automatic picks for you, and moves to another model when one is used up.</p><div class="mhpick">${Object.entries(MHJOBS).map(([k, t]) => `<label class="f"><span>${t}</span><select class="inp" name="p_${k}"><option value="">Automatic</option>${Object.entries(models).map(([id, n]) => `<option value="${esc(id)}" ${s.pick[k] === id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('')}</div></details>` : ''}
       <div class="row"><button class="btn pri">Save</button>${s.on ? '<button type="button" class="btn bad" data-halt>Stop everything now</button>' : ''}<span class="small muted">${clS(+s.today, 'chapter')} today, ${clS(+s.made, 'module')} in 30 days, ${clS(+s.owners, 'person has', 'people have')} added their own key</span></div></form>
     ${s.people.length ? `<h3>Today, by person</h3><table class="adlog"><thead><tr><th>Who</th><th>Chapters</th><th>Requests</th></tr></thead><tbody>${s.people.map(p => `<tr><td><a href="#/admin/people/${esc(p.who)}">${esc(p.who)}</a></td><td class="mono">${+p.chapters} of ${+p.limit}</td><td class="mono">${+p.requests}</td></tr>`).join('')}</tbody></table>` : ''}
@@ -316,7 +279,7 @@ async function adMaker(box){
     ${s.runs.length ? `<details class="log"><summary>Latest modules</summary><div class="body"><table class="adlog"><thead><tr><th>Who</th><th>Module</th><th>State</th><th>Requests</th><th>Work</th></tr></thead><tbody>${s.runs.map(r => `<tr><td>${esc(r.who)}</td><td>${esc(r.title)}, ${clS(r.chapters, 'chapter')}</td><td>${esc({waiting: 'Being made', done: 'Done', failed: 'Stopped: ' + r.note, stopped: 'Taken back'}[r.state])}</td><td class="mono">${r.own ? 'own key, ' : ''}${r.requests}${+r.usd ? `, $${(+r.usd).toFixed(2)}` : ''}</td><td class="small">${r.stat ? `${Math.max(1, Math.round(r.stat.secs / 60))} min. ${r.failed} of ${r.all} pieces failed, ${r.stat.redone} written again, ${r.stat.mended} items mended. Lessons: ${esc(W(r))}` : ''}</td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
   const again = () => { d.remove(); adMaker(box); }; box.appendChild(d); const f = $('#mhset', d), g = $('.mhadd', d);
   const halt = $('[data-halt]', f); if (halt) halt.onclick = () => { f.on.checked = false; f.requestSubmit(); setTimeout(() => halt.remove()); };
-  f.onsubmit = e => { e.preventDefault(); const pick = {...s.pick}; for (const k of Object.keys(MHJOBS)) if (f['p_' + k]) { if (f['p_' + k].value) pick[k] = f['p_' + k].value; else delete pick[k]; } adDo($('.btn.pri', f), () => Cloud.rpc('admin_maker_set', {p_on: f.on.checked, p_person: +f.person.value, p_all: +f.all.value, p_pick: pick, p_studio: f.studio.value.trim(), p_new: +f.new.value, p_share: +f.share.value}), 'Saved.'); };
+  f.onsubmit = e => { e.preventDefault(); const pick = {...s.pick}; for (const k of Object.keys(MHJOBS)) if (f['p_' + k]) { if (f['p_' + k].value) pick[k] = f['p_' + k].value; else delete pick[k]; } adDo($('.btn.pri', f), () => Cloud.rpc('admin_maker_set', {p_on: f.on.checked, p_person: +f.person.value, p_all: +f.all.value, p_pick: pick, p_new: +f.new.value, p_share: +f.share.value}), 'Saved.'); };
   mhKeyWire(g, false, again);
   $$('.mhkey', d).forEach(c => { const p = c.dataset.p, q = $('form', c); q.onsubmit = e => { e.preventDefault(); adDo($('.btn', q), () => Cloud.rpc('admin_maker_key', {p_provider: p, p_minors: q.minors.checked, p_month: q.month ? +q.month.value : null}), 'Saved.'); };
     $('[data-out]', c).onclick = async () => { if (!await adAsk(`Remove the ${esc(AICO[p][0])} key?`, '<p>It\'s deleted for good. Modules being made go on with your other keys, or wait.</p>', 'Remove it', true)) return; try { await Cloud.rpc('admin_maker_forget', {p_provider: p}); again(); } catch(x) { toast(x.message, 5000); } }; });

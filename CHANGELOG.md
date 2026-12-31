@@ -10,6 +10,7 @@ The app shows its version at the bottom of the home page and writes it into ever
 ## 2.26.0
 - Finds the syllabus and papers (Raghav). In the Files step of Make a module, one button searches the web, opens the PDFs and shows what it found. You choose what goes in.
 - Every PDF is checked, found or dropped in: board, subject, class, exam year, marks, format, words such as "guess paper", and whether another website has the same text. It says "From the board's own website", "Matches another copy", "Looks right, one source" or "Doubtful", with the reasons and the link. Doubtful papers stay out unless you tick them, and their questions don't get an exam year unless you say the paper is real.
+- Takes out the AI Studio app (Raghav): the choice, its guide and its setting in Admin. The two ways left are your own AI and zeroBloat's maker.
 - The syllabus is never ticked for you. You open it, check it's the right one and say so before writing starts.
 - Websites that only allow links are left alone, and so are pages closed by robots.txt, logins and file-sharing sites. Those files get a link to open yourself.
 - "Get them yourself from the official website" lists CISCE's syllabuses and specimen papers by subject and year, read once a week as links only, and the official pages for CBSE, AP, SAT and Cambridge. Admin > AI can add more.

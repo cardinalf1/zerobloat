@@ -49,6 +49,14 @@ Off until an admin turns it on in **Admin > AI > Making modules here**.
 
 A module is a row in `private.maker_runs`, written by the `maker` function in turns of at most 150 seconds. The open page starts the next turn, and a job in the database does it once a minute when the page is closed. Files people add are deleted once they've been read. Deploy `supabase/functions/maker` with `verify_jwt` off, like `ai`: it checks the sign-in itself. New models go in `MODELS` in `providers.ts`, teaching styles in `styles.js`, which the app and the prompts share.
 
+### Finding syllabuses and papers (optional)
+
+Off until **Admin > AI > Finding syllabuses and papers** has a [Tavily](https://app.tavily.com) key. The free plan needs no card and has 1,000 searches a month. One press uses 3.
+
+- `find` (`supabase/functions/maker/find.ts`) searches and reads up to 8 pages for PDF links. `get` fetches one PDF of up to 10 MB: public https addresses only, checked again after every redirect, within robots.txt, 80 files a day each. A site whose robots.txt has `ai-input=no` or `use=reference` is linked, not copied. Search results aren't stored, as Tavily's terms ask.
+- `realcheck.js` decides whether a file looks real. It runs in the browser on words read by PDF.js, which `source/tools/pdf.py` puts in `pdf/` on the site. It can't prove that a file is real.
+- **Official websites** on the same page: the pages shown for each board. With "List its files" ticked, the `maker` function reads them once a week and keeps names, years and links. Read a website's terms before ticking it.
+
 ## How it works
 
 - **The account is the real copy.** Progress, modules, banks, theme, custom themes and settings are saved to Supabase. The device keeps a copy per account in IndexedDB so the site works offline, and signing out clears it (with a warning if something hasn't been saved yet).

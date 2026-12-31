@@ -51,12 +51,13 @@ function mhSetup(a){
     ${!max || (n && n <= max) ? '' : `<p class="note">${n ? `That's ${n} chapters. ${max === 1 ? 'One is' : max + ' are'} the most right now.` : `Say which ${max === 1 ? 'chapter' : 'chapters'} it should cover${max > 1 ? `, up to ${max}` : ''}.`} <button type="button" class="btn sm" data-go="0">Change what it covers</button></p>`}
     <div id="mh-have"></div>
     <div class="mh-files"><b>${syl ? 'Syllabus: ' + (F.some(f => f.kind === 'syllabus') ? 'in your files' : (a.syl || '').trim() ? 'pasted' : 'your own list of topics') : 'It needs the syllabus'}</b><span class="small muted">${F.length ? `${clS(F.length, 'file')} added. Real exam questions come only from papers in them.` : 'No files added. Real exam questions come only from papers you add.'}</span><button type="button" class="btn sm" data-go="1">${F.length ? 'Change files' : '＋ Add files'}</button><button type="button" class="btn sm ghost" data-go="3">Paste the syllabus</button></div>
+    ${F.map(mhCheck).join('')}
     <p class="small muted">Your subject, syllabus and files are sent to ${esc(A.map(x => AICO[x][0]).join(', ').replace(/, ([^,]*)$/, ' or $1'))}, and on free plans people there may read them. Don't add anything private. An AI writes it, so check anything that looks wrong.</p>
     ${(a.syl || '').trim() || F.some(f => f.kind === 'syllabus') ? '' : `<label class="check"><input type="checkbox" data-c="own" ${a.own ? 'checked' : ''}><span>There's no official syllabus. Use my list of topics.</span></label>`}`;
 }
 const mhCost = a => styleOf(a.style, a.ownStyle).cost || 1;
 const mhMax = (s, a) => s.own ? 10 : s.ai.length ? Math.min(10, Math.floor(s.left / mhCost(a))) : 0;   // how many chapters the next module can have
-const mhPaint = () => { const b = $('#mh'); if (b && mhOn()) { b.innerHTML = mhSetup(MK.a); mhHave(MK.a); const o = $('#mhown'), h = mhOwn(); if (o && o._h !== h) { const open = o.querySelector('details[open]'); o.innerHTML = o._h = h; if (open && $('details', o)) $('details', o).open = true; mhOwnWire(o); } } };
+const mhPaint = () => { const b = $('#mh'); if (b && mhOn()) { b.innerHTML = mhSetup(MK.a); mhCheckWire(b); mhHave(MK.a); const o = $('#mhown'), h = mhOwn(); if (o && o._h !== h) { const open = o.querySelector('details[open]'); o.innerHTML = o._h = h; if (open && $('details', o)) $('details', o).open = true; mhOwnWire(o); } } };
 /* a key of one's own, for one's own modules */
 function mhOwn(){
   const s = MH.st; if (!s || !s.on || !Cloud.uid()) return '';
@@ -102,33 +103,48 @@ const mhKind = n => /mark(ing)?[ _-]*scheme|answer|solution|\bkey\b/i.test(n) ? 
 function mhFiles(){
   const F = MH.files, used = F.reduce((n, x) => n + x.data.length, 0);
   return `<div class="mk-dropz" id="mk-dz"><b>Drop your files here</b><span>PDF, photos, Word, PowerPoint or text. Several at once is fine.</span><button type="button" class="btn pri" id="mk-add">＋ Add files</button></div>
-    ${F.length ? `<ul class="mh-list">${F.map((f, i) => `<li><span class="mh-fn">${esc(f.name)}</span><select class="inp" data-kindof="${i}" aria-label="What ${esc(f.name)} is">${Object.entries(FKINDS).map(([k, t]) => `<option value="${k}" ${f.kind === k ? 'selected' : ''}>${t}</option>`).join('')}</select><button type="button" class="btn sm ghost" data-mh="drop" data-i="${i}" aria-label="Remove ${esc(f.name)}">Remove</button></li>`).join('')}</ul><p class="small muted">${F.length} of 15 files, ${Math.round(100 * used / FMAX)}% of the room used. zeroBloat guessed what each one is, so change it if it's wrong.</p>` : ''}
+    ${F.length ? `<ul class="mh-list">${F.map((f, i) => `<li><span class="mh-fn">${esc(f.name)}</span><select class="inp" data-kindof="${i}" aria-label="What ${esc(f.name)} is">${Object.entries(FKINDS).map(([k, t]) => `<option value="${k}" ${f.kind === k ? 'selected' : ''}>${t}</option>`).join('')}</select>${f.url && f.is ? `<button type="button" class="btn sm ghost" data-save="${i}" aria-label="Save ${esc(f.name)} on this device">Save a copy</button>` : ''}<button type="button" class="btn sm ghost" data-mh="drop" data-i="${i}" aria-label="Remove ${esc(f.name)}">Remove</button>${mhCheck(f, i)}</li>`).join('')}</ul><p class="small muted">${F.length} of 30 files, ${Math.round(100 * used / FMAX)}% of the room used. zeroBloat guessed what each one is, so change it if it's wrong.</p>` : ''}
     <p class="small muted">They stay on this device until you press the last button. If zeroBloat writes the module, they go to its server only for that and are deleted once they've been read. If you use your own AI, you attach them there yourself, and we remind you.</p>`;
 }
+/* nobody but the person can say it's the right syllabus, so they open it and say so. Then the next person sees that it was checked. A doubtful paper needs their word too, before its questions get an exam year */
+const mhShaky = f => f.kind !== 'syllabus' && f.kind !== 'notes' && !!f.is && !f.is.use;
+const mhCheck = (f, i) => f.kind !== 'syllabus' && !mhShaky(f) ? f.is && f.kind !== 'notes' ? `<p class="small muted"><span class="wf-v ${f.is.v}">${esc(f.is.label)}</span> ${esc(f.is.why.join(' '))}</p>` : '' : `${f.is ? `<p class="small muted"><span class="wf-v ${f.is.v}">${esc(f.is.label)}</span> ${esc(f.is.why.join(' '))}</p>` : ''}<label class="check mh-ok"><input type="checkbox" data-okof="${i}" ${f.ok ? 'checked' : ''}><span>${f.url ? `${f.year ? `For the ${f.year} exam, from` : 'From'} <a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(RC.hostOf(f.url))}</a>. ` : ''}${f.kind === 'syllabus' ? 'I opened it, and it\'s the right subject, class and exam year.' : 'I checked it, and it\'s a real paper. Unticked, its questions are used without an exam year.'}</span></label>`;
+const mhCheckWire = box => $$('[data-okof]', box).forEach(x => x.onchange = () => { const f = MH.files[+x.dataset.okof]; f.ok = x.checked; if (f.ok && f.url) Cloud.rpc('board_ok', {p_url: f.url}).catch(() => {}); if ($('#mh')) mhPaint(); });
 function mhFilesWire(){
   const box = $('#mk-files'), z = $('#mk-dz'), pick = () => { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.pdf,.png,.jpg,.jpeg,.webp,.txt,.md,.docx,.pptx'; i.onchange = () => mhAdd([...i.files]); i.click(); };
   $('#mk-add').onclick = pick; z.ondragover = e => { e.preventDefault(); z.classList.add('over'); }; z.ondragleave = () => z.classList.remove('over'); z.ondrop = e => { e.preventDefault(); z.classList.remove('over'); mhAdd([...e.dataTransfer.files]); };
-  $$('[data-kindof]', box).forEach(x => x.onchange = () => { MH.files[+x.dataset.kindof].kind = x.value; mhFilesDraw(); });
+  mhCheckWire(box); $$('[data-save]', box).forEach(x => x.onclick = () => { const f = MH.files[+x.dataset.save], a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(f.data), c => c.charCodeAt(0))], {type: f.mime})); a.download = f.name.replace(/[^\p{L}\p{N} ._()-]/gu, ' ') + '.pdf'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); }); $$('[data-kindof]', box).forEach(x => x.onchange = () => { MH.files[+x.dataset.kindof].kind = x.value; mhFilesDraw(); });
 }
 function mhFilesDraw(){ for (const f of MH.files) MK.a.mats[FMATS[f.kind]] = true; mkSave(); const b = $('#mk-files'); if (b) { b.innerHTML = mhFiles(); mhFilesWire(); } else if ($('#mh')) mhPaint(); }
 const b64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
+function mhSort(){
+  const at = f => ['syllabus', 'sample', 'paper', 'scheme', 'notes'].indexOf(f.kind), y = f => f.year || +(/\b(20[0-4]\d)\b/.exec(f.name) || [])[1] || 0; MH.files.sort((a, b) => at(a) - at(b) || y(b) - y(a));
+}
+/* a PDF somebody drops in is looked at too. One the board's list knows by name keeps its year and source */
+function mhLook(name, text){
+  const k = ffKnow(name); if (text === null) return k || {}; const is = RC.checkFile(wfWant(MK.a), {text, name, url: ''}, [...MH.files, ...(WF.rows || [])].filter(x => x.text).map(x => ({text: x.text, name: x.name, url: x.url || ''})));
+  return {is, text, ...(is.kind !== 'notes' ? {kind: is.kind, year: is.year} : {}), ...(k || {})};
+}
 async function mhAdd(list){
   const bad = [];
   for (const f of list) {
-    const ext = (f.name.split('.').pop() || '').toLowerCase(), name = f.name.replace(/\.[^.]+$/, '').slice(0, 80); let mime = '', data = '';
+    const ext = (f.name.split('.').pop() || '').toLowerCase(), name = f.name.replace(/\.[^.]+$/, '').slice(0, 80); let mime = '', data = '', text = null;
     try {
       if (f.size > 40e6) throw new Error('is too big. Keep only the pages you need');
-      if (ext === 'pdf') { mime = 'application/pdf'; data = b64(await f.arrayBuffer()); }
+      if (ext === 'pdf') { mime = 'application/pdf'; const buf = await f.arrayBuffer(); data = b64(buf); text = await pdfText(buf); }
       else if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) { mime = 'image/jpeg'; data = await mhPhoto(f); }
       else if (['txt', 'md'].includes(ext)) { mime = 'text/plain'; data = b64(new TextEncoder().encode(await f.text())); }
       else if (['docx', 'pptx'].includes(ext)) { mime = 'text/plain'; data = b64(new TextEncoder().encode(await officeText(await f.arrayBuffer(), ext))); }
       else throw new Error('has to be saved as a PDF first');
       if (!data) throw new Error('is empty');
-      if (MH.files.length >= 15) throw new Error('doesn\'t fit. 15 files is the most');
+      if (MH.files.some(x => x.data === data)) throw new Error('is already in the list');
+      if (MH.files.length >= 30) throw new Error('doesn\'t fit. 30 files is the most');
       if (MH.files.reduce((n, x) => n + x.data.length, data.length) > FMAX) throw new Error('doesn\'t fit. All files together can be about 9 MB, so keep only the pages you need');
-      MH.files.push({name, kind: mhKind(f.name), mime, data});
+      MH.files.push({name, kind: mhKind(f.name), mime, data, ...(ext === 'pdf' ? mhLook(f.name, text) : {})});
     } catch(e) { bad.push(`“${f.name}” ${/^(is|has|doesn)/.test(e.message) ? e.message : 'couldn\'t be read'}.`); }
   }
+  mhSort();   // newest papers first
+  const box = $('#ff'); if (box) { box.innerHTML = ffDraw(MK.a); ffWire(box); }
   mhFilesDraw(); if (bad.length) toast(bad.slice(0, 3).join(' '), 7000);
 }
 /* a phone photo is far bigger than an AI needs to read it */
@@ -186,9 +202,10 @@ async function mhGo(a){
   const s = MH.st; if (!Cloud.uid()) return 'Sign in first.'; if (!s) return MH.err || 'One moment, still checking.';
   const n = mhScope(a).length, max = mhMax(s, a); if (!s.on) return 'Making modules here is switched off right now.'; if (!max) return s.ai.length ? 'That\'s all for today. Add your own key to go on.' : 'Add your own key first, or copy it to an outside AI.'; if (!n || n > max) return n ? `List up to ${clS(max, 'chapter')} in the first step.` : 'Say in the first step which chapters to make.';
   if (!mhSyl(a) && !MH.files.some(f => f.kind === 'syllabus')) return 'Add the official syllabus first, or tick that there isn\'t one.';
+  if (MH.files.some(f => f.kind === 'syllabus' && !f.ok)) return 'Open the syllabus you added, check that it\'s the right one, and tick the box.';
   if (MH.busy) return ''; MH.busy = true;
   try {
-    const id = await Cloud.rpc('maker_start', {p_brief: mhBrief(a), p_files: MH.files.map(f => ({...f, kind: f.kind === 'syllabus' || f.kind === 'notes' ? f.kind : 'paper', name: f.kind === 'scheme' ? 'Marking scheme: ' + f.name : f.name}))});
+    const id = await Cloud.rpc('maker_start', {p_brief: mhBrief(a), p_files: MH.files.map(f => ({mime: f.mime, data: f.data, kind: f.kind === 'syllabus' || f.kind === 'notes' ? f.kind : 'paper', name: (mhShaky(f) && !f.ok ? 'Unchecked: ' : '') + (f.kind === 'scheme' && !/^Marking scheme/.test(f.name) ? 'Marking scheme: ' + f.name : f.name)}))});
     mhGot()[id] = {id: '', n: 0}; savePrefs(); MH.files = []; MH.run = id; MH.w = null; MK.step = STEPS.length; mkSave(); mhKick(id); viewMake(); mhWatch();
   } catch(e) { return e.message; } finally { MH.busy = false; }
   return '';

@@ -7,7 +7,18 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.25.0
+## 2.26.0
+- Finds the syllabus and papers (Raghav). In the Files step of Make a module, one button searches the web, opens the PDFs and shows what it found. You choose what goes in.
+- Every PDF is checked, found or dropped in: board, subject, class, exam year, marks, format, words such as "guess paper", and whether another website has the same text. It says "From the board's own website", "Matches another copy", "Looks right, one source" or "Doubtful", with the reasons and the link. Doubtful papers stay out unless you tick them, and their questions don't get an exam year unless you say the paper is real.
+- The syllabus is never ticked for you. You open it, check it's the right one and say so before writing starts.
+- Websites that only allow links are left alone, and so are pages closed by robots.txt, logins and file-sharing sites. Those files get a link to open yourself.
+- "Get them yourself from the official website" lists CISCE's syllabuses and specimen papers by subject and year, read once a week as links only, and the official pages for CBSE, AP, SAT and Cambridge. Admin > AI can add more.
+- The copied prompt has the official links and asks your AI to show the syllabus and its year before it builds.
+- Up to 30 files in a module (was 15), newest papers first, no duplicates.
+- Admin > AI: the search needs a free Tavily key. Limits: 5 searches a day each, 30 for everyone. Only counts are kept, never what people searched for.
+- New: `supabase/functions/maker/find.ts`, `boards.ts` and `realcheck.js`, `source/src/findfiles.js`, `source/tools/pdf.py` (PDF.js for the site), tests `find_test.js`, `files_test.js`, `realcheck_test.mjs`.
+
+## 2.25.0 (PR 39, db1ce5c)
 - zeroBloat makes modules itself (Raghav). The last step of Make a module now has three ways, each with who it's for, what you need, how good it gets, its limit and its steps: your own AI by copying a prompt, zeroBloat's own maker, and the Module Maker app in Google AI Studio. There's a short paragraph to read, and clicking the word in it goes on.
 - zeroBloat's maker writes in front of you, up to 10 chapters at once, and each lesson can be opened when it's finished. It carries on with the page closed, waits when the day's AI limit is used up and goes on after the reset. A second model works out every answer again.
 - The admin adds one key for each AI company in Admin > AI (Google, Anthropic, OpenAI, Groq or another), and each job goes to the best model. Anyone can add a key of their own, for their own modules only, with steps for a free Google one.

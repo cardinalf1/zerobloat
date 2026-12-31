@@ -293,6 +293,7 @@ async function runJobs(p: Project, js: Job[], pool: Pool, signal: AbortSignal) {
     const r = await pool.ask("read", { system: sys, files: [{ mime: s.mime, data: s.data }], level: "low", ids: [j.id], schema: O({ questions: A(O({ chapter: ch, text: S("string"), marks: S("integer"), answer: S("string"), source: S("string") })), notes: A(O({ chapter: ch, point: S("string") })) }),
       prompt: `${READ_RULES}\nThe file is "${s.name}" (${s.kind === "paper" ? "an exam paper" : "notes or a book"}).\n\nChapters and their syllabus:\n${plan.chapters.map(c => `- ${c.title}: ${c.syllabus}`).join("\n")}` }, signal);
     st.lite++; const d = parse(r.text); if (!Array.isArray(d.questions) || !Array.isArray(d.notes)) throw new Error("It could not read this file.");
+    if (/^Unchecked:/.test(s.name)) for (const q of d.questions as Found[]) q.source = "From a file you added, not checked";   // only a paper that passed the check (realcheck.js), or that the person vouched for, gives a question its exam year
     j.text = JSON.stringify(d); j.model = r.model; j.state = "done"; return;
   }
   if (kind === "check") { await checkAnswers(p, js[0], pool, signal); js[0].state = "done"; delete js[0].draft; return; }

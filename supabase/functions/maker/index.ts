@@ -8,6 +8,8 @@
 // database does it when the page is closed. Needs no secrets of its own. Deploy with verify_jwt off: it checks the sign-in itself.
 import { assemble, GenError, Halt, items, Later, makePlan, moduleId, Paused, Pool, run, type Call, type Project } from "./engine.ts";
 import { cost, modelsOf, send as ask, tokens, tryKey, type Key, type Known, type Provider } from "./providers.ts";
+import { walk } from "./boards.ts";
+import { find, getFile, No, trySearch } from "./find.ts";
 const env = (k: string) => Deno.env.get(k) || "";
 const SOFT = +(env("MAKER_SOFT") || 45) * 1000, HARD = +(env("MAKER_HARD") || 135) * 1000, SCALE = +(env("MAKER_SCALE") || 1);   // no new request after SOFT, everything stops at HARD
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -87,10 +89,20 @@ Deno.serve({ port: +env("PORT") || 8000 }, async (req) => {
     const auth = req.headers.get("authorization") || "", apikey = req.headers.get("apikey") || "", t = await req.text(); if (t.length > 5000) throw new Say("That's too much at once.", 413);
     const b = JSON.parse(t || "{}");
     if (b.do === "tick") { const j = await rpc("svc_maker_take", { p_tick: String(b.tick || "") }); if (j) behind(turn(j)); return send(200, { ok: !!j }); }
+    if (b.do === "boards") { const j = await rpc("svc_board_take", { p_tick: String(b.tick || "") }); if (j.length) behind(walk(j, (x) => rpc("svc_board_save", x), Date.now() + 100000, +(env("MAKER_WALK") || 1500))); return send(200, { ok: j.length > 0 }); }   // the weekly look at the boards' websites
     const me = await rpc("maker_who", {}, auth, apikey);   // refuses anyone who isn't signed in
     if (b.do === "go") {   // only the owner's page can push a module along
       if (!/^[0-9a-f-]{36}$/.test(String(b.run)) || !await rpc("maker_watch", { p_run: b.run }, auth, apikey)) throw new Say("That module isn't yours.", 403);
       const j = await rpc("svc_maker_take", { p_run: b.run }); if (j) behind(turn(j)); return send(200, { ok: !!j }); }
+    if (b.do === "find" || b.do === "get") {   // a syllabus and papers from any public website, for this one person. Nothing found is kept here
+      const off = AbortSignal.timeout(b.do === "find" ? 45000 : 40000), w = (x: unknown) => String(x || "").replace(/\s+/g, " ").trim().slice(0, 100);
+      try {
+        if (b.do === "find") { if (!w(b.subject)) throw new Say("Say which subject first."); return send(200, await find(await rpc("svc_find_take", { p_by: me, p_file: false }), { board: w(b.board), subject: w(b.subject), cls: w(b.cls) }, off)); }
+        await rpc("svc_find_take", { p_by: me, p_file: true }); const g = await getFile(String(b.url || ""), off);
+        return new Response(g.body, { status: 200, headers: { ...CORS, "Access-Control-Expose-Headers": "x-name, x-from", "Content-Type": "application/pdf", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", "X-Name": encodeURIComponent(g.name), "X-From": encodeURIComponent(g.url.href) } });
+      } catch (e) { if (e instanceof No) return send(422, { error: e.message, link: e.link }); if (off.aborted) return send(422, { error: "That took too long.", link: true }); throw e; }
+    }
+    if (b.do === "searchkey") { await rpc("admin_find", {}, auth, apikey); const k = String(b.key || "").trim(); if (!/^[\x21-\x7e]{12,200}$/.test(k)) throw new Say("That doesn't look like a key. Copy the whole key."); await rpc("svc_maker_try", { p_by: me, p_provider: "search" }); const r = await trySearch(k); if (!r || r >= 500) throw new Say("Tavily didn't answer. Try again in a minute.", 502); if (r !== 200) throw new Say(r === 401 || r === 403 ? "Tavily doesn't accept this key. Copy it again." : "This key's searches are used up."); await rpc("svc_find_key", { p_by: me, p_key: k }); return send(200, { ok: true }); }
     if (b.do === "key") {   // own: for that person's own modules. Else one of zeroBloat's, only from an admin
       const own = b.own === true; if (!own) await rpc("admin_maker", {}, auth, apikey);
       const key = String(b.key || "").trim(), provider = String(b.provider) as Provider, base = String(b.base || "").trim().replace(/\/+$/, ""), model = String(b.model || "").trim(), other = provider === "other";

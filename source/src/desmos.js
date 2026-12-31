@@ -6,6 +6,47 @@
    site's own private storage, never from desmos.com, and keeps a copy for offline use until the switch goes off.
    Desmos 3D (2.19.0) comes in the same calculator.js: Desmos.Calculator3D. Desmos switches it on per key, so has3d() asks first. */
 const DESMOS_URL = 'https://www.desmos.com/api/v1.11/calculator.js';
+/* ---------- the graphing calculator everyone has (2.24.0) ----------
+   zeroBloat's own list, keypad, sliders, tables and fits (source/calc), with GeoGebra drawing the graph. It runs in a frame of its own, from this site,
+   and is called the graphing calculator in the app. People an admin switches Desmos on for get Desmos instead (Dz.load says which).
+   Gg.make() gives back the same few functions a Desmos calculator has, so everything below works with either. */
+const CALC_URL = (() => { try { return JSON.parse(document.getElementById('zb-calcurl').textContent); } catch(e) { return ''; } })();
+const Gg = (() => {
+  const ok = () => !!CALC_URL && (ONWEB || online());   // the website keeps a copy for offline use; a downloaded copy of the app gets it from the site
+  const cur = () => (window.ZBT && window.ZBT.current()) || {c: {}};
+  const HEX = /^#[0-9a-f]{6}$/i;
+  function theme(plain){
+    const c = plain ? {} : cur().c, v = (k, d) => HEX.test(c[k] || '') ? c[k] : d, cs = getComputedStyle(document.documentElement), bg = v('card', '#ffffff'), text = v('text', '#1c1c1f');
+    const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+    return {bg, side: bg, card: v('card2', bg), text, muted: v('muted', mix(text, bg, .35)), line: v('line2', mix(text, bg, .8)), acc: v('acc', '#3b5bdb'), onacc: v('on-acc', '#ffffff'), bad: v('bad', '#c92a2a'), axis: mix(text, bg, .15), grid: mix(text, bg, .68), poi: mix(text, bg, .4),
+      pal: plain || !c.c1 ? ['#2d70b3', '#c74440', '#fa7e19', '#388c46', '#6042a6'] : [c.c1, c.c2, c.c3, c.c4, c.c5].filter(x => HEX.test(x || '')), r: plain ? '8px' : cs.getPropertyValue('--r').trim(), font: 'Inter, ui-sans-serif, system-ui, sans-serif', dark: parseInt(bg.slice(1, 3), 16) + parseInt(bg.slice(3, 5), 16) + parseInt(bg.slice(5, 7), 16) < 380};
+  }
+  const live = new Set();
+  const hear = e => { const m = e.data && e.data.zbcalc; if (!m) return; for (const g of live) if (g.f.contentWindow === e.source) return g.hear(m); };
+  addEventListener('message', hear);
+  function make(kind, el, o){
+    o = o || {}; const at = el.ownerDocument.defaultView; if (at && at !== window) at.addEventListener('message', hear);   // the test room is a page of its own, and the calculator answers the page it's in
+    const f = document.createElement('iframe'); f.className = 'gg-frame'; f.style.cssText = 'display:block;width:100%;height:100%;border:0'; f.title = 'Graphing calculator'; f.src = CALC_URL + 'index.html?GeoGebraDebug=false';   // GeoGebra loads itself differently on localhost unless told not to, and tests should see what the site does
+    f.setAttribute('allow', 'clipboard-write'); el.appendChild(f);
+    let up = false, state = o.state || null, queue = []; const say = m => { if (f.contentWindow) f.contentWindow.postMessage({zbcalc: m}, '*'); };
+    const g = {f, _gg: true, _ex: new Map(),
+      hear(m){
+        if (m.t === 'ready') { up = true; say({m: 'init', kind, theme: theme(o.plain), state, opt: {list: o.expressions !== false, collapsed: !!o.expressionsCollapsed, lock: !!o.lockViewport, inline: !!o.inline}}); queue.forEach(say); if (!state) queue = queue.filter(q => q.m === 'set'); else queue = []; }   // moving a frame on the page reloads it, so it's handed back what it had
+        if (m.t === 'state') { state = m.state; queue = []; if (o.onstate) o.onstate(state); }
+        if (m.t === 'slash') { const s = $('#search'); if (s && !LOCK) s.focus(); }
+      },
+      tell(m){ if (up) say(m); if (!up || !state) queue.push(m); },
+      getExpressions(){ return [...g._ex.values()]; },
+      removeExpressions(L){ const ids = L.map(e => e.id); ids.forEach(i => g._ex.delete(i)); g._rm = true; },
+      setExpression(e){ g._ex.set(e.id, e); (g._new = g._new || []).push(e); if (!g._t) g._t = Promise.resolve().then(() => { const L = g._new; g._t = g._new = null; g.tell({m: 'set', set: L, remove: g._rm ? 'zb_' : null, bounds: g._b, opt: g._o, pick: g._pick}); g._rm = g._b = g._o = g._pick = null; }); },
+      setMathBounds(b){ if (kind === 'graph3d') g._o = {home3: b}; else g._b = b; if (!g._t) { const B = g._b, O = g._o; g._b = g._o = null; g.tell({m: 'set', set: [], bounds: B, opt: O}); } },
+      moved(){ up = false; }, getState: () => state, updateSettings(){}, resize(){}, theme(){ say({m: 'theme', theme: theme(o.plain)}); },
+      destroy(){ live.delete(g); f.remove(); }};
+    live.add(g); return g;
+  }
+  return {ok, make, theme};
+})();
+window.Gg = Gg;
 const Dz = (() => {
   let loading = null;
   const inline = new Map();   // element -> live calculator
@@ -23,12 +64,13 @@ const Dz = (() => {
   /* a copy this person loaded themselves. Before 2.21.0 the website saved everyone's shared copy in the same place, so there it only counts with the mark */
   const own = async () => (!ONWEB || await DB.get('desmosOwn')) ? (await DB.get('desmos')) || null : null;
   /* the account's calculator. The server is asked each time there is internet, so turning someone off takes effect the next time they open the app */
-  let why = '';   // off: not switched on, empty: switched on but no calculator put in yet, fail: couldn't get it
+  let nope = {}; let why = '';   // off: not switched on, empty: switched on but no calculator put in yet, fail: couldn't get it
   async function site(){
     const me = Cloud.uid(); if (!me) { why = 'off'; return null; }
+    if (nope.uid === me && Date.now() - nope.at < 60000) { why = nope.why; return null; }   // every graph in a lesson asks, the server only hears it once a minute
     let c = await DB.get('desmosSite'); if (c && c.uid !== me) c = null;
     let r; try { if (!online()) throw 0; r = await Cloud.rpc('my_desmos'); } catch(e) { why = 'fail'; return c ? c.js : null; }
-    if (!r || !r.hash) { why = r ? 'empty' : 'off'; await DB.del('desmosSite'); return null; }
+    if (!r || !r.hash) { why = r ? 'empty' : 'off'; nope = {uid: me, at: Date.now(), why}; await DB.del('desmosSite'); return null; }
     if (c && c.hash === r.hash) return c.js;
     try { const js = await Cloud.getDesmos(r.hash); if (Cloud.uid() !== me) return null; await DB.set('desmosSite', {uid: me, hash: r.hash, js}); return js; }
     catch(e) { why = 'fail'; return c ? c.js : null; }
@@ -45,6 +87,12 @@ const Dz = (() => {
     })();
     return loading;
   }
+  /* which calculator this person gets: 'desmos' if it's on for them (or in this file), 'gg' for everyone else, null when there's neither (a downloaded copy with no internet) */
+  let eng = null;
+  async function pickEng(){ eng = (await load()) ? 'desmos' : Gg.ok() ? 'gg' : null; try { eng === 'desmos' ? localStorage.setItem('zb_dz', '1') : why === 'fail' || localStorage.removeItem('zb_dz'); } catch(e) {} return eng; }
+  /* the word on buttons: Desmos only for people who have it */
+  const named = () => { if (window.Desmos || eng === 'desmos') return true; if (eng === 'gg') return false; const e = document.getElementById('zb-desmos-gz'); if (e && e.textContent.trim().length > 100) return true; try { return localStorage.getItem('zb_dz') === '1'; } catch(e) { return false; } };
+  const word = s => named() ? s : String(s).replace(/\b(in|on) Desmos 3D\b/gi, 'in 3D').replace(/\b(in|on|with) Desmos\b/gi, 'on the graph').replace(/\bDesmos 3D\b/gi, '3D graph').replace(/\bDesmos\b/gi, 'graph');
   /* Desmos wears the app's theme: background, text, accent and the expression colours all come from it.
      Dz.plain(true) turns that off (for a future exam mode that has to look like the real test). */
   let PLAIN = false;
@@ -88,7 +136,9 @@ const Dz = (() => {
     ['x', 'y', 'z'].forEach(k => { const v = Array.isArray(b[k]) ? b[k].map(Number) : [b[k + 'min'], b[k + 'max']].map(v => v == null ? NaN : +v), ok = v[0] < v[1]; o[k + 'min'] = ok ? v[0] : -r; o[k + 'max'] = ok ? v[1] : r; });
     return o;
   }
+  const GK = {graph: 'graph', sci: 'calc', g3: 'graph3d'};
   function make(kind, el, extra){
+    if (eng !== 'desmos') return Gg.make(GK[kind], el, Object.assign({plain: PLAIN}, extra));
     const base = kind === 'sci' ? {border: false} : Object.assign({border: false, keypad: true, expressions: true, settingsMenu: true, zoomButtons: true, autosize: true}, extra || {});
     const F = kind === 'sci' ? Desmos.ScientificCalculator : kind === 'g3' ? Desmos.Calculator3D : Desmos.GraphingCalculator;
     let calc;
@@ -100,39 +150,44 @@ const Dz = (() => {
   function expr(e, i, pfx){
     const o = typeof e === 'string' ? {latex: e} : Object.assign({}, e);
     o.id = pfx + (o.id || i);
-    if (!o.color && (!o.type || o.type === 'expression') && !PLAIN) o.color = palette()[i % 5] || undefined;
+    if (eng === 'desmos' && !o.color && (!o.type || o.type === 'expression') && !PLAIN) o.color = palette()[i % 5] || undefined;
     return o;
   }
   function setGraph(calc, spec, pfx, three){
     pfx = pfx || 'zb';
     if (!spec.add) calc.removeExpressions(calc.getExpressions().filter(e => String(e.id).startsWith(pfx + '_')));
-    const n = spec.add ? calc.getExpressions().filter(e => e.latex).length : 0;
+    const n = spec.add ? calc.getExpressions().filter(e => e.latex).length : 0; if (calc._gg) calc._pick = !!spec.add;
     (spec.expressions || []).forEach((e, i) => { const x = three ? expr3(e, i + n) : expr(e, i + n, ''); x.id = pfx + '_' + x.id; calc.setExpression(x); });
     if (three) { if (spec.bounds || spec.range) calc.setMathBounds(bounds3(spec)); } else if (spec.bounds) calc.setMathBounds(spec.bounds);
   }
   /* each panel keeps its own big graph and calculator, so two panels can show two graphs */
   const KIND = {graph: 'graph', calc: 'sci', graph3d: 'g3'}, KINDS = Object.values(KIND);
+  /* the graph in the panel is still there after closing the app */
+  const keep = k => { if (LOCK) return {}; let st = null; try { st = JSON.parse(localStorage.getItem('zb_calc_' + k) || 'null'); } catch(e) {} return {state: st, onstate: v => { try { localStorage.setItem('zb_calc_' + k, JSON.stringify(v)); } catch(e) {} }}; };
   const slot = p => p._dz || (p._dz = {});
   function big(p, kind){
     const s = slot(p), k = KIND[kind];
-    if (!s[k]) { const el = document.createElement('div'); el.className = 'dz-big'; s[k] = make(k, el); s[k + 'El'] = el; }
+    if (s[k] && !!s[k]._gg !== (eng !== 'desmos')) { try { s[k].destroy(); } catch(e) {} s[k + 'El'].remove(); s[k] = null; }   // Desmos was switched on or off meanwhile
+    if (!s[k]) { const el = document.createElement('div'); el.className = 'dz-big'; s[k] = make(k, el, eng === 'desmos' ? null : keep(k)); s[k + 'El'] = el; }
     return s;
   }
+  /* a frame that's moved on the page starts again, unless the browser can move it whole */
+  const move = (to, el, c) => { if (el.parentNode === to) return; if (c && c._gg && el.isConnected && to.isConnected && to.moveBefore) try { return void to.moveBefore(el, null); } catch(e) {} to.appendChild(el); if (c && c._gg) c.moved(); };
   const each = fn => { $$('.zpanel').forEach(p => { const s = p._dz; if (s) KINDS.forEach(k => s[k] && fn(s[k], k === 'g3')); }); inline.forEach(c => fn(c, !!c._zb3)); };
   const api = {
-    load, source, has3d, why: () => why, latex3, ready: () => !!window.Desmos,
+    load, source, has3d, pick: pickEng, engine: () => eng, named, word, why: () => why, latex3, ready: () => !!window.Desmos,
     plain(on){ PLAIN = !!on; this.theme(); },
-    park(p){ const pk = park(); (p ? [p] : $$('.zpanel')).forEach(x => { const s = x._dz; if (s) KINDS.map(k => k + 'El').forEach(k => s[k] && s[k].parentNode !== pk && pk.appendChild(s[k])); }); },
+    park(p){ const pk = park(); (p ? [p] : $$('.zpanel')).forEach(x => { const s = x._dz; if (s) KINDS.forEach(k => s[k + 'El'] && move(pk, s[k + 'El'], s[k])); }); },
     drop(p){ const s = p._dz; if (!s) return; KINDS.forEach(k => { try { if (s[k]) s[k].destroy(); } catch(e) {} }); KINDS.map(k => k + 'El').forEach(k => { const el = s[k]; if (el && el.parentNode) el.parentNode.removeChild(el); }); p._dz = null; },
     resize(){ each(c => c.resize && c.resize()); },
-    theme(){ const o = themeOpts(), co = colorsOpt(); each((c, three) => { safe(c, o); if (co.colors && c.setExpression) safe(c, co); if (three) paint3(c); }); },
+    theme(){ const o = themeOpts(), co = colorsOpt(); each((c, three) => { if (c._gg) return c.theme(); safe(c, o); if (co.colors && c.setExpression) safe(c, co); if (three) paint3(c); }); },
     async mount(pb, kind, spec){
-      if (!(await load())) return false;
-      if (kind === 'graph3d' && !has3d()) return 'no3d';
+      nope = {}; if (!(await pickEng())) return false;
+      if (eng === 'desmos' && kind === 'graph3d' && !has3d()) return 'no3d';
       const p = pb.closest('.zpanel') || document.body;
       const s = big(p, kind);
       pb.innerHTML = ''; pb.classList.add('dz-pb');
-      pb.appendChild(s[KIND[kind] + 'El']);
+      move(pb, s[KIND[kind] + 'El'], s[KIND[kind]]);
       if (kind !== 'calc' && spec) setGraph(s[KIND[kind]], spec, 'zb', kind === 'graph3d');
       setTimeout(() => this.resize(), 30);
       return true;
@@ -144,17 +199,19 @@ const Dz = (() => {
     show(spec, three){ return openGraph(spec, three); },
     /* live graph inside a lesson or a solution */
     inline(el, spec){
-      load().then(ok => {
+      pickEng().then(ok => {
         if (!ok || !el.isConnected) return;
+        if (ok === 'gg') return this.inline3(el, spec, true);
         const c = make('graph', el, {keypad: false, settingsMenu: false, expressionsCollapsed: !!spec.collapsed, expressions: spec.list !== false, lockViewport: !!spec.lock});
         setGraph(c, spec, 'b'); inline.set(el, c);
       });
     },
     /* The same in 3D. A browser keeps about 16 of these pictures alive at once, so each one is only drawn while it is near the screen;
        scrolling back brings it back the way it was left. */
-    inline3(el, spec){
+    inline3(el, spec, flat){
       let c = null, state = null;
-      const on = () => { if (c) return; c = make('g3', el, {keypad: false, settingsMenu: false, expressionsCollapsed: spec.collapsed != null ? !!spec.collapsed : el.clientWidth < 560, expressions: spec.list !== false}); c._zb3 = true;
+      const gg = () => { if (c) return; c = make(flat ? 'graph' : 'g3', el, {inline: true, lockViewport: !!spec.lock, expressions: spec.list !== false, expressionsCollapsed: spec.collapsed != null ? !!spec.collapsed : el.clientWidth < 560, state}); c._zb3 = !flat; if (!state) setGraph(c, spec, 'b', !flat); inline.set(el, c); };
+      const on = () => { if (eng !== 'desmos') return gg(); if (c) return; c = make('g3', el, {keypad: false, settingsMenu: false, expressionsCollapsed: spec.collapsed != null ? !!spec.collapsed : el.clientWidth < 560, expressions: spec.list !== false}); c._zb3 = true;
         if (state) { try { c.setState(state); } catch(e) {} paint3(c); } else setGraph(c, spec, 'b', true); inline.set(el, c); };
       const off = () => { if (!c) return; try { state = c.getState(); c.destroy(); } catch(e) {} inline.delete(el); c = null; el.innerHTML = ''; };
       const io = new IntersectionObserver(L => { if (!el.isConnected) { io.disconnect(); return off(); } L[L.length - 1].isIntersecting ? on() : off(); }, {rootMargin: '250px'});
@@ -178,7 +235,7 @@ const Dz = (() => {
     async remove(){ await DB.del('desmos'); await DB.del('desmosOwn'); loading = null; },
     looksRight, saved: () => DB.get('desmos'),
     /* what the server says about this person: drop the account's copy when it's off, and the copies the website gave everyone before 2.21.0 */
-    async tidy(may){ if (!may.desmos) await DB.del('desmosSite'); if (ONWEB && !may.admin && !(await DB.get('desmosOwn'))) await DB.del('desmos'); },
+    async tidy(may){ if (may.desmos || may.admin) nope = {}; if (!may.desmos) await DB.del('desmosSite'); if (ONWEB && !may.admin && !(await DB.get('desmosOwn'))) await DB.del('desmos'); },
     async status(){ if (document.getElementById('zb-desmos-gz') && document.getElementById('zb-desmos-gz').textContent.trim().length > 100) return 'built in'; return (await own()) ? 'saved' : (await site()) ? 'account' : 'none'; }
   };
   return api;
@@ -227,12 +284,12 @@ function plotToDesmos(b){
 function desmosBlock(b, three){
   const w = document.createElement('div'); w.className = 'dzb';
   const list = (b.expressions || []).map(e => typeof e === 'string' ? e : e.latex).filter(Boolean);
-  w.innerHTML = `<div class="hd"><b>${inline(b.title || (three ? 'See it in Desmos 3D' : 'Graph it in Desmos'))}</b><span class="spacer"></span><button class="btn sm ghost" data-dz="big">⤢ Open in the big ${three ? '3D ' : ''}graph</button></div>
-    <div class="dz-in" style="height:${Math.max(240, Math.min(640, b.height || (three ? 440 : 380)))}px"><div class="dz-off"><p class="small muted">Desmos isn't ${ONWEB ? 'on for you here' : 'set up on this device yet'}, so here's what this graph plots:</p><ul class="mono small">${list.map(l => `<li>${texHtml(esc(three ? Dz.latex3(l) : l))}</li>`).join('')}</ul>${ONWEB ? '' : '<a class="btn sm" href="#/settings/desmos">Set up Desmos (takes a minute)</a>'}</div></div>
+  w.innerHTML = `<div class="hd"><b>${inline(Dz.word(b.title || (three ? '3D graph' : 'Graph')))}</b><span class="spacer"></span><button class="btn sm ghost" data-dz="big">⤢ Open in the big ${three ? '3D ' : ''}graph</button></div>
+    <div class="dz-in" style="height:${Math.max(240, Math.min(640, b.height || (three ? 440 : 380)))}px"><div class="dz-off"><p class="small muted">The graph needs internet${ONWEB ? '' : ' the first time, or your own Desmos copy'}. Here's what it plots:</p><ul class="mono small">${list.map(l => `<li>${texHtml(esc(three ? Dz.latex3(l) : l))}</li>`).join('')}</ul>${ONWEB ? '' : '<a class="btn sm" href="#/settings/desmos">Set up Desmos (takes a minute)</a>'}</div></div>
     ${b.caption ? `<div class="small muted md" style="margin-top:8px">${md(b.caption)}</div>` : ''}`;
   const box = $('.dz-in', w);
-  Dz.load().then(ok => { if (!ok) return;
-    if (three && !Dz.has3d()) { $('.dz-off p', box).textContent = NO3D + ' Here is what this graph plots:'; const a = $('.dz-off a', box); if (a) a.remove(); return; }
+  Dz.pick().then(ok => { if (!ok) return;
+    if (ok === 'desmos' && three && !Dz.has3d()) { $('.dz-off p', box).textContent = NO3D + ' Here is what this graph plots:'; const a = $('.dz-off a', box); if (a) a.remove(); return; }
     box.innerHTML = ''; const el = document.createElement('div'); el.className = 'dz-live'; box.appendChild(el); three ? Dz.inline3(el, b) : Dz.inline(el, b); });
   w.addEventListener('click', e => { if (e.target.closest('[data-dz=big]')) Dz.show(b, three); });
   return w;
@@ -240,26 +297,19 @@ function desmosBlock(b, three){
 const NO3D = "The Desmos copy on this device can't draw in 3D. Desmos switches 3D on for each key, so this key may not have it.";
 /* a "Visualize in Desmos" button for any block or question that carries desmos:{expressions,bounds} */
 function desmosButton(spec, label){
-  const bt = document.createElement('button'); bt.className = 'btn sm dzbtn'; bt.textContent = label || '📈 Visualize in Desmos';
+  const bt = document.createElement('button'); bt.className = 'btn sm dzbtn'; bt.textContent = Dz.word(label || '📈 Visualize in Desmos');
   bt.onclick = () => Dz.show(spec); return bt;
 }
 
-/* why there's no calculator, for someone with an account or on the website */
-const dzWhy = () => (!Cloud.uid() ? '<p>Sign in first. Desmos is only for people the admin switches it on for.</p>'
-  : Dz.why() === 'empty' ? `<p>Desmos is on for you, but the calculator hasn't been put in yet.</p>${Cloud.may().admin ? '<p><a class="btn sm" href="#/admin/storage">Put it in from Admin › Storage</a></p>' : ''}`
-  : Dz.why() === 'fail' ? "<p>Couldn't get the calculator. Check your internet and open this again.</p>"
-  : "<p>Desmos isn't on for your account. The admin can switch it on for you.</p>") + '<p class="small muted">The plots and 3D scenes inside lessons still work without it.</p>';
 async function desmosPage(pb, kind, spec){
-  pb.innerHTML = '<div class="muted small">Loading Desmos…</div>';
+  pb.innerHTML = '<div class="muted small">Opening the calculator…</div>';
   const ok = await Dz.mount(pb, kind, spec);
   if (ok === true) return;
   pb.classList.remove('dz-pb');
   const name = {calc: 'Calculator', graph: 'Graph', graph3d: '3D graph'}[kind];
   if (ok === 'no3d') { pb.innerHTML = `<h2 class="pt">${name}</h2><p>${NO3D}</p><p class="small muted">The 3D scenes inside lessons don't need Desmos and still work.</p>`; return; }
-  if (ONWEB || (Cloud.uid() && Dz.why() !== 'off')) { pb.innerHTML = `<h2 class="pt">${name}</h2>${dzWhy()}`; return; }
-  pb.innerHTML = `<h2 class="pt">${name}</h2><p>This uses Desmos, and Desmos needs a free key. You add it once and the app saves an offline copy, so after that it works with no internet.</p>
-    <ol class="small"><li>Get a free key at <b>desmos.com/my-api</b>.</li><li>Open <a href="#/settings/desmos">Settings › Desmos</a>, paste it, press <b>Get offline copy</b>.</li></ol>
-    <p class="small muted">Already have the <code>calculator.js</code> file? Drop it on the Library page or load it in Settings.</p>`;
+  pb.innerHTML = `<h2 class="pt">${name}</h2><p>The graphing calculator needs internet${ONWEB ? ' the first time' : ' in this downloaded copy'}. Connect and open this again.</p>
+    ${ONWEB ? '' : '<p class="small muted">Have a Desmos copy? Load it in <a href="#/settings/desmos">Settings › Desmos</a> and it works with no internet.</p>'}<p class="small muted">The plots and 3D scenes inside lessons still work.</p>`;
 }
 
 addEventListener('zb-theme', () => Dz.theme());

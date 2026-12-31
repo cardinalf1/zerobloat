@@ -15,10 +15,13 @@ export function createDesmosEngine(): CalculatorEngine {
         if (src) { const s = document.createElement('script'); s.textContent = src; document.head.appendChild(s); }
       }
       const D = api();
-      if (!D) throw new Error('The calculator could not start.');
       const box = document.createElement('div');
       box.style.cssText = 'width:100%;height:100%';
       el.appendChild(box);
+      if (!D) {
+        const own = host().calculator(box, mode, saved);
+        return { getState: () => (own.getState() ?? null) as never, resize: () => own.resize(), destroy: () => { own.destroy(); box.remove(); } };
+      }
       const calc = mode === 'graphing' ? D.GraphingCalculator(box, { border: false }) : D.ScientificCalculator(box, { border: false });
       if (saved !== null) try { calc.setState?.(saved); } catch { /* an old state is not worth failing over */ }
       return { getState: () => (calc.getState?.() ?? null) as never, resize: () => calc.resize(), destroy: () => { calc.destroy(); box.remove(); } };

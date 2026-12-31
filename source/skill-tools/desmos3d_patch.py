@@ -19,7 +19,7 @@ When the graph is the lesson, use it as a block of its own: `{ "type": "desmos3d
 - An equation without z draws a flat curve on the floor of the box. For the upright plane or surface, add `0z`: `x+y+0z=1`, `x^2+y^2+0z=4` for a cylinder.
 - Points don't show labels in 3D. Name them (`M=(1,2,3)`), give each its own colour, and say in the text which colour is which.
 - `range: 5` shows -5 to 5 every way. Different ends: `"bounds": { "x": [0, 4], "y": [0, 4], "z": [0, 8] }`. Everything important has to fit inside. `button` stays under 30 characters.
-- `scene3d` or `desmos3d`? `desmos3d` for equations the student should read, type and change. `scene3d` for missions, goals and live readouts, and for things without an equation (molecules, fields). `scene3d` also works for students with no Desmos, so never put the only explanation in a `desmos3d` graph.
+- `scene3d` or `desmos3d`? `desmos3d` for equations the student should read, type and change. `scene3d` for missions, goals and live readouts, and for things without an equation (molecules, fields). `scene3d` also works with no internet, so never put the only explanation in a `desmos3d` graph.
 - At most 8 expressions and 3 sliders, a colour for each thing the text talks about, and work out every number: a point that should lie on the plane has to satisfy it. As a block it needs a `predict` before it or an `mcq` after it, like `plot`.
 
 '''

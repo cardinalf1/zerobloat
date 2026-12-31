@@ -68,6 +68,7 @@ parts = {
     '/*RUNBOX*/': src('stepbox.js') + '\n' + src('runbox.js'), '/*SPACE3D*/': src('space3d.js'), '/*THREE*/': b64(asset('run/three.min.js.gz')),
     '/*TR*/': jsonsafe({'url': 'tr/' if web else 'https://zerobloat.cardinalsystems.org/tr/', 'engine': {'size': len(TR), 'sha': __import__('hashlib').sha256(TR).hexdigest()}, 'langs': json.load(open(asset('tr/langs.json'), encoding='utf-8'))}), '/*TRBOX*/': src('trbox.js'),
     '/*RUNPY*/': b64(asset('run/python.zbrun')) if '--run' in flags else '', '/*RUNJAVA*/': b64(asset('run/java.zbrun')) if '--run' in flags else '',
+    '/*CALCURL*/': jsonsafe('calc/' if web else 'https://zerobloat.cardinalsystems.org/calc/'),   # the graphing calculator: source/calc, with GeoGebra and MathLive added by tools/calc.py in pages.yml
     '/*WIKIURL*/': jsonsafe('wiki/' if web else 'https://zerobloat.cardinalsystems.org/wiki/'),   # packed by tools/wikipack.py, in pages.yml
     '/*SKILL*/': jsonsafe(open(asset('SKILL.md'), encoding='utf-8').read()),
     '/*FORMAT*/': jsonsafe(fmt_text),
@@ -81,6 +82,7 @@ parts = {
     '/*JS*/': js,
     '/*BUNDLED*/': jsonsafe(bundled),
 }
+CALC = ['index.html', 'calc.css', 'lang.js', 'engine.js', 'view.js', 'calc.js']
 html = src('index.html')
 # one pass, so text inside one part can never be mistaken for another placeholder
 import re
@@ -93,12 +95,14 @@ if web:
           "connect-src 'self' data: blob: https://rtohgtwswxurjtdwarqy.supabase.co https://*.wikipedia.org https://*.wikimedia.org; object-src 'none'; base-uri 'none'; form-action 'none'"
     html = html.replace('<html lang="en">', '<html lang="en" data-web="1">', 1).replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="%s"><link rel="manifest" href="app.webmanifest">' % CSP, 1)
     ver = hashlib.sha256(html.encode()).hexdigest()[:12]
-    open(os.path.join(web, 'sw.js'), 'w').write(open(os.path.join(here, 'web', 'sw.js')).read().replace('__VER__', ver))
+    open(os.path.join(web, 'sw.js'), 'w').write(open(os.path.join(here, 'web', 'sw.js')).read().replace('__VER__', ver).replace('__CALC__', hashlib.sha256(b''.join(open(os.path.join(here, 'calc', f), 'rb').read() for f in CALC) + open(os.path.join(here, 'tools', 'calc.py'), 'rb').read()).hexdigest()[:12]))
     for f in ('app.webmanifest', 'icon.svg'): shutil.copy(os.path.join(here, 'web', f), web)
     shutil.copy(asset('wordnet.zbdict'), os.path.join(web, 'dict.zbdict'))
     os.makedirs(os.path.join(web, 'run'), exist_ok=True)
     for k in RUN: shutil.copy(asset('run/%s.zbrun' % k), os.path.join(web, 'run'))   # the Python libraries go in run/lib: tools/libs.py, in pages.yml
     os.makedirs(os.path.join(web, 'tr'), exist_ok=True); shutil.copy(asset('tr/engine.zbrun'), os.path.join(web, 'tr'))   # the languages go beside it: tools/langs.py, in pages.yml
+    os.makedirs(os.path.join(web, 'calc'), exist_ok=True)   # the graphing calculator's own files; tools/calc.py puts GeoGebra and MathLive beside them, in pages.yml
+    for f in CALC: shutil.copy(os.path.join(here, 'calc', f), os.path.join(web, 'calc'))
     open(os.path.join(web, '.nojekyll'), 'w').close()
 open(out, 'w', encoding='utf-8').write(html)
 if desmos_path: print('WARNING: this file has Desmos built in. Keep it private.')

@@ -33,6 +33,13 @@ jobs:
           path: _langs
           key: langs-${{ hashFiles('source/assets/tr/langs.json') }}
       - run: python3 source/tools/langs.py _langs && cp _langs/* _site/tr/
+      # the graphing calculator's engine (GeoGebra) and maths typing (MathLive): downloaded from npm and checked against source/tools/calc.py
+      - uses: actions/cache@v4
+        with:
+          path: _calc
+          key: calc-${{ hashFiles('source/tools/calc.py') }}
+      - run: test -f _calc/ggb/deployggb.js || python3 source/tools/calc.py _calc
+      - run: cp -r _calc/* _site/calc/
       # Simple English Wikipedia without pictures: Kiwix's newest file, repacked by source/tools/wikipack.py. About 1 GB to download, so it is kept between builds.
       # If Kiwix can't be reached, the last pack is used; with none at all the build stops and the old site stays up.
       - run: python3 -m pip install --quiet zstandard==0.25.0 lxml==6.0.2

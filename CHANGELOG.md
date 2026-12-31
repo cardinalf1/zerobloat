@@ -7,7 +7,18 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.23.0
+## 2.24.0
+- zeroBloat makes modules itself (Raghav). The last step of Make a module now has three ways, each with who it's for, what you need, how good it gets, its limit and its steps: your own AI by copying a prompt, zeroBloat's own maker, and the Module Maker app in Google AI Studio. There's a short paragraph to read, and clicking the word in it goes on.
+- zeroBloat's maker writes in front of you, up to 10 chapters at once, and each lesson can be opened when it's finished. It carries on with the page closed, waits when the day's AI limit is used up and goes on after the reset. A second model works out every answer again.
+- The admin adds one key for each AI company in Admin > AI (Google, Anthropic, OpenAI, Groq or another), and each job goes to the best model. Anyone can add a key of their own, for their own modules only, with steps for a free Google one.
+- Limits: chapters a day for one person, for accounts in their first week and for everyone, another limit for one person on their page, a part of each free model's day that is kept back, and a monthly limit for keys that pay. Admin > AI shows who used what today and has a stop button.
+- The AI Studio app opens beside zeroBloat, which shows what to press one step at a time, copies your choices and takes the finished file.
+- Any board, class, subject or exam, special instructions, another language, and a step for all your files: PDF, photos, Word, PowerPoint and text.
+- Sixteen teaching styles, from General explanation to caveman, or write your own. The style goes into every prompt, the one for Claude included, and zeroBloat's maker checks for it. Every style starts a lesson with something interesting, has no filler and keeps to the syllabus. Only Explorer mode goes beyond it, on screens at the end that are labelled and don't count towards the lesson.
+- Admin > People: tick "Under 18" for a person or a class, and only the companies you allow are used for them.
+- New: `supabase/functions/maker`, `source/examples/maker_test.js`, `maker_rules_test.py`.
+
+## 2.23.0 (PR 37, 32410fd)
 - Wikipedia without Wikipedia (Raghav). The Wikipedia tab now reads zeroBloat's own copy of Simple English Wikipedia, served from the same address as the site, so it works where wikipedia.org is blocked. Every article is there with its text, tables, maths and references, but no pictures.
 - wikipedia.org is contacted only while the new **Full Wikipedia** switch is on. It starts off, it's at the bottom of the tab, and it brings back the English one with pictures.
 - Search in our copy goes by title and other names for the same thing ("Also called"), not by words inside articles.

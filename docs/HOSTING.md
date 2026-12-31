@@ -35,6 +35,20 @@ Off until an admin turns it on, and students can never use it.
 
 Google counts its limits per project, so two keys only add up if they come from two different Google projects. Read [Google's Gemini API terms](https://ai.google.dev/gemini-api/terms) before turning it on; they say who an app using Gemini can be for. On Google's free plan, people at Google may read what's sent; the paid plan doesn't use it.
 
+## Making modules (optional)
+
+Off until an admin turns it on in **Admin > AI > Making modules here**.
+
+1. Add a key for each AI company you want to use. Keys are checked with the company, encrypted in Supabase Vault and never shown again. This is separate from the marking keys above. If both come from the same Google project they share its limits, which is what the kept-back part of the day is for.
+2. Set the limits and tick **Everyone can make modules here**.
+
+- **Limits, all checked on the server.** 3 chapters a day for a person, 1 for an account in its first week, 12 for everyone together. An Explorer chapter counts as two. A module that fails after sending requests still counts, and each module has a ceiling of 60 requests plus 50 a chapter over its whole life. One module at a time for a person, three people at once, five in line. Change one person's limit on their page in **Admin > People**.
+- **Free keys:** modules use at most 80% of each model's day. The database counts the request before it's sent, so requests at the same moment can't go over. **Keys that pay** have a limit in dollars a month, and the most a request could cost is set aside first.
+- **People's own keys** are used only for their own modules and don't count towards these limits. One key for each company, and keys of one company are never added together.
+- **The AI Studio app:** the link is a setting on the same page. zeroBloat leaves `fullscreenApplet` out of it so that AI Studio's own bar, with Remix, stays in view.
+
+A module is a row in `private.maker_runs`, written by the `maker` function in turns of at most 150 seconds. The open page starts the next turn, and a job in the database does it once a minute when the page is closed. Files people add are deleted once they've been read. Deploy `supabase/functions/maker` with `verify_jwt` off, like `ai`: it checks the sign-in itself. New models go in `MODELS` in `providers.ts`, teaching styles in `styles.js`, which the app and the prompts share.
+
 ## How it works
 
 - **The account is the real copy.** Progress, modules, banks, theme, custom themes and settings are saved to Supabase. The device keeps a copy per account in IndexedDB so the site works offline, and signing out clears it (with a warning if something hasn't been saved yet).
@@ -72,4 +86,4 @@ Check what India's DPDP Act asks for before opening sign-ups widely. The app doe
 
 ## Tests
 
-`source/examples/cloud_test.js` covers sign-up, two-device sync, settings, banks, SAT access, approvals, the console, suspending, hostile modules and going offline. `source/examples/classes_test.js` runs a class from the first code to the parents' report, and `classes_stats_test.js` checks the Analytics tab on a made-up class whose figures are known, and `classes_rules_test.py` checks straight against Postgres who can read and change what. `exams_test.js` and `exams_rules_test.py` do the same for exams and AI, with a made-up AI service. They need a stand-in for Supabase and never touch the live project.
+`source/examples/cloud_test.js` covers sign-up, two-device sync, settings, banks, SAT access, approvals, the console, suspending, hostile modules and going offline. `source/examples/classes_test.js` runs a class from the first code to the parents' report, and `classes_stats_test.js` checks the Analytics tab on a made-up class whose figures are known, and `classes_rules_test.py` checks straight against Postgres who can read and change what. `exams_test.js` and `exams_rules_test.py` do the same for exams and AI, with a made-up AI service. `maker_test.js` makes modules with made-up AI companies, and `maker_rules_test.py` checks the limits and that no key gets out. They need a stand-in for Supabase and never touch the live project.

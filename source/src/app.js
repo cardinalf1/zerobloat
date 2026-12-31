@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.23.0';
+const APP_VERSION = '2.24.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1055,8 +1055,8 @@ async function boot(){
   if (canPick) zimFromHandle(false).then(f => f && connectZim(f)).catch(() => {});
   window.addEventListener('hashchange', route);
   route();
-  Cloud.start();
-  window.__zb = {modules: () => modules, progress: () => P, md, importText, importFile, gloss: () => GLOSS, smartSearch, loadDict, dictLookup, Wiki, connectZim, Cloud, safeModule, Cls, Tr, openPanel};
+  Promise.resolve(Cloud.start()).then(mhStart).catch(() => {});
+  window.__zb = {modules: () => modules, progress: () => P, md, importText, importFile, gloss: () => GLOSS, smartSearch, loadDict, dictLookup, Wiki, connectZim, Cloud, safeModule, Cls, Tr, openPanel, mk: {STYLES, MK, mkPrompt, mkEasyPrompt}};
 }
 boot();
 })();

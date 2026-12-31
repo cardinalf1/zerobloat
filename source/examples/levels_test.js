@@ -60,7 +60,7 @@ const B = mod('hist-one', 'Nationalism', [{unit: '1. Nationalism', marks: 20, te
 
   // the prompt: levels explained, and the unit names already in use
   await go('#/make'); const next = () => p.click('[data-mk=next]'), pick = (k, v) => p.click(`[data-pick="${k}"][data-v="${v}"]`);
-  await pick('board', 'ISC'); await pick('cls', 'XII'); await p.fill('[data-f=subject]', 'History'); await next(); await next(); await next(); await next(); await next(); await pick('ai', 'claude');
+  const readIt = async () => { const w = await p.$('[data-mk=word]'); return w ? w.click() : next(); }; await p.fill('[data-f=subject]', 'History'); await p.fill('[data-f=board]', 'ISC'); await p.fill('[data-f=cls]', 'XII'); for (let i = 0; i < 4; i++) await next(); await pick('how', 'ext'); await readIt(); await pick('ai', 'claude');
   await p.waitForSelector('#mk-prompt', {state: 'attached'}); const pr = await p.inputValue('#mk-prompt');
   ok('the prompt explains the levels', /## Levels\nEvery subject has four levels/.test(pr) && /### The levels/.test(pr) && !/"submodules":/.test(pr));
   ok('and passes on the unit names in use', pr.includes('"Unit 3: The Second World War"') && !pr.includes('"Map work"'));

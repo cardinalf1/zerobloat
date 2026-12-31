@@ -192,9 +192,10 @@ function basisBlock(b, ctx){
   });
   return w;
 }
+const isBeyond = t => String(t || '').toLowerCase().startsWith(BEYOND.slice(0, -1).toLowerCase());
 function screenHead(b, n){
   const d = document.createElement('div'); d.className = 'scrh';
-  d.innerHTML = `<span class="mono">${String(n).padStart(2, '0')}</span> ${inline(b.title || '')}`;
+  d.innerHTML = `<span class="mono">${String(n).padStart(2, '0')}</span> ${isBeyond(b.title) ? `<span class="pill" title="Not in your exam. You can skip it.">Beyond the syllabus</span> ${inline(b.title.slice(BEYOND.length))}` : inline(b.title || '')}`;
   return d;
 }
 
@@ -228,15 +229,15 @@ function renderScreens(art, blocks, keyBase, onLast){
   const nav = document.createElement('div'); nav.className = 'snav';
   nav.innerHTML = `<button class="btn" data-s="-1">◂ Back</button><span class="small muted" data-n></span><button class="btn pri" data-s="1">Next ▸</button>`;
   art.appendChild(nav);
-  let at = 0, seen = new Set();
+  let at = 0, seen = new Set(), bey = scr.findIndex(s => isBeyond(s.title)), last = bey > 0 ? bey - 1 : panes.length - 1;   // extra screens at the end don't count towards the lesson
   function upd(){
     panes.forEach((p, i) => p.hidden = i !== at);
     $$('button', dots).forEach((d, i) => { d.classList.toggle('on', i === at); d.classList.toggle('seen', seen.has(i)); });
     $('[data-n]', nav).textContent = `${at + 1} / ${panes.length}`;
     $('[data-s="-1"]', nav).disabled = at === 0;
     const locked = panes[at]._gates.some(g => g.hidden), nx = $('[data-s="1"]', nav);
-    nx.hidden = at === panes.length - 1; nx.disabled = locked; nx.textContent = locked ? 'Call it first ▸' : 'Next ▸';
-    if (at === panes.length - 1 && !locked) onLast(); else onLast(true);
+    nx.hidden = at === panes.length - 1; nx.disabled = locked; nx.textContent = locked ? 'Call it first ▸' : at === bey - 1 ? 'Go beyond ▸' : 'Next ▸';
+    if (at >= last && !locked) onLast(); else onLast(true);
   }
   function go(i){ at = Math.max(0, Math.min(panes.length - 1, i)); seen.add(at); $$('[data-timed]', panes[at]).forEach(lxStart); upd(); art.scrollIntoView({block: 'start'}); window.scrollTo(0, 0); }
   nav.addEventListener('click', e => { const s = e.target.closest('[data-s]'); if (s && !s.disabled) go(at + +s.dataset.s); });

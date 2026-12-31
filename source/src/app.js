@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.24.0';
+const APP_VERSION = '2.25.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -731,7 +731,7 @@ function runSession(m, items, label, opts = {}){
       <div class="row" style="margin-top:12px" id="sub"><button class="btn pri" data-c="sure">Submit · sure <span class="kbd">↵</span></button><button class="btn" data-c="unsure">Submit · unsure</button><button class="btn ghost" data-c="guess">Guess</button></div>`;
     else body = `<textarea id="ans" placeholder="Write or outline your answer (optional), then reveal and mark yourself. Honestly. No “close enough”."></textarea>
       <div class="row" style="margin-top:12px" id="sub"><button class="btn pri" data-c="sure">Reveal · I know this</button><button class="btn" data-c="unsure">Reveal · unsure</button><button class="btn ghost" data-c="guess">Reveal · no idea</button></div>`;
-    app().innerHTML = `<div class="qwrap${q.passage ? ' split' : ''}"><div class="qhead"><span>${esc(c.title)}</span><div class="qprog bar"><i style="width:${pct(i+skip,items.length+skip)}%"></i></div><span>${i+1+skip} / ${items.length+skip}</span><span id="clk" class="mono">${clock(0)}</span>${math ? '<button class="btn sm ghost" data-x="calc" title="Desmos">Calculator</button><button class="btn sm ghost" data-x="ref">Reference</button>' : ''}${opts.work ? '' : `<button class="btn sm ghost" data-x="flag" title="Flag for later">${flagged?'⚑ Flagged':'⚐ Flag'}</button>`}<button class="btn sm ghost" data-x="end">${opts.work ? 'Save and stop' : 'End'}</button></div>
+    app().innerHTML = `<div class="qwrap${q.passage ? ' split' : ''}"><div class="qhead"><span>${esc(c.title)}</span><div class="qprog bar"><i style="width:${pct(i+skip,items.length+skip)}%"></i></div><span>${i+1+skip} / ${items.length+skip}</span><span id="clk" class="mono">${clock(0)}</span>${math ? '<button class="btn sm ghost" data-x="calc" title="Calculator">Calculator</button><button class="btn sm ghost" data-x="ref">Reference</button>' : ''}${opts.work ? '' : `<button class="btn sm ghost" data-x="flag" title="Flag for later">${flagged?'⚑ Flagged':'⚐ Flag'}</button>`}<button class="btn sm ghost" data-x="end">${opts.work ? 'Save and stop' : 'End'}</button></div>
       <div class="row small" style="margin-bottom:8px">${q.marks?`<span class="pill">${q.marks} mark${q.marks>1?'s':''}</span>`:''}${lvPill(q)}<span class="pill">${kind === 'numerical' && q.accepted ? 'grid-in' : esc(kind)}</span>${q.source?`<span class="pill ${isPYQ(q)?'acc':''}">${esc(q.source)}</span>`:''}</div>
       ${q.passage ? `<div class="qcols"><div class="qpass md">${qfmt(q, q.passage)}</div><div>` : ''}<div class="stem md">${qfmt(q, q.stem)}</div>${q.blocks ? '<div id="qb"></div>' : ''}<div id="qbody">${body}</div><div id="fb"></div>${q.passage ? '</div></div>' : ''}</div>`;
     window.scrollTo(0, 0);

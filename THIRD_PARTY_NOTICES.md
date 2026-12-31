@@ -33,6 +33,11 @@ Because the full build links libzim (GPL-3.0), the built `zeroBloat.html` is dis
 
 WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved. WordNet is a registered trademark of Princeton University.
 
+The website also hosts the two parts of its graphing calculator that are not in this repository, downloaded and checked by `source/tools/calc.py`:
+
+- GeoGebra Math Apps Bundle 5.4.916.2, © International GeoGebra Institute, https://www.geogebra.org. Free for non-commercial use, with credit, under https://www.geogebra.org/license. The files are unchanged, apart from leaving out texts in other languages. It runs as a separate program in a frame of its own and is not covered by this repository's GPL. zeroBloat is not affiliated with or endorsed by GeoGebra. GeoGebra® is a registered trademark of International GeoGebra Institute.
+- MathLive 0.112.1 by Arno Gourdol, https://github.com/arnog/mathlive, MIT, `licenses/MIT-MathLive.txt`.
+
 The website also hosts a copy of Simple English Wikipedia, made from Kiwix's edition without pictures (https://download.kiwix.org/zim/wikipedia/) by `source/tools/wikipack.py`, which removes styles, navigation boxes and page furniture. The text is by Wikipedia's contributors under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Every article in the app links to its original, where the authors are listed.
 
 Offline Wikipedia (`.zim`) files are not part of this repository. You load your own; their articles are licensed by their authors (usually CC BY-SA).

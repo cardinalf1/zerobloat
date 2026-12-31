@@ -1,0 +1,33 @@
+# Tests the graphing calculator, with the real GeoGebra files the site gets, in real browsers.
+name: Graphing calculator
+on:
+  pull_request:
+    paths: ['source/calc/**', 'source/src/desmos.js', 'source/web/**', 'source/tools/calc.py', 'source/build.py', 'source/examples/calc_test.js', '.github/workflows/calc.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: calc-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  calc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python3 source/build.py --web _site
+      - uses: actions/cache@v4
+        with:
+          path: _calc
+          key: calc-${{ hashFiles('source/tools/calc.py') }}
+      - run: test -f _calc/ggb/deployggb.js || python3 source/tools/calc.py _calc
+      - run: cp -r _calc/* _site/calc/
+      - run: npm install --no-save --prefix source/examples playwright@1.63.0 && npx --prefix source/examples playwright install --with-deps ${{ matrix.browser }}
+      - run: LIBGL_ALWAYS_SOFTWARE=1 BROWSER=${{ matrix.browser }} timeout 300 xvfb-run -a -s '-screen 0 1400x1100x24' node source/examples/calc_test.js "$PWD/_site"

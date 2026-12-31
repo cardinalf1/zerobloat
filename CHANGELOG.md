@@ -7,7 +7,7 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.24.0
+## 2.25.0
 - zeroBloat makes modules itself (Raghav). The last step of Make a module now has three ways, each with who it's for, what you need, how good it gets, its limit and its steps: your own AI by copying a prompt, zeroBloat's own maker, and the Module Maker app in Google AI Studio. There's a short paragraph to read, and clicking the word in it goes on.
 - zeroBloat's maker writes in front of you, up to 10 chapters at once, and each lesson can be opened when it's finished. It carries on with the page closed, waits when the day's AI limit is used up and goes on after the reset. A second model works out every answer again.
 - The admin adds one key for each AI company in Admin > AI (Google, Anthropic, OpenAI, Groq or another), and each job goes to the best model. Anyone can add a key of their own, for their own modules only, with steps for a free Google one.
@@ -17,6 +17,16 @@ The app shows its version at the bottom of the home page and writes it into ever
 - Sixteen teaching styles, from General explanation to caveman, or write your own. The style goes into every prompt, the one for Claude included, and zeroBloat's maker checks for it. Every style starts a lesson with something interesting, has no filler and keeps to the syllabus. Only Explorer mode goes beyond it, on screens at the end that are labelled and don't count towards the lesson.
 - Admin > People: tick "Under 18" for a person or a class, and only the companies you allow are used for them.
 - New: `supabase/functions/maker`, `source/examples/maker_test.js`, `maker_rules_test.py`.
+
+## 2.24.0 (PR 38, 652de1d)
+- A graphing calculator for everyone (Raghav). Graph, 3D graph and Calculator now work for every account and signed out, not only for people with Desmos. People the admin switches Desmos on for still get Desmos.
+- It works the way Desmos does: type maths, get sliders for the letters, tables, regressions, lists, `{x>0}` limits, polar and parametric curves, inequalities, derivatives, integrals and sums, statistics, points you can drag, and tap a curve for its zeros, turning points and crossings. There's a keypad, undo, folders, notes, colours, and it follows your theme.
+- Lesson graphs, the graph buttons under plots and questions, drills and SAT test mode all draw with it. For people without Desmos those buttons say "graph" instead of Desmos. Typing "desmos", "geogebra" or "graph" in the / menu opens it.
+- The list, keypad and maths are zeroBloat's own (`source/calc/`). GeoGebra draws the graph and is credited on it. It's served from the site, so nothing contacts geogebra.org or desmos.com. After its first use on the website it works with no internet; a downloaded copy of the app needs internet for it.
+- Not in it: Desmos actions, shading inside polar curves, solid 3D inequalities, the t distribution, `with`, and Desmos geometry.
+- What you graphed in the panel is still there after closing the app.
+- Popup panels no longer have square bottom corners over a rounded frame.
+- New: `source/tools/calc.py` fetches GeoGebra and MathLive for the site, and `source/examples/calc_test.js` runs in three browsers as the "Graphing calculator" check.
 
 ## 2.23.0 (PR 37, 32410fd)
 - Wikipedia without Wikipedia (Raghav). The Wikipedia tab now reads zeroBloat's own copy of Simple English Wikipedia, served from the same address as the site, so it works where wikipedia.org is blocked. Every article is there with its text, tables, maths and references, but no pictures.

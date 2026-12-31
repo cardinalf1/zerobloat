@@ -255,7 +255,7 @@ zeroBloat has Desmos built in: a full graphing calculator and a scientific calcu
 - Single-letter slider names (`a`, `k`) or subscripts (`P_1`). Desmos treats `ab` as `a*b`.
 - Same learning rules as `plot`: a `predict` before it (or an `mcq` after), one idea per graph, labels on the graph.
 - Any `plot` block also gets an "Open in Desmos" button automatically, and any `plot` or question can carry `"desmos": { "expressions": [...], "bounds": {...} }` to choose exactly what that button (or, for a question, the graph under the solution) shows.
-- Desmos needs each student to add their own free key once (Settings > Desmos). Until then the block shows its expressions as a list and a set-up button, so the lesson must still make sense without it: never put the only explanation inside the graph.
+- Everyone sees these graphs. Some students have Desmos and the rest get zeroBloat's own graphing calculator, which reads the same expressions, so don't write "click the Desmos button" in the text. It has no Desmos actions (`a -> a+1`), polar shading (`r < 2`), `with`, or Desmos geometry, so leave those out. With no internet a downloaded copy may only list the expressions: never put the only explanation inside the graph.
 
 **Buttons: "Run it live" and "See it in 3D" (app 2.5+)**
 Any block and any question can carry `live` (the fields of a `run` block) or `view3d` (the fields of a `scene3d` block), or both. The app adds a button under it that opens the code or the scene right there. On a question the buttons appear after answering, next to the solution. `"button"` changes the words on it (keep it under 30 characters).
@@ -301,7 +301,7 @@ When the graph is the lesson, use it as a block of its own: `{ "type": "desmos3d
 - An equation without z draws a flat curve on the floor of the box. For the upright plane or surface, add `0z`: `x+y+0z=1`, `x^2+y^2+0z=4` for a cylinder.
 - Points don't show labels in 3D. Name them (`M=(1,2,3)`), give each its own colour, and say in the text which colour is which.
 - `range: 5` shows -5 to 5 every way. Different ends: `"bounds": { "x": [0, 4], "y": [0, 4], "z": [0, 8] }`. Everything important has to fit inside. `button` stays under 30 characters.
-- `scene3d` or `desmos3d`? `desmos3d` for equations the student should read, type and change. `scene3d` for missions, goals and live readouts, and for things without an equation (molecules, fields). `scene3d` also works for students with no Desmos, so never put the only explanation in a `desmos3d` graph.
+- `scene3d` or `desmos3d`? `desmos3d` for equations the student should read, type and change. `scene3d` for missions, goals and live readouts, and for things without an equation (molecules, fields). `scene3d` also works with no internet, so never put the only explanation in a `desmos3d` graph.
 - At most 8 expressions and 3 sliders, a colour for each thing the text talks about, and work out every number: a point that should lie on the plane has to satisfy it. As a block it needs a `predict` before it or an `mcq` after it, like `plot`.
 
 **Stepping through code: `trace` (app 2.20+)**

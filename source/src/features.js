@@ -135,10 +135,10 @@ function openPanel(tab, arg, opts){
   renderPanel(p); placePanel(p);
   return p;
 }
-/* the Desmos button in the top bar: bring a graph panel forward, or open one */
+/* the graph button in the top bar: bring a graph panel forward, or open one */
 function openGraph(spec, three){
   const tab = three ? 'graph3d' : 'graph';
-  if (locked(tab)) return toast('Desmos is off until you finish. The graph under the answer still works.');
+  if (locked(tab)) return toast('The calculator is off until you finish. The graph under the answer still works.');
   const g = openPanels().find(p => p._tab === tab);
   if (g) { front(g); if (spec) { g._arg = spec; renderPanel(g); } return g; }
   return openPanel(tab, spec, {fresh: true});
@@ -317,12 +317,17 @@ function searchPage(pb, initial){
     if (filter) res = res.filter(r => r.type === filter);
     const groups = {}; res.forEach(r => (groups[r.type] = groups[r.type] || []).push(r));
     flat = []; let h = '';
-    // maths first: a sum gets its answer, an equation gets a Desmos button
+    // maths first: a sum gets its answer, an equation gets a button that plots it
     if (/[+\-*/^%!(×÷=]|\b(sqrt|sin|cos|tan|log|ln|pi|of)\b|π/i.test(q) && !filter) {
       const cv = QC.evaluate(q);
       if (cv != null) { flat.push({href: 'calc:' + QC.fmt(cv)}); h += `<div class="sgrp">Calculator</div><a class="sres qcalc" data-i="${flat.length-1}"><b>= ${esc(QC.fmt(cv))}</b><div class="small muted">${esc(q)} · Enter copies the answer</div></a>`; }
-      else { const l3 = QC.plottable3(q), lt = l3 ? null : QC.plottable(q); if (l3) { flat.push({href: 'plot3:' + l3}); h += `<div class="sgrp">Desmos</div><a class="sres qplot" data-i="${flat.length-1}"><b>◈ Plot it in Desmos 3D</b><div class="small muted mono">${esc(q)}</div></a>`; } if (lt) { flat.push({href: 'plot:' + lt}); h += `<div class="sgrp">Desmos</div><a class="sres qplot" data-i="${flat.length-1}"><b>📈 Plot it in Desmos</b><div class="small muted mono">${esc(q)}</div></a>`; } }
+      else { const l3 = QC.plottable3(q), lt = l3 ? null : QC.plottable(q); if (l3) { flat.push({href: 'plot3:' + l3}); h += `<div class="sgrp">${esc(Dz.word('Desmos')).replace(/^g/, 'G')}</div><a class="sres qplot" data-i="${flat.length-1}"><b>◈ ${esc(Dz.word('Plot it in Desmos 3D'))}</b><div class="small muted mono">${esc(q)}</div></a>`; } if (lt) { flat.push({href: 'plot:' + lt}); h += `<div class="sgrp">${esc(Dz.word('Desmos')).replace(/^g/, 'G')}</div><a class="sres qplot" data-i="${flat.length-1}"><b>📈 ${esc(Dz.word('Plot it in Desmos'))}</b><div class="small muted mono">${esc(q)}</div></a>`; } }
     }
+    // "desmos", "geogebra", "graph" or "calculator" opens the calculator, whichever one this person has
+    const cw = q.trim().toLowerCase(); if (!filter && cw.length > 2 && ['desmos', 'geogebra', 'graphing calculator', 'graph', 'calculator', '3d graph', 'graph 3d', 'desmos 3d', 'geogebra 3d', 'scientific calculator'].some(w => w.startsWith(cw))) {
+      const D = Dz.named() ? 'Desmos ' : '', T = [['graph', `📈 ${D ? 'Desmos graph' : 'Graphing calculator'}`, 'Plot equations, sliders, tables and fits'], ['graph3d', `◈ ${D}3D graph`, 'Planes, surfaces and vectors'], ['calc', `🧮 ${D ? 'Desmos scientific' : 'Scientific'} calculator`, 'Sums, powers, trigonometry']];
+      if (/^(calc|sci)/.test(cw)) T.unshift(T.pop()); if (/3/.test(cw)) T.unshift(T.splice(1, 1)[0]);
+      h += '<div class="sgrp">Calculator</div>' + T.map(([k, n, d]) => { flat.push({href: 'open:' + k}); return `<a class="sres qplot" data-i="${flat.length-1}"><b>${esc(n)}</b><div class="small muted">${d}</div></a>`; }).join(''); }
     // quick answers: dictionary + wikipedia
     const dw = q.split(/\s+/).length <= 2 && DICT ? dictLookup(q) : null;
     if (dw && !filter) { flat.push({href: 'dict:' + dw.word}); h += `<div class="sgrp">Dictionary</div><a class="sres" data-i="${flat.length-1}"><b>${esc(dw.word)}</b> <span class="dim">${esc(dw.senses[0].pos)}</span><div class="small muted">${esc(dw.senses[0].def)}</div></a>`; }
@@ -338,6 +343,7 @@ function searchPage(pb, initial){
     const r = flat[i]; if (!r) return; const q = inp.value.trim();
     prefs.history = [q, ...prefs.history.filter(x => x !== q)].slice(0, 15); savePrefs();
     if (r.href.startsWith('calc:')) { const v = r.href.slice(5); (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => toast('Copied ' + v), () => toast('= ' + v)); return; }
+    if (r.href.startsWith('open:')) return r.href === 'open:calc' ? openPanel('calc', null, {fresh: true}) : openGraph(null, r.href === 'open:graph3d');
     if (r.href.startsWith('plot3:')) return Dz.plot3(r.href.slice(6));
     if (r.href.startsWith('plot:')) return Dz.plot(r.href.slice(5));
     if (r.href.startsWith('term:')) return openPanel('term', +r.href.slice(5));

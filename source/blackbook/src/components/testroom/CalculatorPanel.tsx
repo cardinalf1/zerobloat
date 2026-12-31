@@ -315,7 +315,7 @@ export function CalculatorPanel({
       <div className="relative flex-1 overflow-hidden bg-black">
         {engine === null ? (
           <div className="flex h-full flex-col justify-center p-4 text-xs font-mono text-zinc-400 space-y-2">
-            <p>No calculator is set up. To use the Desmos calculator, open Settings in zeroBloat, then Desmos.</p>
+            <p>The calculator needs internet in this copy of zeroBloat.</p>
             <p>Until then, use your own calculator. Nothing else in the test changes.</p>
           </div>
         ) : (

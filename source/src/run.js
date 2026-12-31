@@ -253,7 +253,7 @@ function extraButtons(o, ctx){
   if (o && o.live && typeof o.live === 'object') L.push([o.live.button || '▶ Run it live', () => runBlock(o.live, ctx && ctx.k ? {k: ctx.k + ':live'} : ctx)]);
   if (o && o.trace && typeof o.trace === 'object' && !Array.isArray(o.trace)) L.push([o.trace.button || '⏯ Step through it', () => runBlock(o.trace, ctx && ctx.k ? {k: ctx.k + ':trace'} : ctx, 'step')]);
   if (o && o.view3d && typeof o.view3d === 'object') L.push([o.view3d.button || '◈ See it in 3D', () => sceneBlock(o.view3d)]);
-  if (o && o.desmos3d && typeof o.desmos3d === 'object' && Array.isArray(o.desmos3d.expressions)) L.push([o.desmos3d.button || '◈ Visualize in Desmos 3D', () => desmosBlock(o.desmos3d, true)]);
+  if (o && o.desmos3d && typeof o.desmos3d === 'object' && Array.isArray(o.desmos3d.expressions)) L.push([Dz.word(o.desmos3d.button || '◈ Visualize in Desmos 3D'), () => desmosBlock(o.desmos3d, true)]);
   if (!L.length) return null;
   const d = document.createElement('div'); d.className = 'xtra'; d.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }); const row = document.createElement('div'); row.className = 'row'; d.appendChild(row);
   L.forEach(([label, make]) => {

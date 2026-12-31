@@ -7,7 +7,11 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.26.0
+## 2.26.1
+- Sliders keep their ends while they move. Dragging or playing one past 5 used to double its limits again and again, into the billions. Dragging a point made of sliders did the same.
+- A slider's ends now change only when you type a number they don't reach, or set them yourself.
+
+## 2.26.0 (PR 40, dc40f5c)
 - Finds the syllabus and papers (Raghav). In the Files step of Make a module, one button searches the web, opens the PDFs and shows what it found. You choose what goes in.
 - Every PDF is checked, found or dropped in: board, subject, class, exam year, marks, format, words such as "guess paper", and whether another website has the same text. It says "From the board's own website", "Matches another copy", "Looks right, one source" or "Doubtful", with the reasons and the link. Doubtful papers stay out unless you tick them, and their questions don't get an exam year unless you say the paper is real.
 - Takes out the AI Studio app (Raghav): the choice, its guide and its setting in Admin. The two ways left are your own AI and zeroBloat's maker.

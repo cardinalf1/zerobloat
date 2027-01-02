@@ -7,7 +7,12 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.27.0
+## 2.27.1
+- Make it works with big files. Saving a syllabus PDF of a few MB could take longer than the 8 seconds the database gives a request, so it was cancelled and nothing started. It now gets 60 seconds.
+- The button says "Sending your files…" while it works and can't be pressed twice, and a bar moves while the plan is being made.
+- New: migration `20270102070000_maker_big_files.sql`.
+
+## 2.27.0 (PR 42, 2c784fe)
 - Instant results for tests (Raghav). The New work page now asks when students see their score and the answers: as soon as they hand in, when everyone's time is up (as before), or when you send them. It can be changed later under Edit.
 - With "as soon as they hand in", each student gets their own result straight away, and someone still writing sees nothing. Written answers still wait for the teacher. Exams still go back only when you send them.
 - The result page has "How you did": right, wrong and blank, each topic, time on right and wrong answers, the question that took longest, wrong answers given too fast, and changed answers. The list shows your pick next to the right answer, and one button opens everything you missed.

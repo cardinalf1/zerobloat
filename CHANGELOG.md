@@ -12,6 +12,7 @@ The app shows its version at the bottom of the home page and writes it into ever
 - Make a module has three steps instead of five: what you're studying, your syllabus and files, and make it. The teaching style, special instructions, number of questions, language and exam date are folded away in the last step, and everything in them can stay as it is. After you press Make it, the steps are ready for the next module.
 - Flashcards and clickable terms come into the module while it's being made. Before, they only came at the very end.
 - The meaning of a term is the meaning: a joke an AI put in front of it, and short forms it made up, such as "sys" for system, are left out. This also works for modules you already have.
+- When a model takes too long, the next best one gets the job. An interactive that's too slow twice is left out, so the questions and the finished module no longer wait for it.
 
 ## 2.27.1 (PR 43, 086be7e)
 - Make it works with big files. Saving a syllabus PDF of a few MB could take longer than the 8 seconds the database gives a request, so it was cancelled and nothing started. It now gets 60 seconds.

@@ -56,7 +56,7 @@ export class Pool {
   save(of: string): Known[] { return this.m.filter(m => m.of === of).map(m => ({ id: m.id, ...(m.dead > Date.now() && !m.off ? { dead: m.dead } : {}), ...(m.cap ? { cap: m.cap } : {}), ...(m.as !== m.id ? { as: m.as } : {}) })).filter(x => Object.keys(x).length > 1); }
   /** Sends one request to the best model for the role, and moves to the next when it is full, busy, too small or missing. */
   async ask(role: Role, q: Omit<Req, "max">, signal: AbortSignal): Promise<Reply & { model: string }> {
-    const k = this.scale, light = LIGHT.includes(role), first = this.pick[light ? "light" : role], best = first ? [first, ...BEST[role]] : BEST[role], r = { ...q, max: MAX[role] }, need = tokens(r), no = new Set<string>();
+    const k = this.scale, light = LIGHT.includes(role), first = this.pick[light ? "light" : role], all = (first ? [first, ...BEST[role]] : BEST[role]).filter(x => this.m.some(m => m.id === x && m.dead <= Date.now())), past = all.length ? (q.slow || 0) % all.length : 0, best = [...all.slice(past), ...all.slice(0, past)], r = { ...q, max: MAX[role] }, need = tokens(r), no = new Set<string>();
     for (let turn = 0; turn < 20; turn++) {
       const can = this.m.filter(m => !no.has(m.id) && canRead(m, r) && (!m.fit || need + 1500 < m.fit)), main = can.filter(m => m.id === first || m.tier === "both" || (m.tier === "lite") === light), alive = (l: typeof can) => l.filter(m => m.dead <= Date.now());
       const list = alive(main).length ? alive(main) : light ? alive(can) : [];
@@ -255,7 +255,8 @@ export async function run(p: Project, pool: Pool, o: { parallel: number; signal:
       const left = js.filter(j => j.state === "running"); left.forEach(j => { j.state = "todo"; });
       if (e instanceof Later) later = later ? Math.min(later, e.at) : e.at;
       else if (e instanceof Paused) { paused = e; left.forEach(j => held.add(j.id)); } // the light models can go on without the strong ones
-      else if (e instanceof GenError && e.kind === "slow" && left.every(j => (j.slow = (j.slow || 0) + 1) < 4)) { /* fewer at once next time */ }
+      else if (e instanceof GenError && e.kind === "slow" && left.every(j => (j.slow = (j.slow || 0) + 1) < (j.kind === "widget" ? 2 : 4))) { /* fewer at once next time, and another model */ }
+      else if (e instanceof GenError && e.kind === "slow" && js[0].kind === "widget") left.forEach(j => { j.state = "failed"; j.problems = ["The AI took too long, so the lesson goes without it."]; });   // an extra: the questions don't wait for it
       else if (e instanceof Halt || stop.signal.aborted || (e instanceof GenError && ["missing", "busy"].includes(e.kind))) { if (!fatal && !stop.signal.aborted) fatal = e; }
       else left.forEach(j => { j.tries++; j.state = j.tries >= 3 ? "failed" : "todo"; j.problems = [String(e?.message || e)]; });
     }).then(async () => { live.delete(js); await o.onChange(); }));
@@ -326,7 +327,7 @@ New questions have "@source Original" and never a year. No question comes twice.
 For ${n > 1 ? "each lesson" : "it"}, send exactly three items: a @screen with one short line that gives the mission ("Drag supply until the price is 40"), a @predict that asks what will happen, with 3 options and reasons, then the @interactive with one complete piece of HTML.
 The HTML: plain elements, one <style> and one <script>, under 300 lines. Nothing from the internet, no libraries, no alert, no localStorage. It fills the width, works from 320 px wide and is at most 420 px tall. Works with mouse, touch and keyboard: use <input type="range"> and <button>, or SVG with pointer events. Use only these colours, because the app changes theme: var(--text), var(--muted), var(--line), var(--card), var(--acc), var(--ok), var(--bad) and var(--c1) to var(--c5). No page background. Labels sit on the picture. Show the numbers changing next to it, and say so when the mission is done. Every id the script uses must exist. No line of the code may start with @ and a word, except @media.\n\n${FORMAT}\n@screen What does the price do?\nThe mission, in one line.\n@predict Supply falls. What happens to the price?\n[x] It rises => Why.\n[ ] It falls => Why.\n[ ] Nothing => Why.\n@interactive Move the supply curve\n<style>...</style>\n<div id="app"></div>\n<script>...</script>\n@end`;
     }
-    const r = await pool.ask(kind, { system: sys, level: todo.some(j => j.slow) ? "low" : "medium", ids: todo.map(j => j.id), prompt: task + (again ? `\n\nThe last try had this problem, so avoid it: ${again}` : "") }, signal);
+    const r = await pool.ask(kind, { system: sys, level: todo.some(j => j.slow) ? "low" : "medium", slow: todo[0].slow, ids: todo.map(j => j.id), prompt: task + (again ? `\n\nThe last try had this problem, so avoid it: ${again}` : "") }, signal);
     st[LIGHT.includes(kind) ? "lite" : "strong"]++; const got = pieces(r.text, n), lens: number[] = [];
     todo.forEach((j, i) => { let t = clean(got[i], allowed.get(j)); if (kind === "lesson") t = beyond(t, st0.extra); if (r.finish === "STOP" && t && !/^@end\s*$/m.test(t)) t += "\n@end"; j.draft = { ...j.draft, text: t || "@end", model: r.model, mend: 0 }; lens.push(t.split(/\s+/).length); });
     if (r.finish === "BLOCKED") todo.forEach(j => { j.draft!.why = "It was blocked. Write everything in your own words."; });
@@ -455,7 +456,7 @@ async function checkAnswers(p: Project, j: Job, pool: Pool, signal: AbortSignal)
     const all = asks(p, j.c); d.all = all.length;
     while (d.at < all.length) {
       const set = all.slice(d.at, d.at + (j.slow ? 15 : 40));
-      const r = await pool.ask("check", { system: "You are a careful examiner. Solve each question yourself.", level: j.slow ? "low" : "medium", ids: [j.id], schema, prompt: `${about(p, c)}\n\nAnswer every question. working is one short line. answer is only the option's letter, or only the number. If no option is right, or more than one is, answer "?".\n\n${set.map((a, i) => `${i + 1}. ${a.stem}${a.o.length ? "\n" + a.o.map((x, k) => `${"ABCDEFGH"[k]}) ${x.text}`).join("\n") : " (answer with a number)"}`).join("\n\n")}` }, signal);
+      const r = await pool.ask("check", { system: "You are a careful examiner. Solve each question yourself.", level: j.slow ? "low" : "medium", slow: j.slow, ids: [j.id], schema, prompt: `${about(p, c)}\n\nAnswer every question. working is one short line. answer is only the option's letter, or only the number. If no option is right, or more than one is, answer "?".\n\n${set.map((a, i) => `${i + 1}. ${a.stem}${a.o.length ? "\n" + a.o.map((x, k) => `${"ABCDEFGH"[k]}) ${x.text}`).join("\n") : " (answer with a number)"}`).join("\n\n")}` }, signal);
       p.stat!.lite++; const got = new Map<number, { answer: string; working: string }>(parse(r.text).answers.map((x: { n: number; answer: string; working: string }) => [Number(x.n), x])); j.model = r.model;
       set.forEach((a, i) => { const g = got.get(i + 1); if (!g || !same(a, g.answer)) wrong.push({ id: a.j.id, from: a.t.from, upto: a.upto, k: a.t.k, stem: line(a.stem).slice(0, 90), key: a.key, said: g ? `${g.answer} (${g.working})` : "nothing" }); });
       d.at += set.length; d.bad = wrong.length;

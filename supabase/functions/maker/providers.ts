@@ -4,7 +4,7 @@
 export type Kind = "minute" | "day" | "missing" | "key" | "busy" | "bad" | "slow" | "big" | "money" | "off" | "share"; // off: our own database said no, so nothing is learned about the key. share: the same, for one model until tomorrow
 export class GenError extends Error { constructor(public kind: Kind, public waitMs = 0, message = "", public limit = 0) { super(message || kind); } }
 export type File = { mime: string; data: string };
-export type Req = { system: string; prompt: string; files?: File[]; schema?: unknown; level?: "low" | "medium" | "high"; max: number; ids?: string[] }; // ids: the jobs this request writes, for the person watching
+export type Req = { system: string; prompt: string; files?: File[]; schema?: unknown; level?: "low" | "medium" | "high"; max: number; ids?: string[]; slow?: number }; // slow: how often this took too long, so the next best model gets it. ids: the jobs this request writes, for the person watching
 export type Reply = { text: string; finish: "STOP" | "CUT" | "BLOCKED"; usage: [number, number] };
 export type Provider = "google" | "anthropic" | "openai" | "groq" | "other";
 /** write: lessons, questions, interactives, plans. lite: checks and small repairs. both: good and cheap enough for either. rpd: requests a day on a free key. fit: the most tokens one request may have. */

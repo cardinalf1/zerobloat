@@ -7,6 +7,12 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
+## 2.29.0
+- Every module shows how long it takes (Raghav), in your library, on the subject page, in Settings and on the marketplace, plus how much is left once you've started. Chapters and lessons show theirs too.
+- The AI that writes a module decides the minutes for each lesson. The copied prompts, zeroBloat's own maker and the module skill all ask for it (`minutes` in JSON, `@minutes` in zeroBloat text).
+- A lesson without a believable number gets an estimate from its words, checks and interactives, so older modules have a time as well. Hover over a time to see which kind it is. Cards and questions are extra.
+- New: `source/src/times.js`, migration `20270102080000_module_minutes.sql`, test `times_test.js`.
+
 ## 2.28.0
 - **Being made**: one page lists every module that's being made, with live progress, what's being written right now, what's in line and what needs you. A button at the top of zeroBloat shows how many there are on every page, and the same list sits above the steps of Make a module. Each module's own page has its own address, so going back and coming back works.
 - Make a module has three steps instead of five: what you're studying, your syllabus and files, and make it. The teaching style, special instructions, number of questions, language and exam date are folded away in the last step, and everything in them can stay as it is. After you press Make it, the steps are ready for the next module.

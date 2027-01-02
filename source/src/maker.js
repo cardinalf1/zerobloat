@@ -141,6 +141,7 @@ const EASY_FORMAT = `Every part starts with the @module line, then @chapter. A l
 @module MODULE_LINE
 @chapter Laws of Returns
 @lesson Why does extra labour stop helping?
+@minutes 9
 @covers exact words copied from this chapter's syllabus
 @screen What happens when you keep hiring cooks?
 60 to 110 words of teaching: a real situation first, then the idea.
@@ -272,7 +273,7 @@ function mkEasyPrompt(a){
   L.push('', '# The rules', '0. ' + NOBS, '1. **Only the syllabus.** Teach what the official syllabus for this exact board, class and year lists, and stop where its wording stops ("meaning only", "in brief"). No extra or "good to know" parts' + (S0.extra ? ', except the screens rule 6 describes' : '') + '. Every lesson has a @covers line copied word for word from the chapter\'s @syllabus. If I asked for something the syllabus does not list, tell me instead of writing it.',
     '2. **Be right.** Definitions, laws and model answers use exam wording. Work out every answer twice. If you are not sure of a fact, leave it out.',
     '3. **Honest sources.** @source names a real paper only if you can see that question in a file I attached or a page you opened. Every other question is "Original". Never guess a year.',
-    '4. **Make me think.** One idea per screen. Use the items that fit the lesson, not all of them. Every option gets its own reason after =>. ' + (S0.screens === 1 ? `A lesson has 1 to 4 screens, at least ${S0.checks} checks` : 'A lesson has 3 to 6 screens, a @predict before any @plot, at least one more check') + ` (@mcq, @cloze, @faded, @sort or @chain), and ${S0.w[0]} to ${S0.w[1]} words.`,
+    '4. **Make me think.** One idea per screen. Use the items that fit the lesson, not all of them. Every option gets its own reason after =>. ' + (S0.screens === 1 ? `A lesson has 1 to 4 screens, at least ${S0.checks} checks` : 'A lesson has 3 to 6 screens, a @predict before any @plot, at least one more check') + ` (@mcq, @cloze, @faded, @sort or @chain), and ${S0.w[0]} to ${S0.w[1]} words. Under each @lesson, @minutes is your own estimate of how long a student needs for that lesson: reading it slowly once, answering its checks and playing with what is in it. Decide it for each lesson, and write only the number.`,
     '5. **Questions like the real paper.** Mix multiple choice, numbers and written answers, from easy to hard, with no repeats. Put the right option in a different place each time.');
   L.push('6. **How to teach.** ' + styleText(a.style, a.ownStyle));
   L.push('', '# My documents');

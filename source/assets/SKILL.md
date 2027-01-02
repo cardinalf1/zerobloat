@@ -153,13 +153,14 @@ The app groups every module with the same `board` + `class` + `subject` into one
   "unit": "Unit 3: Production",
   "syllabus": "markdown: this chapter's syllabus text, verbatim",
   "marks": 6, "priority": "high",
-  "lessons": [ { "id": "returns-to-a-factor", "title": "Returns to a factor", "covers": ["exact words from the chapter syllabus"], "blocks": [ BLOCK ] } ],
+  "lessons": [ { "id": "returns-to-a-factor", "title": "Returns to a factor", "covers": ["exact words from the chapter syllabus"], "minutes": 9, "blocks": [ BLOCK ] } ],
   "mug": [ { "q": "State the Law of Variable Proportions", "a": "markdown answer, exam wording" } ],
   "questions": [ QUESTION ]
 }
 ```
 - `unit` (required) is the unit this chapter belongs to, copied exactly from the `unit` name in the top-level `syllabus`.
 - `lessons` are in reading order, each short and focused. `covers` is the syllabus wording the lesson teaches, copied from the chapter's `syllabus` (rule zero). Every lesson has at least one thing to play with (`interactive`, `plot` or `steps`) and at least one check (`predict`, `mcq`, `cloze`, `faded`, `sort` or `chain`).
+- `minutes` (app 2.29+) on each lesson is your own estimate of how long a student needs for it: reading it slowly once, answering its checks and playing with its interactives. Decide it for each lesson after writing it, as a whole number. Most lessons take 5 to 15, and harder ideas take longer. Leave out the time for cards and questions. The app adds the lessons up and shows the total next to the module. Without it, the app makes its own rougher estimate.
 - `mug` ("mug ts up") is the rote list: every definition, law statement, formula, list of features or assumptions, and diagram label the exam wants word for word. The app turns it into flashcards.
 
 ### Blocks
@@ -420,6 +421,7 @@ for c in m['chapters']:
     for s in c.get('lessons') or c.get('submodules') or []:
         if s['id'] in sids: err.append(c['id'] + ': duplicate lesson id ' + s['id'])
         sids.add(s['id'])
+        if not isinstance(s.get('minutes'), (int, float)) or not 1 <= s['minutes'] <= 180: err.append(s['id'] + ': minutes should be how long the lesson takes, as a number')
         cov = s.get('covers') or []
         if not cov: err.append(s['id'] + ': no covers, so which syllabus words does this lesson teach?')
         for w in [cov] if isinstance(cov, str) else cov:

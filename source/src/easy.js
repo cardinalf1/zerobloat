@@ -122,7 +122,7 @@ function shapeModule(d, base){
 }
 
 /* ---- zeroBloat text ---- */
-const EZ = new Set(('module units unit paper about priority chapter syllabus marks planned lesson covers screen text def trap rule tip note exam table steps predict mcq check why cloze faded sort chain anatomy basis plot desmos desmos3d ' +
+const EZ = new Set(('module units unit paper about priority chapter syllabus marks planned lesson minutes covers screen text def trap rule tip note exam table steps predict mcq check why cloze faded sort chain anatomy basis plot desmos desmos3d ' +
   'interactive run trace tests solution json card term q question answer source tags end').split(' '));
 const ezLine = /^\s*(?:[-*]\s+)?(?:\*\*)?\\?@([A-Za-z]+(?:3[dD])?)\b(?:\*\*)?:?[ \t]*(.*)$/;
 const ezOpt = /^\s*(?:[-*]\s+)?\\?\[\s*([xX✓✔*]?)\s*\\?\]\s*(.*)$/;
@@ -173,6 +173,7 @@ function parseEasy(text, base){
     if (k === 'planned') { if (needCh()) (ch._plan = ch._plan || []).push(...[arg, ...rows(t)].map(x => ezTitle(x.replace(/^(?:[-*]|\d+[.)])\s+/, ''))).filter(Boolean)); continue; }
     if (k === 'marks') { const n = parseFloat(arg); if (!isNaN(n)) { if (q) q.marks = n; else if (needCh() && !les) ch.marks = n; } continue; }
     if (k === 'lesson') { if (!needCh()) { say(`lesson “${arg}” has no “@chapter” line above it, so I left it out.`); les = q = last = null; continue; } const title = ezTitle(arg); les = {id: ezId(title), title, blocks: []}; ch.lessons.push(les); q = last = null; where = `Lesson “${title}”`; continue; }
+    if (k === 'minutes') { const n = minsOf(arg); if (les && n) les.minutes = n; continue; }
     if (k === 'covers') { if (les) les.covers = full(t).split(/\s+\|\s+|\n+/).map(x => x.replace(/^[-*]\s+|^["“]|["”]$/g, '').trim()).filter(Boolean); continue; }
     if (k === 'why' || (k === 'solution' && !(last && last.type === 'run'))) { const x = full(t); if (q) q.solution = [q.solution, x].filter(Boolean).join('\n\n'); else if (last) last[last.type === 'predict' ? 'reveal' : last.type === 'chain' ? 'feedback' : 'solution'] = x; continue; }
     if (k === 'card') { if (!needCh()) { say('a card has no “@chapter” line above it, so I left it out.'); continue; } q = last = les = null; const a = t.body.join('\n').trim(); if (arg && a) ch.mug.push({q: arg, a}); else say(`card “${arg}” needs its answer on the lines under it.`); continue; }

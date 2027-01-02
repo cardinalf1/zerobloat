@@ -7,7 +7,13 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.26.1
+## 2.27.0
+- Instant results for tests (Raghav). The New work page now asks when students see their score and the answers: as soon as they hand in, when everyone's time is up (as before), or when you send them. It can be changed later under Edit.
+- With "as soon as they hand in", each student gets their own result straight away, and someone still writing sees nothing. Written answers still wait for the teacher. Exams still go back only when you send them.
+- The result page has "How you did": right, wrong and blank, each topic, time on right and wrong answers, the question that took longest, wrong answers given too fast, and changed answers. The list shows your pick next to the right answer, and one button opens everything you missed.
+- New: migration `20270102060000_instant_results.sql`, test `instant_test.js`.
+
+## 2.26.1 (PR 41, d01d16f)
 - Sliders keep their ends while they move. Dragging or playing one past 5 used to double its limits again and again, into the billions. Dragging a point made of sliders did the same.
 - A slider's ends now change only when you type a number they don't reach, or set them yourself.
 

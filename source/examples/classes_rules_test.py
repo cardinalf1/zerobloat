@@ -80,6 +80,22 @@ call('teach', 'class_except', p_assignment=T, p_user=ID['ben'], p_retry=True); r
 call('teach', 'class_assignment_edit', p_assignment=T, p={'released': True}); r = call('ann', 'work_open', p_assignment=T); ok(r['mode'] == 'review' and r['items'][0]['q']['answer'] == 2 and r['class_avg'] is None, 'released: answers and score show, and no class average for a handful of people')
 no('nobody can start it after that', lambda: call('eve', 'work_open', p_assignment=T, p_start=True), 'already out')
 no('a student can\'t release it', lambda: call('ann', 'class_assignment_edit', p_assignment=T, p={'released': True}), 'teachers')
+# instant results: out for one person the moment they hand in, and for nobody else
+IN = call('teach', 'class_assign', p_class=C, p={'kind': 'test', 'title': 'Instant', 'items': [mcq, grid, short], 'due_at': due, 'limit_min': 10, 'instant': True})
+seen = lambda who: [w for w in call(who, 'my_classes')['classes'][0]['work'] if w['id'] == IN][0]
+r = call('ann', 'work_open', p_assignment=IN); ok(r['mode'] == 'ready' and r['instant'] and 'items' not in r, 'instant: the start page says so and shows no questions')
+for w in ['ann', 'ben']: r = call(w, 'work_open', p_assignment=IN, p_start=True); s = json.dumps(r['items']); ok(r['mode'] == 'do' and not any(k in s for k in ['"answer"', 'solution', 'accepted']), f'instant: {w} starts with no answers in it', s)
+r = call('ann', 'work_save', p_assignment=IN, p_try=1, p_answers={'0': {'r': 2, 't': 5000}, '1': {'r': '9'}, '2': {'r': 'written'}}); ok(r['mode'] == 'do' and 'scores' not in r and 'items' not in r, 'instant: saving gives nothing away', r)
+r = call('ann', 'work_save', p_assignment=IN, p_try=1, p_done=True); ok(r['mode'] == 'review' and r['items'][0]['q']['answer'] == 2 and r['scores'] == {'0': 1, '1': 0} and r['pending'] == 1 and r['instant'] and not r['closed'], 'instant: handing in brings back the score and the answers, with the written one still to mark', r)
+x = seen('ann'); ok(x['released'] and x['pct'] == 50 and any(p['id'] == IN for p in call('ann', 'my_progress')), 'instant: it counts on her dashboard straight away', x)
+x = seen('ben'); r = call('ben', 'work_open', p_assignment=IN); ok(not x['released'] and x['pct'] is None and r['mode'] == 'do' and '"answer"' not in json.dumps(r) and all(p['id'] != IN for p in call('ben', 'my_progress')), 'instant: someone still writing sees nothing', (x, r))
+no('instant: nobody who saw the answers goes back in', lambda: call('teach', 'exam_more', p_assignment=IN, p_minutes=5, p_user=ID['ann'], p_back=True), 'already out')
+ok(call('eve', 'work_open', p_assignment=IN, p_start=True)['mode'] == 'do', 'instant: others can still start')
+ok([a['instant'] for a in call('teach', 'class_open', p_class=C)['assignments'] if a['id'] == IN] == [True] and call('teach', 'exam_desk', p_assignment=IN)['instant'], 'instant: the teacher sees the setting')
+call('teach', 'class_assignment_edit', p_assignment=IN, p={'instant': False}); ok(call('ann', 'work_open', p_assignment=IN)['mode'] == 'wait', 'instant: switched off, it waits like any test')
+no('instant: a student can\'t switch it on', lambda: call('ben', 'class_assignment_edit', p_assignment=IN, p={'instant': True}), 'teachers')
+call('teach', 'class_assignment_edit', p_assignment=HW, p={'instant': True}); ok(q(f"select instant from private.assignments where id='{HW}'") == 'f', 'instant: only for tests')
+call('teach', 'class_assignment_edit', p_assignment=IN, p={'delete': True})
 T2 = call('teach', 'class_assign', p_class=C, p={'kind': 'test', 'title': 'Later', 'items': [mcq], 'opens_at': q("select now()+interval '1 hour'"), 'due_at': due}); no('a test can\'t be opened early', lambda: call('ann', 'work_open', p_assignment=T2, p_start=True), "isn't open yet")
 # the full SAT bank
 cb = I(kind='mcq', options=['a', 'b'], answer=0); cb['q']['id'] = 'cb-1'; cb['mid'] = 'sat-digital'

@@ -9,10 +9,10 @@ let bad = 0; const ok = (n, v, info = '') => { console.log((v ? 'ok   ' : 'FAIL 
   const next = () => p.click('[data-mk=next]'), pick = (k, v) => p.click(`[data-pick="${k}"][data-v="${v}"]`);
   const read = async () => { const w = await p.$('[data-mk=word]'); return w ? w.click() : next(); };
   await p.fill('[data-f=subject]', 'History'); await p.fill('[data-f=board]', 'ISC'); await p.fill('[data-f=cls]', 'XII'); await p.fill('[data-f=chapters]', 'The Second World War'); await next();
-  await p.click('[data-more=files] summary'); for (const m of ['syllabus', 'papers']) await p.check(`[data-mat=${m}]`); await next(); ok('sixteen styles and one of your own', await p.$$eval('[data-pick=style]', b => b.length) === 17);
-  await p.click('[data-more=depth] summary'); await p.fill('[data-f=extra]', 'use football'); await pick('goal', 'top'); await p.fill('[data-f=weak]', 'dates');
+  await p.click('[data-more=files] summary'); for (const m of ['syllabus', 'papers']) await p.check(`[data-mat=${m}]`); await next(); ok('sixteen styles and one of your own', await p.$$eval('[data-pick=style]', b => b.length) === 17); await next();
+  await p.fill('[data-f=extra]', 'use football'); await p.click('[data-more=depth] summary'); await pick('goal', 'top'); await p.fill('[data-f=weak]', 'dates');
   const prompt = async ai => { await pick('ai', ai); await p.waitForSelector('#mk-prompt', {state: 'attached'}); return p.inputValue('#mk-prompt'); };
-  await pick('how', 'ext'); await read();
+  await next(); await pick('how', 'ext'); await read();
   const one = await prompt('claude'), rule = one.indexOf('## Only the syllabus'), at = one.indexOf('### Rule zero');
   ok('the prompt has the rule near the top', rule > 0 && rule < one.indexOf('## Research first'), rule);
   ok('the instructions inside it have rule zero before the numbered rules', at > rule && at < one.indexOf('1. **If it can be a curve'), at);

@@ -7,7 +7,11 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.29.1
+## 2.30.0
+- Make a module has its five steps back, each option in plain sight again: what you're studying, your files, the teaching style, details, and who writes it. The "Being made" button, page and live progress stay.
+- The page of a module being made no longer swallows a click or loses the keyboard's place when it refreshes, and "Being made" shows up by itself after signing in or coming back online.
+
+## 2.29.1 (PR 46, b502c65)
 - Clickable terms stay in their own subject. Before, a term from any module was linked in every lesson, so a Maths lesson could link to Chemistry.
 - Symbols and very short made-up forms are never linked. "A" for Helmholtz free energy used to match the ordinary word "a".
 - The same term in two subjects keeps both meanings, and search says which subject each one is from.

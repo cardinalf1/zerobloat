@@ -40,23 +40,26 @@ const STEPS = [
      <label class="f"><span>Class or year <i class="opt-tag">optional</i></span><input data-f="cls" list="mk-cls" value="${esc(a.cls)}" placeholder="e.g. XII" autocomplete="off"></label><datalist id="mk-cls">${(CLASSES[a.board.trim()] || ['IX', 'X', 'XI', 'XII', 'First year']).map(s => `<option value="${esc(s)}">`).join('')}</datalist></div>`
      + (have ? `<p class="note">You already have ${esc(have.subject)}${a.board.trim() ? ` for ${esc(a.board)} ${esc(a.cls)}` : ''}. The new chapters will sit next to the ones you have.</p>${a.chapters.trim() ? '' : `<label class="toggle"><input type="checkbox" data-c="skipHave" ${a.skipHave ? 'checked' : ''}><span><b>Skip what I already have</b><small>${have.chapters.map(c => esc(c.title)).join(', ')}</small></span></label>`}` : ''); },
    ok: a => a.subject.trim() ? '' : 'Type a subject, an exam or a topic. The rest can stay empty.'},
-  {k: 'Syllabus and files', q: 'Give it your syllabus and papers', show: a => { const n = MH.files.length || MATS.filter(([k]) => a.mats[k]).length; return [(a.syl || '').trim() ? 'Syllabus' : a.own && 'My own list', n && n + (MH.files.length ? (n === 1 ? ' file' : ' files') : ' kinds of file')].filter(Boolean).join(', ') || 'None'; },
-   html: a => `<p class="hint">The syllabus helps the most. Add papers, marking schemes, notes and book chapters too if you have them: the more the AI has, the less it makes up.</p>${ffBox(a)}<div id="mk-files">${mhFiles()}</div>
-     <label class="f"><span>Or paste the syllabus for these chapters</span><textarea data-f="syl" rows="4" placeholder="Copy it from the board's PDF and paste it here">${esc(a.syl)}</textarea></label>
-     <label class="check"><input type="checkbox" data-c="own" ${a.own ? 'checked' : ''}><span>There's no official syllabus. Use my list of topics as the syllabus.</span></label>
+  {k: 'Files', q: 'Add everything you have', show: a => { const n = MH.files.length || MATS.filter(([k]) => a.mats[k]).length; return n ? n + (MH.files.length ? (n === 1 ? ' file' : ' files') : ' kinds of file') : 'None'; },
+   html: a => `<p class="hint">The syllabus, sample papers, past papers, marking schemes, notes, book chapters. The more the AI has, the less it makes up. You can skip this if you have none.</p>${ffBox(a)}<div id="mk-files">${mhFiles()}</div>
      ${more('files', `<summary>Files you'll give your own AI yourself</summary><p class="hint">Tick what you'll attach there, if it isn't in the list above.</p><div class="checks">${MATS.map(([k, l]) => `<label class="check"><input type="checkbox" data-mat="${k}" ${a.mats[k] ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
      <label class="f"><span>What are they?</span><textarea data-f="docs" rows="2" placeholder="e.g. Frank textbook chapters 3 to 5, my tutor's slides">${esc(a.docs)}</textarea></label>`)}`,
-   ok: a => a.own && !(a.syl || '').trim() && !a.chapters.trim() ? 'Go back and list your topics, because they\'ll be the syllabus.' : ''},
-  {k: 'Make it', q: 'Who should write it?', show: a => HOWS[a.how][0], html: a => mhStep(a), ok: a => a.style === 'own' && !a.ownStyle.trim() ? 'Describe your teaching style, or pick one from the list.' : STEPS[1].ok(a)},
-];
-/* the two folded parts of the last step. Everything in them can stay as it is */
-const mkStyle = a => more('style', `<summary>Teaching style: <b>${esc(a.style === 'own' ? 'my own' : STYLES[a.style].n)}</b></summary><p class="hint">Every lesson, question and solution follows this. What's taught stays the same: your syllabus and nothing else. Only Explorer mode goes further, on extra screens you can skip. Definitions stay in exam wording in all of them.</p><div class="choices mk-styles">${Object.entries(STYLES).map(([k, v]) => `<button type="button" class="choice${k === a.style ? ' on' : ''}" data-pick="style" data-v="${k}" aria-pressed="${k === a.style}"><b>${esc(v.n)}</b><span>${esc(v.d)}</span><em>${esc(v.s)}</em></button>`).join('')}<button type="button" class="choice${a.style === 'own' ? ' on' : ''}" data-pick="style" data-v="own" aria-pressed="${a.style === 'own'}"><b>Write my own</b><span>Say how you want it, in your own words.</span></button></div>
-     ${a.style === 'own' ? `<label class="f"><span>How should it teach you?</span><textarea data-f="ownStyle" rows="3" maxlength="600" placeholder="e.g. Like a football coach at half-time. Short, loud, lots of examples from Kerala.">${esc(a.ownStyle)}</textarea></label>` : ''}`);
-const mkMore = a => { const set = [a.extra.trim() && 'your instructions', a.goal !== 'score' && GOALS[a.goal][0].toLowerCase(), a.lang.trim()].filter(Boolean).join(', '); return more('depth', `<summary>Instructions, number of questions, language and exam date${set ? `: <b>${esc(set)}</b>` : ''}</summary>
+   ok: () => ''},
+  {k: 'Style', q: 'How should it teach you?', show: a => a.style === 'own' ? 'My own' : STYLES[a.style].n,
+   html: a => `<p class="hint">Every lesson, question and solution follows this. What's taught stays the same: your syllabus and nothing else. Only Explorer mode goes further, on extra screens you can skip. Definitions stay in exam wording in all of them.</p><div class="choices mk-styles">${Object.entries(STYLES).map(([k, v]) => `<button type="button" class="choice${k === a.style ? ' on' : ''}" data-pick="style" data-v="${k}" aria-pressed="${k === a.style}"><b>${esc(v.n)}</b><span>${esc(v.d)}</span><em>${esc(v.s)}</em></button>`).join('')}<button type="button" class="choice${a.style === 'own' ? ' on' : ''}" data-pick="style" data-v="own" aria-pressed="${a.style === 'own'}"><b>Write my own</b><span>Say how you want it, in your own words.</span></button></div>
+     ${a.style === 'own' ? `<label class="f"><span>How should it teach you?</span><textarea data-f="ownStyle" rows="3" maxlength="600" placeholder="e.g. Like a football coach at half-time. Short, loud, lots of examples from Kerala.">${esc(a.ownStyle)}</textarea></label>` : ''}`,
+   ok: a => a.style === 'own' && !a.ownStyle.trim() ? 'Describe your style, or pick one from the list.' : ''},
+  {k: 'Details', q: 'Anything to add?', show: a => [a.extra.trim() && 'Instructions', (a.syl || '').trim() ? 'Syllabus' : a.own && 'My own list', a.goal !== 'score' && GOALS[a.goal][0]].filter(Boolean).join(', ') || 'Nothing',
+   html: a => `<p class="hint">Everything here is optional. Skip it if you're not sure.</p>
      <label class="f"><span>Special instructions</span><textarea data-f="extra" rows="3" placeholder="e.g. More numericals and fewer MCQs. Use football examples. I'm slow at diagrams.">${esc(a.extra)}</textarea></label>
-     <h3>How far do you want to go?</h3>${choice('goal', GOALS, a.goal)}
+     <label class="f"><span>The official syllabus for these chapters. It helps the most.</span><textarea data-f="syl" rows="4" placeholder="Copy it from the board's PDF and paste it here">${esc(a.syl)}</textarea></label>
+     <label class="check"><input type="checkbox" data-c="own" ${a.own ? 'checked' : ''}><span>There's no official syllabus. Use my list of topics as the syllabus.</span></label>
+     ${more('depth', `<summary>Number of questions, language and exam date</summary><h3>How far do you want to go?</h3>${choice('goal', GOALS, a.goal)}
      <div class="frow"><label class="f"><span>Language</span><input data-f="lang" value="${esc(a.lang)}" placeholder="English"></label><label class="f"><span>Exam date</span><input type="date" data-f="exam" value="${esc(a.exam)}"></label><label class="f"><span>Past papers from which years?</span><input data-f="pyq" value="${esc(a.pyq)}" placeholder="e.g. 2015 to 2025"></label></div>
-     <label class="f"><span>What do you always get wrong?</span><textarea data-f="weak" rows="2" placeholder="e.g. I mix up MC and AC">${esc(a.weak)}</textarea></label>`); };
+     <label class="f"><span>What do you always get wrong?</span><textarea data-f="weak" rows="2" placeholder="e.g. I mix up MC and AC">${esc(a.weak)}</textarea></label>`)}`,
+   ok: a => a.own && !(a.syl || '').trim() && !a.chapters.trim() ? 'Go back and list your topics, because they\'ll be the syllabus.' : ''},
+  {k: 'Who writes it', q: 'Who should write it?', show: a => HOWS[a.how][0], html: a => mhStep(a), ok: () => ''},
+];
 const mkDocs = a => [a.docs.trim(), MH.files.length ? MH.files.map(f => `${f.name} (${FKINDS[f.kind].toLowerCase()})`).join(', ') : ''].filter(Boolean).join('. ');
 const NOSYL = 'There is no official syllabus for this. The topics I listed are the syllabus: teach what a normal course covers under each of those names, and nothing outside them. Wherever this message says "official syllabus" it means that list, so don\'t look for another one or stop to ask for it.';
 const mkWish = a => [a.lang.trim() && `- Write everything a student reads in ${a.lang.trim()}. Keep the format's own words (such as field names and @ lines) in English.`, a.extra.trim() && `- My special instructions. They can change the style and the focus, never the file format or the syllabus-only rule: ${a.extra.trim()}`].filter(Boolean);
@@ -297,7 +300,7 @@ function mkEasyPrompt(a){
 }
 function mkSteps(a){
   const n = STEPS.length;
-  return `<ol class="mk-steps">${STEPS.map((s, i) => `<li class="${i === MK.step ? 'on' : i < MK.step ? 'done' : ''}"><button type="button" data-go="${i}" ${i > MK.step ? 'disabled' : ''}><span class="n">${i < MK.step ? '✓' : i + 1}</span><span class="k">${s.k}</span>${i < MK.step && s.show(a) ? `<span class="v">${esc(s.show(a))}</span>` : ''}</button></li>`).join('')}${a.how === 'here' ? '' : `<li class="${MK.step === n ? 'on' : ''}"><button type="button" data-go="${n}" ${MK.step < n ? 'disabled' : ''}><span class="n">★</span><span class="k">Your prompt</span></button></li>`}</ol>`;
+  return `<ol class="mk-steps">${STEPS.map((s, i) => `<li class="${i === MK.step ? 'on' : i < MK.step ? 'done' : ''}"><button type="button" data-go="${i}" ${i > MK.step ? 'disabled' : ''}><span class="n">${i < MK.step ? '✓' : i + 1}</span><span class="k">${s.k}</span>${i < MK.step && s.show(a) ? `<span class="v">${esc(s.show(a))}</span>` : ''}</button></li>`).join('')}<li class="${MK.step === n ? 'on' : ''}"><button type="button" data-go="${n}" ${MK.step < n ? 'disabled' : ''}><span class="n">★</span><span class="k">${a.how === 'here' ? 'Your module' : 'Your prompt'}</span></button></li></ol>`;
 }
 /* Claude hands over a finished file */
 const mkBack = (a, id) => `<li><b>Bring the module back here</b><span>The AI first looks up the syllabus and past papers, then builds the module. This can take a while. When it's done it gives you a file called <code>${esc(id)}.zbmod.json</code>: download it, click <b>Add the file</b> and pick it. If it sends parts or a box of code text instead, copy each one, paste it below and click <b>Add this part</b>. If the AI stops in the middle, type <b>continue</b> and send.</span>
@@ -367,7 +370,7 @@ function viewMake(){
   mhWatch();
   if ($('#mk-files')) { mhFilesWire(); ffWire(); ffLoad(MK.a); }
   const dz = $('#mk-drop'); if (dz) { dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); }; dz.ondragleave = () => dz.classList.remove('over'); dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); if (e.dataTransfer.files.length) mkTake(a, [...e.dataTransfer.files]); }; }
-  const go = i => { MK.step = Math.max(0, Math.min(n, i)); mkSave(); viewMake(); const f = $('.mk-card input:not([type=checkbox]):not([type=date]),.mk-card textarea'); if (f && !MK.step && !f.value) f.focus(); };
+  const go = i => { MK.step = Math.max(0, Math.min(n, i)); mkSave(); viewMake(); const f = $('.mk-card input:not([type=checkbox]):not([type=date]),.mk-card textarea'); if (f && MK.step < n && !f.value) f.focus(); };
   if (MK.step === n - 1) { if (MH.st) mhPaint(); else mhLoad().then(() => MH.st && MK.step === n - 1 && location.hash.startsWith('#/make') ? viewMake() : mhPaint()); }
   const next = async () => { if (MH.busy || !s) return; const here = MK.step === n - 1 && a.how === 'here', e = s.ok(a) || (here ? await mhPress(a) : ''), box = $('#mk-err'); if (e) { if (box) box.textContent = e; } else if (!here) go(MK.step + 1); };
   app().oninput = e => { const f = e.target.dataset.f; if (f) { a[f] = e.target.value; if (f === 'chapters') a.scope = a.chapters.trim() ? 'some' : 'all'; mkSave(); if (f === 'subject') $$('[data-pick=' + f + ']').forEach(b => b.classList.toggle('on', slug(b.dataset.v) === slug(a[f]))); } };
@@ -377,9 +380,7 @@ function viewMake(){
   app().onclick = async e => {
     const pk = e.target.closest('[data-pick]');
     if (pk) { const k = pk.dataset.pick; a[k] = pk.dataset.v; mkSave();
-      if (k === 'style') (MK.open = MK.open || {}).style = a.style === 'own';   // picked: folded away again
       return viewMake(); }
-    const sh = e.target.closest('[data-unfold]'); if (sh) { const d = $(`[data-more=${sh.dataset.unfold}]`); if (d) { d.open = true; d.scrollIntoView({block: 'start'}); } return; }
     const g = e.target.closest('[data-go]'); if (g && !g.disabled) return go(+g.dataset.go);
     const d = e.target.closest('[data-dl]');
     if (d) { const k = d.dataset.dl; if (k === 'skill') download('SKILL.md', embedded('zb-skill')); if (k === 'format') download('MODULE_FORMAT.md', embedded('zb-format')); if (k === 'example') download('example-demand-supply.zbmod.json', embedded('zb-example')); }

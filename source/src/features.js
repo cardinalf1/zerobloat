@@ -9,7 +9,7 @@ const locked = tab => LOCK && !(CALC_OK && CALC_TABS.some(t => t[0] === tab));
 function lock(on){ LOCK = on; document.body.classList.toggle('locked', on); if (on) closePanel('all'); const s = $('#search'); if (s) s.placeholder = on ? 'Search is off. Eyes on the question.' : 'Search anything  ( / )'; }
 
 /* ---------- glossary ---------- */
-let GLOSS = [], GLOSS_RE = null;
+let GLOSS = [];
 const stripMd = s => String(s||'').replace(/\$([^$]+)\$/g, '$1').replace(/[*_`#>|]/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
 function termFromMug(q){
   q = stripMd(q).replace(/[?:.]+$/, '');
@@ -21,31 +21,37 @@ function termFromMug(q){
 }
 function buildGlossary(){
   const seen = new Map(); GLOSS = [];
-  const add = (t, o) => { const k = t.toLowerCase(); if (t.length < 2 || seen.has(k)) return; seen.set(k, GLOSS.length); GLOSS.push({term: t, ...o}); };
+  const add = (t, o) => { const k = o.mid + '\n' + t.toLowerCase(); if (t.length < 2 || seen.has(k)) return; seen.set(k, GLOSS.length); GLOSS.push({term: t, ...o}); };
   subjects().forEach(m => {
     (m.glossary||[]).forEach(g => { const x = /(?:^|\n)\W*meaning\W*:\W*(\S[\s\S]*)/i.exec(g.md || g.def || ''), d = x && x[1].trim(), short = w => w === w.toLowerCase() && g.term.length - w.length > 2 && w.split(' ').every((p, i) => (g.term.toLowerCase().split(' ')[i] || '').startsWith(p));   // an AI sometimes puts a joke before the meaning, or makes up short forms such as "sys"
       add(g.term, {aliases: (g.aliases||[]).filter(w => !short(w)), def: d ? stripMd(d).slice(0, 220) : g.def || stripMd(g.md).slice(0, 220), md: d || g.md || g.def, mid: m.id, cid: g.chapter, sid: g.lesson}); });
     m.chapters.forEach(c => c.mug.forEach(x => { const t = termFromMug(x.q); if (t) add(t, {aliases: [], def: stripMd(x.a).split(/(?<=[.!?])\s/)[0].slice(0, 240), md: x.a, mid: m.id, cid: c.id}); }));
   });
-  const words = [];
-  GLOSS.forEach((g, i) => [g.term, ...(g.aliases||[])].forEach(w => words.push([w, i])));
-  words.sort((a, b) => b[0].length - a[0].length);
-  GLOSS_IDX = new Map(words.map(([w, i]) => [w.toLowerCase(), i]));
-  GLOSS_CASE = new Set(words.filter(([w]) => /^[A-Z0-9]{2,5}s?$/.test(w)).map(([w]) => w));
-  GLOSS_RE = words.length ? new RegExp('(?<![\\w-])(' + words.map(([w]) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\w-])', 'gi') : null;
+  GLOSS_BY = new Map(); GLOSS.forEach((g, i) => { if (!GLOSS_BY.has(g.mid)) GLOSS_BY.set(g.mid, []); GLOSS_BY.get(g.mid).push(i); });
 }
-let GLOSS_IDX = new Map(), GLOSS_CASE = new Set();
+/* each subject links only its own terms, so Chemistry stays out of a Maths lesson */
+let GLOSS_BY = new Map();
+const wordy = w => w.length > 1 && !(w.length < 4 && w === w.toLowerCase());   // for short forms. A, I or S for a quantity, and made-up ones such as "int", turn up in any sentence
+function glossOf(mid){
+  const L = GLOSS_BY.get(mid); if (!L) return null; if (L.re) return L;
+  const words = L.flatMap(i => [GLOSS[i].term, ...GLOSS[i].aliases.filter(wordy)].map(w => [w, i])).sort((a, b) => b[0].length - a[0].length);
+  L.idx = new Map(); words.forEach(([w, i]) => { const k = w.toLowerCase(); if (!L.idx.has(k) || GLOSS[i].term === w) L.idx.set(k, i); });   // a term's own name wins over another's short form
+  L.caps = new Map(words.filter(([w]) => /^[A-Z0-9]{2,5}s?$/.test(w)).map(([w]) => [w.toLowerCase(), w]));
+  L.re = new RegExp('(?<![\\w-])(' + words.map(([w]) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\w-])', 'gi');
+  return L;
+}
+const glossHere = () => { const p = /^#\/m\/([^/]+)/.exec(location.hash), m = p && modById(decodeURIComponent(p[1])); return m ? m.id : ''; };
 function linkTerms(root, skipIdx){
-  if (!GLOSS_RE || LOCK) return;
+  const S = LOCK ? null : glossOf(skipIdx != null ? GLOSS[skipIdx].mid : glossHere()); if (!S) return;
   const used = new Set(skipIdx != null ? [skipIdx] : []);
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode: n => n.parentElement.closest('a,code,pre,button,h1,.gl,.opt,iframe,svg,input,textarea,.lbl,.kick,th') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT});
   const nodes = []; while (walk.nextNode()) nodes.push(walk.currentNode);
   nodes.forEach(n => {
-    const t = n.nodeValue; GLOSS_RE.lastIndex = 0; let m, last = 0, frag = null;
-    while ((m = GLOSS_RE.exec(t))) {
-      const w = m[1]; let gi = GLOSS_IDX.get(w.toLowerCase());
+    const t = n.nodeValue; S.re.lastIndex = 0; let m, last = 0, frag = null;
+    while ((m = S.re.exec(t))) {
+      const w = m[1]; const gi = S.idx.get(w.toLowerCase());
       if (gi == null || used.has(gi)) continue;
-      const canon = [...GLOSS_CASE].find(x => x.toLowerCase() === w.toLowerCase());
+      const canon = S.caps.get(w.toLowerCase());
       if (canon && canon !== w) continue;           // MC only matches "MC", not "mc"
       used.add(gi); frag = frag || document.createDocumentFragment();
       frag.append(t.slice(last, m.index)); const a = document.createElement('a'); a.className = 'gl'; a.dataset.g = gi; a.href = 'javascript:void 0'; a.textContent = w; frag.append(a); last = m.index + w.length;
@@ -273,7 +279,7 @@ function buildIndex(){
       c.questions.forEach(q => push('Question', (q.fmt ? qPlain(q) : stripMd(q.stem)).slice(0, 90), c.title + (q.source ? ' · ' + q.source : ''), `#/m/${m.id}/practice/${c.id}`, q.fmt ? '' : stripMd(q.solution), 0));
     });
   });
-  GLOSS.forEach((g, i) => push('Term', g.term, 'Definition', 'term:' + i, g.def, 4));
+  GLOSS.forEach((g, i) => push('Term', g.term, 'Definition in ' + modTitle(modById(g.mid)), 'term:' + i, g.def, 4));
 }
 const toks = q => q.toLowerCase().split(/[^a-z0-9₹%]+/).filter(t => t.length > 1 || /\d/.test(t));
 function lev1(a, b){ if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, d = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return d + (a.length - i) + (b.length - j) <= 1; }

@@ -7,7 +7,12 @@ zeroBloat uses [semantic versioning](https://semver.org): **MAJOR.MINOR.PATCH**.
 
 The app shows its version at the bottom of the home page and writes it into every backup. Each release below names the merge commit in `main` it shipped in.
 
-## 2.29.0
+## 2.29.1
+- Clickable terms stay in their own subject. Before, a term from any module was linked in every lesson, so a Maths lesson could link to Chemistry.
+- Symbols and very short made-up forms are never linked. "A" for Helmholtz free energy used to match the ordinary word "a".
+- The same term in two subjects keeps both meanings, and search says which subject each one is from.
+
+## 2.29.0 (PR 45, 318310c)
 - Every module shows how long it takes (Raghav), in your library, on the subject page, in Settings and on the marketplace, plus how much is left once you've started. Chapters and lessons show theirs too.
 - The AI that writes a module decides the minutes for each lesson. The copied prompts, zeroBloat's own maker and the module skill all ask for it (`minutes` in JSON, `@minutes` in zeroBloat text).
 - A lesson without a believable number gets an estimate from its words, checks and interactives, so older modules have a time as well. Hover over a time to see which kind it is. Cards and questions are extra.

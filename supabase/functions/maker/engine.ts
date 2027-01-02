@@ -5,7 +5,7 @@ import { canRead, GenError, type Known, type Model, type Reply, type Req, tokens
 export { GenError };
 export type Call = (m: Model, r: Req, signal: AbortSignal) => Promise<Reply>;
 export type Unit = { unit: string; marks: number; text: string };
-export type Lesson = { title: string; covers: string[]; idea: string; visual: "none" | "plot" | "interactive" | "scene3d" };
+export type Lesson = { title: string; covers: string[]; minutes?: number; idea: string; visual: "none" | "plot" | "interactive" | "scene3d" };
 export type Chapter = { title: string; unit: string; marks: number; syllabus: string; why: string; level: "high" | "med" | "low"; lessons: Lesson[] };
 export type Plan = { year: string; paper: string; units: Unit[]; chapters: Chapter[]; notes: string };
 export type Source = { id: string; name: string; kind: "syllabus" | "paper" | "notes"; mime: string; data: string }; // data = base64, PDFs already cut into pieces of 20 pages
@@ -176,7 +176,7 @@ const PLAN_SCHEMA = O({
   year: S("string", { description: "Syllabus year" }), paper: S("string", { description: "Paper pattern: sections, marks, time. Empty if not given" }),
   units: A(O({ unit: S("string"), marks: S("integer"), text: S("string", { description: "Topics in this unit" }) })),
   chapters: A(O({ title: S("string"), unit: S("string", { description: "Copied exactly from units" }), marks: S("integer"), syllabus: S("string", { description: "The official wording for this chapter, copied word for word, topics separated by ;" }), why: S("string", { description: "One line: why it matters in the exam" }), level: S("string", { enum: ["high", "med", "low"] }),
-    lessons: A(O({ title: S("string", { description: "A question or a takeaway" }), covers: A(S("string", { description: "Copied word for word from this chapter's syllabus" })), idea: S("string", { description: "What it teaches and the examples it uses, so lessons do not overlap" }), visual: S("string", { enum: ["none", "plot", "interactive", "scene3d"] }) })) })),
+    lessons: A(O({ title: S("string", { description: "A question or a takeaway" }), covers: A(S("string", { description: "Copied word for word from this chapter's syllabus" })), minutes: S("integer", { description: "How long a student needs for this lesson" }), idea: S("string", { description: "What it teaches and the examples it uses, so lessons do not overlap" }), visual: S("string", { enum: ["none", "plot", "interactive", "scene3d"] }) })) })),
   notes: S("string", { description: "Anything missing, unreadable or unsure" }) });
 const parse = (t: string) => JSON.parse(t.replace(/^\s*```\w*\s*|\s*```\s*$/g, ""));
 
@@ -189,6 +189,7 @@ units: every unit of the whole syllabus with its marks, even units that are not 
 chapters: only what "Cover" asks for, in syllabus order. A chapter is one topic a student would revise by itself and has 3 to 7 lessons. Copy its syllabus wording word for word, with limits such as "meaning only".
 ${o.chapters === 1 ? "Make exactly one chapter, with 3 to 6 lessons. If Cover asks for more, take the first topic in it." : `At most ${o.chapters} chapters.`}
 lessons: one syllabus point each, 5 to 15 minutes. Every topic in the chapter's syllabus is covered by a lesson. covers is copied word for word from the chapter's syllabus.
+minutes: your own estimate for each lesson of how long a student needs to read it slowly once, answer its checks and play with its visual. The lessons here have ${styleOf(b.style, b.ownStyle).w.join(" to ")} words. Harder ideas take longer.
 visual: plot for anything that is a curve of a formula, interactive for a process or diagram to play with (at most 2 in a chapter), scene3d only for things in 3D space, otherwise none.`;
   let plan: Plan | null = o.draft?.plan || null, problems: string[] = o.draft?.problems || [];
   for (let i = o.draft?.round || 0; i < 2; i++) {
@@ -203,7 +204,7 @@ visual: plot for anything that is a curve of a formula, interactive for a proces
 function tidyPlan(plan: Plan) {
   for (const c of plan.chapters || []) {
     const u = (plan.units || []).find(u => flat(u.unit) === flat(c.unit)); if (u) c.unit = u.unit; const all = flat(c.syllabus);
-    for (const l of c.lessons || []) { const ok = (l.covers || []).filter(w => flat(w) && all.includes(flat(w))); if (ok.length) l.covers = ok; }
+    for (const l of c.lessons || []) { const ok = (l.covers || []).filter(w => flat(w) && all.includes(flat(w))); if (ok.length) l.covers = ok; if (!(Number(l.minutes) >= 1 && Number(l.minutes) <= 180)) delete l.minutes; }
   }
 }
 export function planProblems(plan: Plan): string[] {
@@ -383,7 +384,7 @@ export function items(text: string): Item[] {
 }
 /** Drops chat, fences and header lines (the engine writes the headers itself), and takes back any source that was made up. */
 export function clean(raw: string, allowed: string[] = []) {
-  let L = raw.replace(/\r\n?/g, "\n").split("\n").map(l => l.replace(/^\s*(?:\*\*)?\\?@([A-Za-z]+)\b(?:\*\*)?:?/, (m, w) => (WORDS.has(w.toLowerCase()) ? "@" + w.toLowerCase() : /^(module|chapter|lesson|covers|unit|syllabus|marks|planned)$/i.test(w) ? "@@" : m)).replace(/^\s*\\?\[\s*([xX✓ ]?)\s*\\?\]/, (_, x) => (x.trim() ? "[x]" : "[ ]"))).filter(l => !/^\s*(```|~~~)/.test(l) && !l.startsWith("@@"));
+  let L = raw.replace(/\r\n?/g, "\n").split("\n").map(l => l.replace(/^\s*(?:\*\*)?\\?@([A-Za-z]+)\b(?:\*\*)?:?/, (m, w) => (WORDS.has(w.toLowerCase()) ? "@" + w.toLowerCase() : /^(module|chapter|lesson|minutes|covers|unit|syllabus|marks|planned)$/i.test(w) ? "@@" : m)).replace(/^\s*\\?\[\s*([xX✓ ]?)\s*\\?\]/, (_, x) => (x.trim() ? "[x]" : "[ ]"))).filter(l => !/^\s*(```|~~~)/.test(l) && !l.startsWith("@@"));
   const a = L.findIndex(l => /^@[a-z]/.test(l)), z = L.lastIndexOf("@end"); L = a < 0 ? [] : L.slice(a, z < 0 ? undefined : z + 1);
   const ok = new Set(allowed.map(flat));
   return L.map(l => { const m = /^@source\s+(.*)$/.exec(l); return m && !/^original$/i.test(m[1].trim()) && !ok.has(flat(m[1])) ? "@source Original" : /^@q\b/.test(l) ? "@q " + (/\d+/.exec(l)?.[0] || 1) : l; }).join("\n").trim();
@@ -489,7 +490,7 @@ export function assemble(p: Project, soFar = false) {
   const get = (kind: Job["kind"], c: number, n?: number) => p.jobs.filter(j => j.kind === kind && j.c === c && (n == null || j.n === n) && j.state === "done").map(j => j.text.replace(/\n?@end\s*$/, "").trim()).filter(Boolean);
   plan.chapters.forEach((c, i) => {
     L.push(`@chapter ${line(c.title)}`, `@unit ${line(c.unit)}`, `@marks ${c.marks || 0}`, "@syllabus", c.syllabus.trim(), "@planned", ...c.lessons.map(l => `- ${line(l.title)}`));
-    c.lessons.forEach((l, n) => { const t = get("lesson", i, n)[0]; if (!t) return; const x = items(t).find(isBeyond)?.from, K = t.split("\n"), w = soFar ? [] : get("widget", i, n); L.push(`@lesson ${line(l.title)}`, "@covers", ...l.covers.map(line), ...(x ? [K.slice(0, x).join("\n"), ...w, K.slice(x).join("\n")] : [t, ...w])); });
+    c.lessons.forEach((l, n) => { const t = get("lesson", i, n)[0]; if (!t) return; const x = items(t).find(isBeyond)?.from, K = t.split("\n"), w = soFar ? [] : get("widget", i, n); L.push(`@lesson ${line(l.title)}`, ...(l.minutes ? [`@minutes ${Math.round(l.minutes)}`] : []), "@covers", ...l.covers.map(line), ...(x ? [K.slice(0, x).join("\n"), ...w, K.slice(x).join("\n")] : [t, ...w])); });
     L.push(...get("cards", i)); if (soFar) return;   // terms can be clicked as soon as they're written. Questions wait until their answers are checked
     const seen: Set<string>[] = [];
     for (const t of get("questions", i)) for (const q of t.split(/\n(?=@q\b)/)) { const w = new Set(flat(stem({ ...items(q)[0], arg: "" })).split(" ")), twin = seen.some(s => { let k = 0; w.forEach(x => { if (s.has(x)) k++; }); return k / (s.size + w.size - k) > 0.8; }); if (!twin) { seen.push(w); L.push(q); } }

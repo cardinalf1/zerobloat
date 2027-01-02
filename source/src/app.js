@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.28.0';
+const APP_VERSION = '2.29.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -528,12 +528,12 @@ function nextLesson(m){ for (const c of m.chapters) for (const s of c.submodules
 function viewModule(m){
   crumbs([['Library','#/'],[modTitle(m)]]);
   const ov = subjDone(m), nx = nextLesson(m);
-  let h = modHeader(m) + `<div class="subj-sum"><div class="bar"><i style="width:${pct(ov,1)}%"></i></div><span class="small muted">${pct(ov,1)}% of lessons read · ${levelCount(m)}</span><span class="spacer"></span>${nx ? `<a class="btn sm pri" href="#/m/${m.id}/c/${nx.c.id}/${nx.s.id}">Continue: ${esc(nx.s.title)} ▸</a>` : ''}</div>` + moduleTabs(m, '');
+  let h = modHeader(m) + `<div class="subj-sum"><div class="bar"><i style="width:${pct(ov,1)}%"></i></div><span class="small muted">${pct(ov,1)}% of lessons read · ${levelCount(m)}</span>${etaTag(lessonTimes(m, m.chapters), true)}<span class="spacer"></span>${nx ? `<a class="btn sm pri" href="#/m/${m.id}/c/${nx.c.id}/${nx.s.id}">Continue: ${esc(nx.s.title)} ▸</a>` : ''}</div>` + moduleTabs(m, '');
   h += unitGroups(m).map(g => unitHead(m, g) + `<div class="grid">` + g.chapters.map(([c, i]) => {
     const ms = chapterMastery(m, c), pr = c.priority || (m.priorities||[]).find(p => p.chapter === c.id)?.level;
     return `<a class="card" style="--cc:${chapColor(i)}" href="#/m/${m.id}/c/${c.id}"><div class="row" style="align-items:flex-start"><span class="cno"><span class="lv">Chapter</span><span class="cnum">${String(i+1).padStart(2,'0')}</span></span><span class="spacer"></span>${pr?`<span class="pill ${esc(pr)}">${esc(pr)}</span>`:''}${c.marks?`<span class="pill">${c.marks} mark${c.marks == 1 ? '' : 's'}</span>`:''}</div>
       <h3 style="margin-top:14px;font-size:18px">${esc(c.title)}</h3>
-      ${twin(m, c) ? `<div class="small dim">from ${esc(c._pack)}</div>` : ''}<div class="small muted">${nOf(c.submodules.length, 'lesson')} · ${nOf(c.mug.length, 'mug card')}${c.questions.length ? ` · ${c.questions.length} Qs` : ''}</div>
+      ${twin(m, c) ? `<div class="small dim">from ${esc(c._pack)}</div>` : ''}<div class="small muted">${nOf(c.submodules.length, 'lesson')} · ${nOf(c.mug.length, 'mug card')}${c.questions.length ? ` · ${c.questions.length} Qs` : ''}</div>${etaTag(lessonTimes(m, [c]))}
       <div class="bar" style="margin-top:12px"><i style="width:${pct(chapterDone(m, c) || 0,1)}%"></i></div>
       <div class="small dim" style="margin-top:6px">${c.submodules.length ? `Read ${pct(ms.read,1)}%` : 'No lessons'}${ms.mug!=null?` · Mug ${pct(ms.mug,1)}%`:''}${ms.total ? ` · Qs ${ms.seen}/${ms.total}` : ''}</div></a>`;
   }).join('') + '</div>').join('');
@@ -589,7 +589,7 @@ function viewChapter(m, c, sid){
   crumbs([['Library','#/'],[modTitle(m),'#/m/'+m.id],...unitCrumb(m, c),[c.title, '#/m/'+m.id+'/c/'+c.id],[showSyl ? 'Syllabus' : s.title]]);
   const rk = x => ck(m, c)+'/'+x.id;
   let side = `<a href="#/m/${m.id}/c/${c.id}/syllabus" class="${showSyl?'on':''}"><span class="tick">§</span>Syllabus</a><div class="grp">Lessons</div>` +
-    subs.map((x,i) => `<a href="#/m/${m.id}/c/${c.id}/${x.id}" class="${!showSyl && x===s?'on':''}"><span class="tick ${P.read[rk(x)]?'done':''}">${P.read[rk(x)]?'✓':i+1}</span>${esc(x.title)}</a>`).join('') +
+    subs.map((x,i) => `<a href="#/m/${m.id}/c/${c.id}/${x.id}" class="${!showSyl && x===s?'on':''}"><span class="tick ${P.read[rk(x)]?'done':''}">${P.read[rk(x)]?'✓':i+1}</span><span class="lt">${esc(x.title)}</span>${lessonTime(x).min ? `<span class="lmin">${fmtMin(lessonTime(x).min)}</span>` : ''}</a>`).join('') +
     `<div class="grp">Drill</div><a href="#/m/${m.id}/mug/${c.id}"><span class="tick">◆</span>Mug ts up (${c.mug.length})</a><a href="#/m/${m.id}/practice/${c.id}"><span class="tick">?</span>Practice${c.questions.length || !bbOn(m) ? ` (${c.questions.length})` : ''}</a><a href="#/m/${m.id}/stats/${c.id}"><span class="tick">▤</span>Analytics</a>`;
   app().innerHTML = `<div class="chap" style="--cc:${chapColor(m.chapters.indexOf(c))}"><nav class="side">${side}</nav><article class="content" id="art"></article></div>`;
   const art = $('#art');
@@ -599,7 +599,7 @@ function viewChapter(m, c, sid){
     linkTerms(art); return;
   }
   const i = subs.indexOf(s);
-  art.innerHTML = `<div class="kick">Chapter ${no}: ${esc(c.title)} · Lesson ${i+1} of ${subs.length}</div><h1>${esc(s.title)}</h1>`;
+  art.innerHTML = `<div class="kick">Chapter ${no}: ${esc(c.title)} · Lesson ${i+1} of ${subs.length} ${etaTag([lessonTime(s)])}</div><h1>${esc(s.title)}</h1>`;
   const nav = document.createElement('div'); nav.className = 'subnav';
   renderScreens(art, s.blocks, rk(s), hide => { nav.hidden = !!hide; });
   const prev = subs[i-1], next = subs[i+1];

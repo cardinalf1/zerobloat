@@ -123,7 +123,7 @@ const Cloud = (() => {
   }
 
   /* ---- modules ---- */
-  const COLS = 'id,mid,title,subject,board,class,version,about,chapters,questions,bytes,hash,file,visibility,hidden,installs,updated_at,published_at';
+  const COLS = 'id,mid,title,subject,board,class,version,about,chapters,questions,minutes,bytes,hash,file,visibility,hidden,installs,updated_at,published_at';
   const mine = () => modules.filter(m => !m._bundled && !m._from && !m._preview && !m._cls);
   const isBank = q => bankQ(q);
   /* what goes to the server: no bookkeeping, and never a question bank */
@@ -144,7 +144,7 @@ const Cloud = (() => {
   const download = async row => unpack(await send(fileUrl(row.file), {auth: !!uid() && !S.dead, raw: true}));
   const cut = (s, n) => String(s == null ? '' : s).slice(0, n);
   const facts = m => ({title: cut(modTitle(m), 140) || m.id, subject: cut(m.subject, 80), board: cut(m.board, 60), class: cut(m.class, 40), version: cut(m.version, 60),
-    chapters: m.chapters.length, questions: m.chapters.reduce((s, c) => s + (c.questions || []).filter(q => !isBank(q)).length, 0)});
+    chapters: m.chapters.length, questions: m.chapters.reduce((s, c) => s + (c.questions || []).filter(q => !isBank(q)).length, 0), minutes: Math.min(moduleMinutes(m), 100000)});
   async function putFile(file, blob){
     try { await send(fileUrl(file), {auth: true, method: 'POST', body: blob, headers: {'Content-Type': 'application/gzip', 'cache-control': 'max-age=31536000'}}); }
     catch(e) { if (e.status !== 409 && !/exists|duplicate/i.test(e.message)) throw e; }   // the same content is already there
@@ -267,6 +267,8 @@ const Cloud = (() => {
       const next = {id: r.id, hash: N === L && here !== r.hash ? (old.hash || '') : r.hash, file: r.file, vis: r.visibility, hidden: r.hidden, about: r.about, installs: r.installs, ...(sub ? {sub: {state: sub.state, reason: sub.reason, hash: sub.hash}} : {}), ...(k.edited ? {edited: true} : {})};
       if (canon(next) !== canon(k)) { if (k.file && k.file !== r.file) dropFile(k.file); N._cloud = next; changed++; }
     }
+    for (const r of rows) if (r.minutes == null && r.visibility === 'public') {   // listed before modules had a time: fill it in once, from the same version
+      const m = realMod(r.mid); if (m && (await pack(m)).h === r.hash) try { await rpc('set_module_minutes', {p_module: r.id, p_minutes: facts(m).minutes}); } catch(e) { /* the next sync tries again */ } }
     const have = new Set(rows.map(r => r.id));
     for (const m of mine().slice()) {
       if (uid() !== me) return changed;

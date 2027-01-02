@@ -88,7 +88,7 @@ The app groups every module with the same `board` + `class` + `subject` into one
   "syllabus": "markdown: the syllabus text for just this chapter, verbatim",
   "marks": 8,               // optional: exam weight, used for prioritising
   "priority": "high",       // optional: high | med | low
-  "lessons": [ { "id": "returns-to-a-factor", "title": "Returns to a factor", "covers": ["exact words from the chapter syllabus"], "blocks": [ BLOCK, ... ] } ],
+  "lessons": [ { "id": "returns-to-a-factor", "title": "Returns to a factor", "covers": ["exact words from the chapter syllabus"], "minutes": 9, "blocks": [ BLOCK, ... ] } ],
   "mug":       [ { "q": "Define marginal product", "a": "markdown answer" } ],
   "questions": [ QUESTION, ... ]
 }
@@ -97,6 +97,7 @@ The app groups every module with the same `board` + `class` + `subject` into one
 - `unit` (required) is the unit this chapter belongs to, copied exactly from the `unit` name in the top-level `syllabus`.
   Chapters without one still work: the app looks at `group`, then matches the chapter's `syllabus` against each unit's `text`, then uses the module's only `in_module` unit. If nothing fits, the chapter goes under "Other chapters".
 - **lessons** are in reading order. (Before app 2.13 this field was called `submodules`. The app still reads that name, and still writes it in the modules and backups it exports.) `covers` is the syllabus wording the lesson teaches, copied from the chapter's `syllabus` (rule zero). The app doesn't show it. Keep each one short and focused.
+- `minutes` (app 2.29+) on each lesson is your own estimate of how long a student needs for it: reading it slowly once, answering its checks and playing with its interactives. Decide it for each lesson after writing it, as a whole number. Most lessons take 5 to 15, and harder ideas take longer. Leave out the time for cards and questions. The app adds the lessons up and shows the total next to the module. Without it, the app makes its own rougher estimate.
 - **mug** ("mug ts up") is the rote-memorise list: definitions, statements of laws, formulas, lists of features, diagram labels. The app shows them as a read-through list and as flashcards rated Missed / Shaky / Knew it.
 
 ## Blocks (lesson content)
@@ -400,7 +401,7 @@ JSON is easy to break and too long for some chat AIs. The app also reads parts w
 - A line that starts with `@` begins an item. Its text goes on the lines under it. A code block around it and chat outside the block are ignored.
 - The first line is `@module id | board | class | subject`. Every part ends with `@end`, so the app can tell when one was cut off.
 - **The plan:** `@units` (one per line: `Unit 3: Production | 12`), `@paper`, `@about`, `@priority topic | high | why`, and for each `@chapter`: `@unit`, `@marks`, `@syllabus`, `@planned` (a list of lesson names).
-- **A lesson:** `@lesson title`, `@covers` (exact syllabus words, `|` between several), then its items: `@screen` `@text` `@def` `@trap` `@rule` `@tip` `@note` `@exam` `@table` `@steps` `@predict` `@mcq` `@cloze` `@faded` `@sort` `@chain` `@anatomy` `@basis` `@plot` `@desmos` `@desmos3d` (one equation, point or vector a line, `range: 5`, `| -5 to 5` after a slider or a line in `t`; with a `button:` line it becomes a button on the item or question above it) `@interactive` (HTML under it) `@run python` or `@run java` (with `@tests` and `@solution`), `@trace python Words on the button` or `@trace java ...` (a program under it, `input: 5` lines first if it asks for something; it becomes a button on the item or question above that steps through it), and `@json` for any other block as JSON.
+- **A lesson:** `@lesson title`, `@minutes` (how long it takes), `@covers` (exact syllabus words, `|` between several), then its items: `@screen` `@text` `@def` `@trap` `@rule` `@tip` `@note` `@exam` `@table` `@steps` `@predict` `@mcq` `@cloze` `@faded` `@sort` `@chain` `@anatomy` `@basis` `@plot` `@desmos` `@desmos3d` (one equation, point or vector a line, `range: 5`, `| -5 to 5` after a slider or a line in `t`; with a `button:` line it becomes a button on the item or question above it) `@interactive` (HTML under it) `@run python` or `@run java` (with `@tests` and `@solution`), `@trace python Words on the button` or `@trace java ...` (a program under it, `input: 5` lines first if it asks for something; it becomes a button on the item or question above that steps through it), and `@json` for any other block as JSON.
 - **Options:** `[x] the right one => why` and `[ ] a wrong one => why`. `@why` under them is the full reason.
 - **Outside lessons:** `@card question` with the answer under it, `@term name, alias` with the meaning under it, and `@q marks` with `@answer` (numbers only), `@why`, `@tags` and `@source`.
 - Ids, question kinds and expected times are worked out by the app. A lesson or a question sent again replaces the old copy, and everything else in the chapter stays.

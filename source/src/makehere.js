@@ -8,9 +8,10 @@ const mhCan = () => !!Cloud.uid() && online();
 const mhFn = body => Cloud.send('/functions/v1/maker', {auth: true, body});
 const mhGot = () => prefs.mkRuns = prefs.mkRuns || {};   // run -> {id: the module here, n: lessons already in, done}
 const mhScope = a => a.scope === 'some' ? a.chapters.split('\n').map(x => x.trim()).filter(Boolean) : [];
-const mhOn = () => location.hash.startsWith('#/make') && MK.a && MK.a.how === 'here';
+const mhOn = () => /^#\/make(\/|$)/.test(location.hash) && MK.a && MK.a.how === 'here';
+const mhAt = () => /^#\/making(\/|$)/.test(location.hash), mhOne = () => (/^#\/making\/([\w-]+)/.exec(location.hash) || [])[1] || '';   // the page of everything being made, and of one
 const mhTime = t => new Date(t).toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit'});
-async function mhLoad(){ if (!mhCan()) return; MH.uid = Cloud.uid(); try { MH.st = await Cloud.rpc('maker_state'); MH.err = ''; } catch(e) { MH.err = e.message; } }
+async function mhLoad(){ if (!mhCan()) return; if (MH.uid !== Cloud.uid()) Object.assign(MH, {st: null, run: '', w: null, files: MH.uid ? [] : MH.files, uid: Cloud.uid()}); try { MH.st = await Cloud.rpc('maker_state'); MH.err = ''; MH.at = Date.now(); } catch(e) { MH.err = e.message; } }
 
 /* the choice, and what's needed for it, in the last step */
 const HOWS = {ext: ['Use your own AI', 'Paste one message into Claude Pro or another strong AI you already use.'], here: ['Let zeroBloat make it', 'The simplest. Nothing to copy, and it\'s written in front of you.']};
@@ -25,28 +26,27 @@ const HOWTO = {
 const mkRead = a => !!(prefs.mkRead || {})[a.how];   // read once for each way, then it's only there to open again
 function mhStep(a){
   const s = MH.uid === Cloud.uid() ? MH.st : null, cap = s && s.on ? s.first && s.own ? 'Your own key\'s limit' : s.ai.length ? `${clS(s.day, 'chapter')} a day. You have ${s.left} left today.` : s.own ? 'Your own key\'s limit' : 'Add your own key to use it' : s ? 'Switched off right now' : 'A few chapters a day';
-  const H = HOWTO[a.how], para = H.read.replace(/\{(\w+)\}/, '<button type="button" class="mk-word" data-mk="word">$1</button>'), word = /\{(\w+)\}/.exec(H.read)[1];
-  return `<div class="choices mk-ways" role="group" aria-label="Who should write it">${Object.entries(HOWS).map(([k, [t, d]]) => `<button type="button" class="choice${k === a.how ? ' on' : ''}" data-pick="how" data-v="${k}" aria-pressed="${k === a.how}"><b>${t}</b><span>${d}</span><span class="mk-facts"><span><i>For you if</i>${HOWTO[k].who}</span><span><i>You need</i>${HOWTO[k].need}</span><span><i>Quality</i>${HOWTO[k].q}</span><span><i>Limit</i>${esc(HOWTO[k].cap || cap)}</span></span></button>`).join('')}</div>
-    <h3>${HOWS[a.how][0]}, step by step</h3><ol class="mh-steps">${H.steps.map(x => `<li>${x}</li>`).join('')}</ol>
+  const seen = Object.keys(prefs.mkRead || {}).length, H = HOWTO[a.how], list = `<ol class="mh-steps">${H.steps.map(x => `<li>${x}</li>`).join('')}</ol>`, para = H.read.replace(/\{(\w+)\}/, '<button type="button" class="mk-word" data-mk="word">$1</button>'), word = /\{(\w+)\}/.exec(H.read)[1];
+  return `<div class="choices mk-ways" role="group" aria-label="Who should write it">${Object.entries(HOWS).map(([k, [t, d]]) => `<button type="button" class="choice${k === a.how ? ' on' : ''}" data-pick="how" data-v="${k}" aria-pressed="${k === a.how}"><b>${t}</b><span>${d}</span>${seen ? '' : `<span class="mk-facts"><span><i>For you if</i>${HOWTO[k].who}</span><span><i>You need</i>${HOWTO[k].need}</span><span><i>Quality</i>${HOWTO[k].q}</span><span><i>Limit</i>${esc(HOWTO[k].cap || cap)}</span></span>`}</button>`).join('')}</div>
+    ${mkRead(a) ? '' : `<h3>${HOWS[a.how][0]}, step by step</h3>${list}`}
+    ${mkStyle(a)}${mkMore(a)}
     ${a.how === 'here' ? `<div id="mh">${mhSetup(a)}</div><div id="mhown">${mhOwn()}</div>` : ''}
-    ${mkRead(a) ? `<details class="mk-peek"><summary>Read about this way again</summary><p>${H.read.replace(/[{}]/g, '')}</p></details>` : `<div class="mk-read"><b>Read this first</b><p>${para}</p><p>When you've read it, click the word <b>${word}</b> in the paragraph above to go on.</p></div>`}`;
+    ${mkRead(a) ? `<details class="mk-peek"><summary>How this way works</summary>${list}<p>${H.read.replace(/[{}]/g, '')}</p></details>` : `<div class="mk-read"><b>Read this first</b><p>${para}</p><p>When you've read it, click the word <b>${word}</b> in the paragraph above to go on.</p></div>`}`;
 }
 function mhSetup(a){
-  if (MH.uid && MH.uid !== Cloud.uid()) Object.assign(MH, {st: null, run: null, w: null, files: [], uid: ''});   // somebody else signed in
+  if (MH.uid && MH.uid !== Cloud.uid()) Object.assign(MH, {st: null, run: '', w: null, files: [], uid: ''});   // somebody else signed in
   if (!Cloud.uid()) return '<p class="note">Sign in first. <a href="#/account">Sign in or make an account</a>.</p>';
   if (!online()) return '<p class="note">This needs the internet.</p>';
   const s = MH.st; if (!s) return `<p class="muted">${esc(MH.err || 'Checking…')}</p>`;
-  const wait = s.runs.filter(r => r.state === 'waiting' || r.state === 'failed');
-  const going = wait.length ? `<div class="mh-runs"><b>Being made</b>${wait.slice().reverse().map(r => `<button type="button" class="btn sm" data-mh="open" data-id="${r.id}">${esc(r.title)}: ${r.state === 'failed' ? 'needs you' : r.all ? r.done + ' of ' + r.all : 'planning'}</button>`).join('')}</div>` : '';
-  if (!s.on) return going + '<p class="note">Making modules here is switched off right now. Copying to an outside AI works.</p>';
-  if (!s.ai.length && !s.own) return going + '<p class="note">zeroBloat has no AI for you right now. Add your own key below, or copy it to an outside AI.</p>';
+  if (!s.on) return '<p class="note">Making modules here is switched off right now. Copying to an outside AI works.</p>';
+  if (!s.ai.length && !s.own) return '<p class="note">zeroBloat has no AI for you right now. Add your own key below, or copy it to an outside AI.</p>';
   const n = mhScope(a).length, max = mhMax(s, a), own = s.own && (s.first || !s.ai.length || Math.max(1, n) * mhCost(a) > s.left), A = own ? s.mine.filter(k => !k.problem).map(k => k.provider) : s.ai, line = s.runs.filter(r => r.state === 'waiting').length;
-  const who = own ? 'It starts as soon as you press the button, with your own key. zeroBloat\'s daily limit doesn\'t count.' : max ? `It starts as soon as you press the button.${mhCost(a) > 1 ? ` Explorer mode writes about twice as much, so each chapter counts as ${mhCost(a)}${n ? `: this module takes ${n * mhCost(a)} of the ${s.left} you have left today` : ''}.` : ''} You can make ${clS(max, 'more chapter')} today, in one module or several.${line ? ` You have ${line} being made.` : ''}` : s.left ? `Each chapter in Explorer mode counts as ${mhCost(a)}, and you have ${s.left} left today. <button type="button" class="btn sm" data-go="2">Pick another style</button>` : `You've made today's ${clS(s.day, 'chapter')}. Come back after ${esc(mhTime(s.reset))}, add your own key below, or copy it to an outside AI.`;
+  const who = own ? 'It starts as soon as you press the button, with your own key. zeroBloat\'s daily limit doesn\'t count.' : max ? `It starts as soon as you press the button.${mhCost(a) > 1 ? ` Explorer mode writes about twice as much, so each chapter counts as ${mhCost(a)}${n ? `: this module takes ${n * mhCost(a)} of the ${s.left} you have left today` : ''}.` : ''} You can make ${clS(max, 'more chapter')} today, in one module or several.${line ? ` You have ${line} being made.` : ''}` : s.left ? `Each chapter in Explorer mode counts as ${mhCost(a)}, and you have ${s.left} left today. <button type="button" class="btn sm" data-unfold="style">Pick another style</button>` : `You've made today's ${clS(s.day, 'chapter')}. Come back after ${esc(mhTime(s.reset))}, add your own key below, or copy it to an outside AI.`;
   const F = MH.files, syl = mhSyl(a) || F.some(f => f.kind === 'syllabus');
-  return `${going}<p class="hint">${who}</p>
+  return `<p class="hint">${who}</p>
     ${!max || (n && n <= max) ? '' : `<p class="note">${n ? `That's ${n} chapters. ${max === 1 ? 'One is' : max + ' are'} the most right now.` : `Say which ${max === 1 ? 'chapter' : 'chapters'} it should cover${max > 1 ? `, up to ${max}` : ''}.`} <button type="button" class="btn sm" data-go="0">Change what it covers</button></p>`}
     <div id="mh-have"></div>
-    <div class="mh-files"><b>${syl ? 'Syllabus: ' + (F.some(f => f.kind === 'syllabus') ? 'in your files' : (a.syl || '').trim() ? 'pasted' : 'your own list of topics') : 'It needs the syllabus'}</b><span class="small muted">${F.length ? `${clS(F.length, 'file')} added. Real exam questions come only from papers in them.` : 'No files added. Real exam questions come only from papers you add.'}</span><button type="button" class="btn sm" data-go="1">${F.length ? 'Change files' : '＋ Add files'}</button><button type="button" class="btn sm ghost" data-go="3">Paste the syllabus</button></div>
+    <div class="mh-files"><b>${syl ? 'Syllabus: ' + (F.some(f => f.kind === 'syllabus') ? 'in your files' : (a.syl || '').trim() ? 'pasted' : 'your own list of topics') : 'It needs the syllabus'}</b><span class="small muted">${F.length ? `${clS(F.length, 'file')} added. Real exam questions come only from papers in them.` : 'No files added. Real exam questions come only from papers you add.'}</span><button type="button" class="btn sm" data-go="1">${F.length ? 'Change files' : '＋ Add files'}</button><button type="button" class="btn sm ghost" data-go="1">Paste the syllabus</button></div>
     ${F.map(mhCheck).join('')}
     <p class="small muted">Your subject, syllabus and files are sent to ${esc(A.map(x => AICO[x][0]).join(', ').replace(/, ([^,]*)$/, ' or $1'))}, and on free plans people there may read them. Don't add anything private. An AI writes it, so check anything that looks wrong.</p>
     ${(a.syl || '').trim() || F.some(f => f.kind === 'syllabus') ? '' : `<label class="check"><input type="checkbox" data-c="own" ${a.own ? 'checked' : ''}><span>There's no official syllabus. Use my list of topics.</span></label>`}`;
@@ -173,7 +173,7 @@ async function mhGo(a){
   if (MH.busy) return ''; MH.busy = true;
   try {
     const id = await Cloud.rpc('maker_start', {p_brief: mhBrief(a), p_files: MH.files.map(f => ({mime: f.mime, data: f.data, kind: f.kind === 'syllabus' || f.kind === 'notes' ? f.kind : 'paper', name: (mhShaky(f) && !f.ok ? 'Unchecked: ' : '') + (f.kind === 'scheme' && !/^Marking scheme/.test(f.name) ? 'Marking scheme: ' + f.name : f.name)}))});
-    mhGot()[id] = {id: '', n: 0}; savePrefs(); MH.files = []; MH.run = id; MH.w = null; MK.step = STEPS.length; mkSave(); mhKick(id); viewMake(); mhWatch();
+    mhGot()[id] = {id: '', n: 0}; savePrefs(); MH.files = []; MH.st = null; a.chapters = ''; a.scope = 'all'; MK.step = 0; mkSave(); mhKick(id); location.hash = '#/making/' + id;   // the steps are ready for the next one
   } catch(e) { return e.code === '57014' ? 'The server was too slow to save your files, so nothing was started. Press Make it again, or keep only the pages you need.' : e.message; } finally { MH.busy = false; }
   return '';
 }
@@ -186,7 +186,7 @@ const mhKick = run => mhFn({do: 'go', run}).catch(() => {});   // starts the nex
 /* the page where it's written */
 const mhIcon = {todo: '○', running: '✎', done: '✓', failed: '!'};
 function mhView(){
-  const w = MH.w; if (!MH.run) return `<div class="mk-done"><h2>Nothing is being made</h2><div class="row"><button class="btn pri" data-go="${STEPS.length - 1}">Go back a step</button></div></div>`;
+  const w = MH.w && MH.w.id === mhOne() ? MH.w : null; if (!w && MH.gone === mhOne()) return '<div class="mk-done" id="mhw"><h2>This one isn\'t here any more</h2><div class="row"><a class="btn pri" href="#/making">See what\'s being made</a></div></div>';
   if (!w) return '<div class="mk-done" id="mhw"><h2>Starting…</h2></div>';
   const J = w.jobs, done = J.filter(j => j.state === 'done').length, got = mhGot()[w.id] || {}, m = got.id && realMod(got.id), end = w.state === 'done', bad = w.state === 'failed';
   const why = {day: `The AI models are used up for now. Everything so far is saved, and it carries on by itself after ${esc(mhTime(w.until))}, also with this page closed.`, nokey: 'No AI can work on it right now. It carries on by itself when one can.', busy: 'The AI is busy. It tries again in a few minutes.'}[w.note] || (w.line ? 'It\'s in line and starts by itself.' : '');
@@ -194,27 +194,66 @@ function mhView(){
     return `<li class="mh-${j.state}"><span class="mh-i" aria-hidden="true">${mhIcon[j.state]}</span><div><b>${esc(j.label.replace(/^(Questions \d+ of \d+|Flashcards|Check every answer): .*/, '$1'))}</b>${j.state === 'failed' ? ` <span class="small clwarn">didn't come out right${j.problems && j.problems[0] ? ': ' + esc(j.problems[0]) : ''}</span>` : ''}${j.state === 'running' && by ? ` <span class="small muted">${esc(by)} is writing</span>` : ''}${j.said ? `<div class="small muted">${esc(j.said)}</div>` : ''}${live && j.state === 'running' ? `<div class="mh-live">${esc(live.replace(/^@\w*[ \t]*/gm, '').replace(/^\[[ x]\]/gm, '•').slice(-420))}</div>` : ''}</div>${s ? `<a class="btn sm" href="#/m/${esc(m.id)}/c/${esc(s[0].id)}/${esc(s[1].id)}">Open</a>` : ''}</li>`; };
   const parts = w.plan ? [['Your files', J.filter(j => j.c < 0)], ...w.plan.chapters.map((c, i) => [c.title, J.filter(j => j.c === i)])].filter(x => x[1].length) : [];
   const look = J.filter(j => j.kind === 'check' && j.state === 'done').flatMap(j => j.problems || []).filter(x => x.startsWith('Look at')).map(x => x.replace(/^[^:]*: /, ''));
-  return `<div class="mk-done" id="mhw"><h2>${end ? 'Your module is ready' : bad ? 'It stopped' : w.plan ? 'Writing your module' : 'Reading the syllabus and planning the lessons'}</h2>
+  return `<div class="mk-done" id="mhw"><span class="mk-n">${esc(w.title)}</span><h2>${end ? 'Your module is ready' : bad ? 'It stopped' : w.plan ? 'Writing your module' : 'Reading the syllabus and planning the lessons'}</h2>
     ${w.plan ? `<div class="mk-bar" role="progressbar" aria-label="How much is done" aria-valuemin="0" aria-valuemax="${J.length}" aria-valuenow="${done}"><i style="width:${J.length ? Math.round(100 * done / J.length) : 2}%"></i></div>` : end || bad || why ? '' : '<div class="mk-bar busy" aria-hidden="true"><i></i></div>'}
-    <p class="${bad ? 'mk-err' : 'muted'}" role="status">${end ? `It's in your library. ${look.length ? '' : 'Every question was answered a second time to check the key.'}` : bad ? esc(w.note) : why || (w.plan ? `${done} of ${J.length} pieces done. Open a lesson as soon as it's finished. You can close this page: it carries on, and what's done is saved.` : 'This takes a minute or two. You can close this page: it carries on.')}</p>
+    <p class="${bad ? 'mk-err' : 'muted'}" role="status">${end ? `It's in your library. ${look.length ? '' : 'Every question was answered a second time to check the key.'}` : bad ? esc(w.note) : why || (w.plan ? `${done} of ${J.length} pieces done. Open a lesson as soon as it's finished. You can leave: it carries on, and “Being made” at the top brings you back.` : 'This takes a minute or two. You can leave: it carries on.')}</p>
     ${look.length ? `<div class="mk-prob"><b>Check these answers yourself</b><ul>${look.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-    <div class="row">${end && m ? `<a class="btn pri" href="#/m/${esc(m.id)}">Open the module</a><button class="btn" data-mh="share">Share it on the marketplace</button>` : ''}${bad ? '<button class="btn pri" data-mh="again">Carry on</button>' : ''}${end ? '' : '<button class="btn ghost" data-mh="stop">Stop and delete it</button>'}<button class="btn ghost" data-mh="new">Make another</button></div>
+    <div class="row">${end && m ? `<a class="btn pri" href="#/m/${esc(m.id)}">Open the module</a><button class="btn" data-mh="share" data-id="${esc(w.id)}">Share it on the marketplace</button>` : ''}${bad ? '<button class="btn pri" data-mh="again" data-id="${esc(w.id)}">Carry on</button>' : ''}${end ? '' : '<button class="btn ghost" data-mh="stop" data-id="${esc(w.id)}">Stop and delete it</button>'}<a class="btn ghost" href="#/make">Make another</a></div>
     ${parts.map(([t, js]) => `<h3>${esc(t)}</h3><ul class="mh-jobs">${js.map(row).join('')}</ul>`).join('')}</div>`;
 }
-/* asks the server what's new every few seconds while something is being made, on this page or not */
-async function mhWatch(){
-  clearTimeout(MH.timer); const run = MH.run; if (!run || !mhCan()) return; let w;
-  try { w = await Cloud.rpc('maker_watch', {p_run: run}); } catch(e) { MH.timer = setTimeout(mhWatch, 8000); return; }
-  if (MH.run !== run) return; if (!w) { MH.run = null; if (mhOn() && MK.step === STEPS.length) viewMake(); return; }
-  MH.w = w; try { await mhTake(w); } catch(e) { console.warn('module not added yet', e); }
-  if (mhOn() && MK.step === STEPS.length && MH.run === run) { const b = $('#mhw'); if (b) b.outerHTML = mhView(); }
-  if (w.state !== 'waiting') { MH.st = null; return; }
-  if (!w.busy && w.ready && !w.line) mhKick(run);
-  MH.timer = setTimeout(mhWatch, (w.busy || w.ready) && !w.line ? (mhOn() && !document.hidden ? 2500 : 10000) : w.line ? 8000 : 30000);
+/* ---------- everything being made ----------
+   One list, the same on every page: a button at the top of zeroBloat, a strip over the steps, and its own page */
+const mhQueue = () => MH.st && MH.uid && MH.uid === Cloud.uid() ? MH.st.runs.filter(r => r.state === 'waiting' || r.state === 'failed').sort((a, b) => a.at < b.at ? -1 : 1) : [];
+const mhFirst = () => { const Q = mhQueue().filter(r => r.state === 'waiting'); return Q.find(r => new Date(r.until) <= Date.now()) || Q[0]; };   // the server writes one at a time for each person, oldest first
+function mhSays(r){
+  const w = MH.w && MH.w.id === r.id ? MH.w : null, f = mhFirst(), on = w && w.jobs.find(j => j.state === 'running');
+  return r.state === 'failed' ? ['bad', 'It stopped and needs you'] : r.note === 'day' && new Date(r.until) > Date.now() ? ['', `Saved. It carries on after ${mhTime(r.until)}`] : r.note === 'nokey' ? ['', 'Waiting for an AI'] : f && f.id !== r.id || w && w.line ? ['', 'In line. It starts by itself'] : r.note === 'busy' ? ['', 'The AI is busy. It tries again soon'] : ['on', !r.all ? 'Planning the lessons' : on ? 'Now: ' + on.label : 'Writing now'];
 }
-/* what's finished goes into the library: lessons as they come, cards and questions once their answers are checked */
+function mhRow(r, big){
+  const [k, say] = mhSays(r), m = realMod((mhGot()[r.id] || {}).id), pc = r.all ? Math.round(100 * r.done / r.all) : 0;
+  return `<li class="mh-run ${k}"><a href="#/making/${esc(r.id)}"><b>${esc(r.title)}</b><span class="small muted">${r.all ? `${r.done} of ${r.all} done` : ''}</span><span class="mk-bar${k === 'on' && !r.all ? ' busy' : ''}" role="progressbar" aria-label="How much of ${esc(r.title)} is done" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i${k === 'on' && !r.all ? '' : ` style="width:${pc}%"`}></i></span><span class="small mh-say">${esc(say)}</span></a>${big ? `<div class="row"><a class="btn sm" href="#/making/${esc(r.id)}">Watch it</a>${m ? `<a class="btn sm" href="#/m/${esc(m.id)}">Open what's finished</a>` : ''}${r.state === 'failed' ? `<button class="btn sm pri" data-mh="again" data-id="${esc(r.id)}">Carry on</button>` : ''}<span class="spacer"></span><button class="btn sm ghost" data-mh="stop" data-id="${esc(r.id)}">Stop and delete</button></div>` : ''}</li>`;
+}
+const mhStrip = () => { const Q = mhQueue(); return Q.length ? `<section class="mh-q" aria-label="Being made"><div class="row"><b>Being made</b><span class="spacer"></span><a class="small" href="#/making">See all</a></div><ul>${Q.map(r => mhRow(r)).join('')}</ul></section>` : ''; };
+function mhList(){
+  if (!Cloud.uid()) return '<p class="note">Sign in first. <a href="#/account">Sign in or make an account</a>.</p>'; if (!online()) return '<p class="note">You\'re offline. Modules being made carry on without you.</p>';
+  if (!MH.st || MH.uid !== Cloud.uid()) return `<p class="muted">${esc(MH.err || 'Checking…')}</p>`;
+  const Q = mhQueue(), D = MH.st.runs.filter(r => r.state === 'done').slice(0, 10);
+  return `${Q.length ? `<ul class="mh-big">${Q.map(r => mhRow(r, true)).join('')}</ul>` : '<div class="empty">Nothing is being made right now.</div>'}
+    ${D.length ? `<h2>Finished</h2><ul class="mh-done-l">${D.map(r => { const m = realMod((mhGot()[r.id] || {}).id); return `<li class="row"><b>${esc(r.title)}</b><span class="small muted">${esc(mhTime(r.at))}</span><span class="spacer"></span><a class="btn sm" href="${m ? '#/m/' + esc(m.id) : '#/making/' + esc(r.id)}">Open</a></li>`; }).join('')}</ul>` : ''}`;
+}
+function viewMaking(id){
+  crumbs(id ? [['Library', '#/'], ['Being made', '#/making'], ['One module']] : [['Library', '#/'], ['Being made']]); MH.gone = '';
+  app().innerHTML = id ? `<div class="maker"><p><a href="#/making">◂ Everything being made</a></p><section class="mk-card">${mhView()}</section></div>` : `<div class="maker"><header class="mk-h"><h1>Being made</h1><p class="lead">Your modules are written one after another on zeroBloat's server. You can leave or close the tab, and finished lessons go into your library.</p><div class="row"><a class="btn pri" href="#/make">＋ Make another</a></div></header><div id="mhl">${mhList()}</div></div>`;
+  app().onclick = e => { const h = e.target.closest('[data-mh]'); if (h) mhClick(h); }; mhWatch(true);
+}
+function mhDraw(){
+  const set = (q, html) => { const b = $(q); if (b && b._h !== html) b.innerHTML = b._h = html; }, Q = mhQueue(), p = $('#mkq');
+  if (p) { p.hidden = !Q.length; const bad = Q.some(r => r.state === 'failed'); p.classList.toggle('bad', bad); set('#mkq', Q.length ? `<span aria-hidden="true">✎</span> ${Q.length}<span class="mkq-t"> being made</span>` : ''); p.setAttribute('aria-label', `${clS(Q.length, 'module')} being made${bad ? ', one needs you' : ''}`); }
+  set('#mhq', mhStrip()); if (mhAt() && !mhOne()) set('#mhl', mhList()); const b = mhOne() && $('#mhw'); if (b) b.outerHTML = mhView();
+}
+/* asks the server what's new while something is being made, on any page: the one on screen, or else the one being written */
+async function mhWatch(fresh){
+  clearTimeout(MH.timer); const turn = MH.turn = (MH.turn || 0) + 1, old = () => turn !== MH.turn, near = !document.hidden && (mhAt() || /^#\/make/.test(location.hash)), later = ms => { MH.timer = setTimeout(mhWatch, ms); };
+  if (!mhCan()) return mhDraw();
+  if (fresh || !MH.st || MH.uid !== Cloud.uid() || Date.now() - MH.at > (near ? 8000 : 25000)) { await mhLoad(); if (old()) return; await mhCatch(); if (old()) return; }
+  if (!MH.st) { mhDraw(); if (mhAt()) later(10000); return; }
+  const first = mhFirst(), run = mhOne() || (first ? first.id : ''); if (MH.run !== run) { MH.run = run; MH.w = null; } mhDraw(); if (!run) return;
+  let w; try { w = await Cloud.rpc('maker_watch', {p_run: run}); } catch(e) { if (!old()) later(8000); return; } if (old()) return;
+  if (!w) { MH.w = null; MH.gone = run; mhDraw(); if (first) later(10000); return; }
+  MH.w = w; const r = MH.st.runs.find(x => x.id === run); if (r) Object.assign(r, {done: w.jobs.filter(j => j.state === 'done').length, all: w.jobs.length, note: w.note, until: w.until});
+  try { await mhTake(w); } catch(e) { console.warn('module not added yet', e); } if (old()) return; mhDraw();
+  if (r && r.state !== w.state) return mhWatch(true);   // finished or stopped: on to the next one
+  const go = w.state === 'waiting' && (w.busy || w.ready) && !w.line; if (go && !w.busy) mhKick(run);
+  if (go || first) later(go ? near ? 2500 : 10000 : w.line || near ? 8000 : 30000);
+}
+/* the others: something finished in one that isn't on screen */
+async function mhCatch(){
+  if (!MH.st) return; const G = mhGot(); for (const id of Object.keys(G)) if (!MH.st.runs.some(r => r.id === id)) delete G[id];
+  for (const r of MH.st.runs) { const g = G[r.id]; if (!g || g.done || r.id === MH.run || !(r.state === 'done' || r.done > (g.s || 0))) continue; try { const w = await Cloud.rpc('maker_watch', {p_run: r.id}); if (w) await mhTake(w); g.s = r.done; } catch(e) { /* next time */ } }
+}
+/* what's finished goes into the library: lessons, cards and terms as they come, questions once their answers are checked */
 async function mhTake(w){
-  const G = mhGot(), g = G[w.id] = G[w.id] || {id: '', n: 0}, n = w.jobs.filter(j => j.kind === 'lesson' && j.state === 'done').length, end = w.state === 'done';
+  const G = mhGot(), g = G[w.id] = G[w.id] || {id: '', n: 0}, n = w.jobs.filter(j => (j.kind === 'lesson' || j.kind === 'cards') && j.state === 'done').length, end = w.state === 'done';
   if (MH.taking || g.done || (!end && n <= g.n) || (g.id && !realMod(g.id) && g.n)) return;   // the last one: they removed it from the library, so it stays out
   MH.taking = true;
   try {
@@ -223,7 +262,7 @@ async function mhTake(w){
     if (end) text = await mhTry(text);
     const keep = prefs.mkPlan, R = parseEasy(text, {}), M = R.module; prefs.mkPlan = null; try { M.id = g.id; finishEasy(R); } finally { prefs.mkPlan = keep; }
     M.title = w.brief.title || M.subject; M.version = String(Date.now()); M.part = 1; if (M.chapters.length) { addModule(safeModule(M), false, true); await saveModules(); modulesChanged(); }
-    g.n = n; if (end) g.done = 1; savePrefs(); if (end && !mhOn()) toast(`“${w.title}” is ready. It's in your library.`, 5000);
+    g.n = n; if (end) g.done = 1; savePrefs(); if (end && !mhAt()) toast(`“${w.title}” is ready. It's in your library.`, 5000);
   } finally { MH.taking = false; }
 }
 /* runs each interactive for a moment in the same locked frame lessons use. One that breaks is left out, with its question */
@@ -246,21 +285,14 @@ function mhWorks(html){
   });
 }
 async function mhClick(b){
-  const k = b.dataset.mh, a = MK.a, d = async (fn, say) => { b.disabled = true; try { await fn(); if (say) toast(say); } catch(e) { toast(e.message, 5000); } b.disabled = false; };
+  const k = b.dataset.mh, id = b.dataset.id, d = async (fn, say) => { b.disabled = true; try { await fn(); if (say) toast(say); } catch(e) { toast(e.message, 5000); } b.disabled = false; };
   if (k === 'drop') { MH.files.splice(+b.dataset.i, 1); return mhFilesDraw(); }
-  if (k === 'open') { MH.run = b.dataset.id; MH.w = null; MK.step = STEPS.length; viewMake(); return mhWatch(); }
-  if (k === 'new') { MH.run = MH.w = MH.st = null; clearTimeout(MH.timer); a.chapters = ''; a.scope = 'all'; MK.step = 0; mkSave(); return viewMake(); }
-  if (k === 'share') { const m = realMod((mhGot()[MH.run] || {}).id); if (m) return d(async () => { if (!m._cloud || !m._cloud.id) await Cloud.upload(m); mkPublish(m); }); }
-  if (k === 'stop') { if (!confirm('Stop making it? Lessons already in your library stay there.')) return; return d(async () => { await Cloud.rpc('maker_stop', {p_run: MH.run}); MH.run = MH.w = MH.st = null; clearTimeout(MH.timer); MK.step = STEPS.length - 1; viewMake(); }); }
-  if (k === 'again') return d(async () => { await Cloud.rpc('maker_again', {p_run: MH.run}); mhKick(MH.run); await mhWatch(); });
+  if (k === 'share') { const m = realMod((mhGot()[id] || {}).id); if (m) return d(async () => { if (!m._cloud || !m._cloud.id) await Cloud.upload(m); mkPublish(m); }); }
+  if (k === 'stop') { if (!confirm('Stop making it? Lessons already in your library stay there.')) return; return d(async () => { await Cloud.rpc('maker_stop', {p_run: id}); if (mhOne()) location.hash = '#/making'; else await mhWatch(true); }); }
+  if (k === 'again') return d(async () => { await Cloud.rpc('maker_again', {p_run: id}); mhKick(id); await mhWatch(true); });
 }
-/* opened zeroBloat again: pick up what was finished meanwhile */
-async function mhStart(){
-  if (!mhCan() || !Object.values(mhGot()).some(g => !g.done)) return; await mhLoad(); if (!MH.st) return;
-  const G = mhGot(); for (const id of Object.keys(G)) if (!MH.st.runs.some(r => r.id === id)) delete G[id];
-  for (const r of MH.st.runs) { const g = G[r.id]; if (!g || g.done || r.state !== 'done') continue; try { await mhTake(await Cloud.rpc('maker_watch', {p_run: r.id})); } catch(e) { /* next time */ } }
-  const on = MH.st.runs.find(r => r.state === 'waiting'); if (on && !MH.run) { MH.run = on.id; mhWatch(); }
-}
+/* opened zeroBloat again: pick up what was finished meanwhile, and show what's still being made */
+const mhStart = () => mhWatch(true);
 /* the admin's part, in Admin > AI */
 const MHJOBS = {lesson: 'Lessons', questions: 'Questions and solutions', widget: 'Interactives', plan: 'The plan', judge: 'Settling doubtful answers', light: 'Checks and small repairs'};
 const MHMODELS = {google: {'gemini-helium': 'Gemini Helium', 'gemini-4-hydrogen': 'Gemini 4 Hydrogen', 'gemini-3.8-flash': 'Gemini 3.8 Flash', 'gemini-3.6-flash': 'Gemini 3.6 Flash', 'gemini-3-flash-preview': 'Gemini 3 Flash', 'gemini-3.5-flash-lite': 'Gemini 3.5 Flash Lite', 'gemini-3.1-flash-lite': 'Gemini 3.1 Flash Lite'},

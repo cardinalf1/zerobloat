@@ -56,7 +56,7 @@ export class Pool {
   save(of: string): Known[] { return this.m.filter(m => m.of === of).map(m => ({ id: m.id, ...(m.dead > Date.now() && !m.off ? { dead: m.dead } : {}), ...(m.cap ? { cap: m.cap } : {}), ...(m.as !== m.id ? { as: m.as } : {}) })).filter(x => Object.keys(x).length > 1); }
   /** Sends one request to the best model for the role, and moves to the next when it is full, busy, too small or missing. */
   async ask(role: Role, q: Omit<Req, "max">, signal: AbortSignal): Promise<Reply & { model: string }> {
-    const k = this.scale, light = LIGHT.includes(role), first = this.pick[light ? "light" : role], best = first ? [first, ...BEST[role]] : BEST[role], r = { ...q, max: MAX[role] }, need = tokens(r), no = new Set<string>();
+    const k = this.scale, light = LIGHT.includes(role), first = this.pick[light ? "light" : role], all = (first ? [first, ...BEST[role]] : BEST[role]).filter(x => this.m.some(m => m.id === x && m.dead <= Date.now())), past = all.length ? (q.slow || 0) % all.length : 0, best = [...all.slice(past), ...all.slice(0, past)], r = { ...q, max: MAX[role] }, need = tokens(r), no = new Set<string>();
     for (let turn = 0; turn < 20; turn++) {
       const can = this.m.filter(m => !no.has(m.id) && canRead(m, r) && (!m.fit || need + 1500 < m.fit)), main = can.filter(m => m.id === first || m.tier === "both" || (m.tier === "lite") === light), alive = (l: typeof can) => l.filter(m => m.dead <= Date.now());
       const list = alive(main).length ? alive(main) : light ? alive(can) : [];
@@ -255,7 +255,8 @@ export async function run(p: Project, pool: Pool, o: { parallel: number; signal:
       const left = js.filter(j => j.state === "running"); left.forEach(j => { j.state = "todo"; });
       if (e instanceof Later) later = later ? Math.min(later, e.at) : e.at;
       else if (e instanceof Paused) { paused = e; left.forEach(j => held.add(j.id)); } // the light models can go on without the strong ones
-      else if (e instanceof GenError && e.kind === "slow" && left.every(j => (j.slow = (j.slow || 0) + 1) < 4)) { /* fewer at once next time */ }
+      else if (e instanceof GenError && e.kind === "slow" && left.every(j => (j.slow = (j.slow || 0) + 1) < (j.kind === "widget" ? 2 : 4))) { /* fewer at once next time, and another model */ }
+      else if (e instanceof GenError && e.kind === "slow" && js[0].kind === "widget") left.forEach(j => { j.state = "failed"; j.problems = ["The AI took too long, so the lesson goes without it."]; });   // an extra: the questions don't wait for it
       else if (e instanceof Halt || stop.signal.aborted || (e instanceof GenError && ["missing", "busy"].includes(e.kind))) { if (!fatal && !stop.signal.aborted) fatal = e; }
       else left.forEach(j => { j.tries++; j.state = j.tries >= 3 ? "failed" : "todo"; j.problems = [String(e?.message || e)]; });
     }).then(async () => { live.delete(js); await o.onChange(); }));
@@ -314,7 +315,7 @@ Use a @plot where a formula's curve explains the point. In a @plot, formulas use
 
 ${FORMAT} Start each lesson with a @screen line. This shows every item you can use; its content is only an example:\n${LESSON}`;
     } else if (kind === "cards") {
-      task = `Subject: ${subj(b)}\n\nWrite the flashcards and the key terms of ${n > 1 ? "these chapters" : "this chapter"}.${many(n, "chapters")}\n${todo.map((j, i) => tag(i) + about(p, plan.chapters[j.c]) + notes(plan.chapters[j.c])).join("\n\n")}\n\nA @card for every definition, law, formula, list of features and diagram label the exam wants word for word. A @term for every technical term the syllabus wording uses, with its short form after a comma, and its meaning in under 200 characters.\n\n${FORMAT}\n@card State the Law of Variable Proportions\nThe answer, in exam wording.\n@term Marginal product, MP\nThe output added by one more unit of the variable factor.\n@end`;
+      task = `Subject: ${subj(b)}\n\nWrite the flashcards and the key terms of ${n > 1 ? "these chapters" : "this chapter"}.${many(n, "chapters")}\n${todo.map((j, i) => tag(i) + about(p, plan.chapters[j.c]) + notes(plan.chapters[j.c])).join("\n\n")}\n\nA @card for every definition, law, formula, list of features and diagram label the exam wants word for word. A @term for every technical term the syllabus wording uses, with its meaning in one plain sentence of under 200 characters. The meaning starts at once: no joke, label or story before it, whatever the style. After a comma, only a short form that books really use, such as MP; most terms have none.\n\n${FORMAT}\n@card State the Law of Variable Proportions\nThe answer, in exam wording.\n@term Marginal product, MP\nThe output added by one more unit of the variable factor.\n@end`;
     } else if (kind === "questions") {
       const sets = p.jobs.filter(x => x.kind === "questions" && x.c === todo[0].c).length;
       task = `${about(p, c)}${notes(c)}\n\nWrite exam questions with full solutions.${many(n, "sets of questions")}\n${todo.map((j, i) => { const mine = real(j), focus = c.lessons.filter((_, i) => i % sets === j.n % c.lessons.length); return `${tag(i)}${PER_JOB} questions.${mine.length ? ` First, these real questions. Copy each one, solve it, and copy its source exactly after @source:\n${mine.map((q, i) => `${i + 1}. [${q.marks} marks] ${q.text}\n   source: ${q.source}${q.answer ? `\n   printed answer: ${q.answer}` : ""}`).join("\n")}\nThen write new ones until there are ${Math.max(PER_JOB, mine.length)}.` : " All of them are new."} Set the new ones on: ${(focus.length ? focus : c.lessons).map(l => l.title).join("; ")}.`; }).join("\n\n")}
@@ -326,7 +327,7 @@ New questions have "@source Original" and never a year. No question comes twice.
 For ${n > 1 ? "each lesson" : "it"}, send exactly three items: a @screen with one short line that gives the mission ("Drag supply until the price is 40"), a @predict that asks what will happen, with 3 options and reasons, then the @interactive with one complete piece of HTML.
 The HTML: plain elements, one <style> and one <script>, under 300 lines. Nothing from the internet, no libraries, no alert, no localStorage. It fills the width, works from 320 px wide and is at most 420 px tall. Works with mouse, touch and keyboard: use <input type="range"> and <button>, or SVG with pointer events. Use only these colours, because the app changes theme: var(--text), var(--muted), var(--line), var(--card), var(--acc), var(--ok), var(--bad) and var(--c1) to var(--c5). No page background. Labels sit on the picture. Show the numbers changing next to it, and say so when the mission is done. Every id the script uses must exist. No line of the code may start with @ and a word, except @media.\n\n${FORMAT}\n@screen What does the price do?\nThe mission, in one line.\n@predict Supply falls. What happens to the price?\n[x] It rises => Why.\n[ ] It falls => Why.\n[ ] Nothing => Why.\n@interactive Move the supply curve\n<style>...</style>\n<div id="app"></div>\n<script>...</script>\n@end`;
     }
-    const r = await pool.ask(kind, { system: sys, level: todo.some(j => j.slow) ? "low" : "medium", ids: todo.map(j => j.id), prompt: task + (again ? `\n\nThe last try had this problem, so avoid it: ${again}` : "") }, signal);
+    const r = await pool.ask(kind, { system: sys, level: todo.some(j => j.slow) ? "low" : "medium", slow: todo[0].slow, ids: todo.map(j => j.id), prompt: task + (again ? `\n\nThe last try had this problem, so avoid it: ${again}` : "") }, signal);
     st[LIGHT.includes(kind) ? "lite" : "strong"]++; const got = pieces(r.text, n), lens: number[] = [];
     todo.forEach((j, i) => { let t = clean(got[i], allowed.get(j)); if (kind === "lesson") t = beyond(t, st0.extra); if (r.finish === "STOP" && t && !/^@end\s*$/m.test(t)) t += "\n@end"; j.draft = { ...j.draft, text: t || "@end", model: r.model, mend: 0 }; lens.push(t.split(/\s+/).length); });
     if (r.finish === "BLOCKED") todo.forEach(j => { j.draft!.why = "It was blocked. Write everything in your own words."; });
@@ -455,7 +456,7 @@ async function checkAnswers(p: Project, j: Job, pool: Pool, signal: AbortSignal)
     const all = asks(p, j.c); d.all = all.length;
     while (d.at < all.length) {
       const set = all.slice(d.at, d.at + (j.slow ? 15 : 40));
-      const r = await pool.ask("check", { system: "You are a careful examiner. Solve each question yourself.", level: j.slow ? "low" : "medium", ids: [j.id], schema, prompt: `${about(p, c)}\n\nAnswer every question. working is one short line. answer is only the option's letter, or only the number. If no option is right, or more than one is, answer "?".\n\n${set.map((a, i) => `${i + 1}. ${a.stem}${a.o.length ? "\n" + a.o.map((x, k) => `${"ABCDEFGH"[k]}) ${x.text}`).join("\n") : " (answer with a number)"}`).join("\n\n")}` }, signal);
+      const r = await pool.ask("check", { system: "You are a careful examiner. Solve each question yourself.", level: j.slow ? "low" : "medium", slow: j.slow, ids: [j.id], schema, prompt: `${about(p, c)}\n\nAnswer every question. working is one short line. answer is only the option's letter, or only the number. If no option is right, or more than one is, answer "?".\n\n${set.map((a, i) => `${i + 1}. ${a.stem}${a.o.length ? "\n" + a.o.map((x, k) => `${"ABCDEFGH"[k]}) ${x.text}`).join("\n") : " (answer with a number)"}`).join("\n\n")}` }, signal);
       p.stat!.lite++; const got = new Map<number, { answer: string; working: string }>(parse(r.text).answers.map((x: { n: number; answer: string; working: string }) => [Number(x.n), x])); j.model = r.model;
       set.forEach((a, i) => { const g = got.get(i + 1); if (!g || !same(a, g.answer)) wrong.push({ id: a.j.id, from: a.t.from, upto: a.upto, k: a.t.k, stem: line(a.stem).slice(0, 90), key: a.key, said: g ? `${g.answer} (${g.working})` : "nothing" }); });
       d.at += set.length; d.bad = wrong.length;
@@ -489,8 +490,7 @@ export function assemble(p: Project, soFar = false) {
   plan.chapters.forEach((c, i) => {
     L.push(`@chapter ${line(c.title)}`, `@unit ${line(c.unit)}`, `@marks ${c.marks || 0}`, "@syllabus", c.syllabus.trim(), "@planned", ...c.lessons.map(l => `- ${line(l.title)}`));
     c.lessons.forEach((l, n) => { const t = get("lesson", i, n)[0]; if (!t) return; const x = items(t).find(isBeyond)?.from, K = t.split("\n"), w = soFar ? [] : get("widget", i, n); L.push(`@lesson ${line(l.title)}`, "@covers", ...l.covers.map(line), ...(x ? [K.slice(0, x).join("\n"), ...w, K.slice(x).join("\n")] : [t, ...w])); });
-    if (soFar) return;
-    L.push(...get("cards", i));
+    L.push(...get("cards", i)); if (soFar) return;   // terms can be clicked as soon as they're written. Questions wait until their answers are checked
     const seen: Set<string>[] = [];
     for (const t of get("questions", i)) for (const q of t.split(/\n(?=@q\b)/)) { const w = new Set(flat(stem({ ...items(q)[0], arg: "" })).split(" ")), twin = seen.some(s => { let k = 0; w.forEach(x => { if (s.has(x)) k++; }); return k / (s.size + w.size - k) > 0.8; }); if (!twin) { seen.push(w); L.push(q); } }
   });

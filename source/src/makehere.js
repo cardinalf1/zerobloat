@@ -174,8 +174,12 @@ async function mhGo(a){
   try {
     const id = await Cloud.rpc('maker_start', {p_brief: mhBrief(a), p_files: MH.files.map(f => ({mime: f.mime, data: f.data, kind: f.kind === 'syllabus' || f.kind === 'notes' ? f.kind : 'paper', name: (mhShaky(f) && !f.ok ? 'Unchecked: ' : '') + (f.kind === 'scheme' && !/^Marking scheme/.test(f.name) ? 'Marking scheme: ' + f.name : f.name)}))});
     mhGot()[id] = {id: '', n: 0}; savePrefs(); MH.files = []; MH.run = id; MH.w = null; MK.step = STEPS.length; mkSave(); mhKick(id); viewMake(); mhWatch();
-  } catch(e) { return e.message; } finally { MH.busy = false; }
+  } catch(e) { return e.code === '57014' ? 'The server was too slow to save your files, so nothing was started. Press Make it again, or keep only the pages you need.' : e.message; } finally { MH.busy = false; }
   return '';
+}
+async function mhPress(a){   // big files take a few seconds to send, so the button says so and can't be pressed twice
+  const b = $('[data-mk=next]'), say = $('#mk-err'), was = b && b.innerHTML; if (b) { b.disabled = true; b.textContent = MH.files.length ? 'Sending your files…' : 'Starting…'; } if (say) say.textContent = '';
+  try { return await mhGo(a); } finally { if (b && b.isConnected) { b.disabled = false; b.innerHTML = was; } }
 }
 const mhKick = run => mhFn({do: 'go', run}).catch(() => {});   // starts the next turn at once instead of waiting for the server's clock
 
@@ -191,7 +195,7 @@ function mhView(){
   const parts = w.plan ? [['Your files', J.filter(j => j.c < 0)], ...w.plan.chapters.map((c, i) => [c.title, J.filter(j => j.c === i)])].filter(x => x[1].length) : [];
   const look = J.filter(j => j.kind === 'check' && j.state === 'done').flatMap(j => j.problems || []).filter(x => x.startsWith('Look at')).map(x => x.replace(/^[^:]*: /, ''));
   return `<div class="mk-done" id="mhw"><h2>${end ? 'Your module is ready' : bad ? 'It stopped' : w.plan ? 'Writing your module' : 'Reading the syllabus and planning the lessons'}</h2>
-    ${w.plan ? `<div class="mk-bar" role="progressbar" aria-label="How much is done" aria-valuemin="0" aria-valuemax="${J.length}" aria-valuenow="${done}"><i style="width:${J.length ? Math.round(100 * done / J.length) : 2}%"></i></div>` : ''}
+    ${w.plan ? `<div class="mk-bar" role="progressbar" aria-label="How much is done" aria-valuemin="0" aria-valuemax="${J.length}" aria-valuenow="${done}"><i style="width:${J.length ? Math.round(100 * done / J.length) : 2}%"></i></div>` : end || bad || why ? '' : '<div class="mk-bar busy" aria-hidden="true"><i></i></div>'}
     <p class="${bad ? 'mk-err' : 'muted'}" role="status">${end ? `It's in your library. ${look.length ? '' : 'Every question was answered a second time to check the key.'}` : bad ? esc(w.note) : why || (w.plan ? `${done} of ${J.length} pieces done. Open a lesson as soon as it's finished. You can close this page: it carries on, and what's done is saved.` : 'This takes a minute or two. You can close this page: it carries on.')}</p>
     ${look.length ? `<div class="mk-prob"><b>Check these answers yourself</b><ul>${look.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
     <div class="row">${end && m ? `<a class="btn pri" href="#/m/${esc(m.id)}">Open the module</a><button class="btn" data-mh="share">Share it on the marketplace</button>` : ''}${bad ? '<button class="btn pri" data-mh="again">Carry on</button>' : ''}${end ? '' : '<button class="btn ghost" data-mh="stop">Stop and delete it</button>'}<button class="btn ghost" data-mh="new">Make another</button></div>

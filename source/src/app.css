@@ -673,7 +673,7 @@ h2.shelf-h{font:700 15px var(--font);letter-spacing:0;text-transform:none;color:
 .mk-how textarea{font:13px/1.5 var(--mono);min-height:90px}
 .mk-prob{border-left:3px solid var(--warn);padding:2px 0 2px 12px;margin:8px 0;font-size:14px}.mk-prob ul{margin:6px 0 10px;padding-left:18px;color:var(--muted)}
 #mk-drop.over{border-color:var(--acc);border-style:dashed}
-.mk-bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.mk-bar i{display:block;height:100%;background:var(--acc);border-radius:99px}
+.mk-bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.mk-bar i{display:block;height:100%;background:var(--acc);border-radius:99px}.mk-bar.busy i{width:30%;animation:mkbusy 1.6s ease-in-out infinite alternate}@keyframes mkbusy{to{transform:translateX(233%)}}@media (prefers-reduced-motion:reduce){.mk-bar.busy i{animation:none;width:100%;opacity:.4}}
 .mk-peek{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
 .mk-peek summary{font-weight:600;color:var(--muted)}
 .mk-peek textarea{font:12.5px/1.5 var(--mono);margin-top:10px;min-height:260px}

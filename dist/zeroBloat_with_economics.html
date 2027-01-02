@@ -680,7 +680,7 @@ h2.shelf-h{font:700 15px var(--font);letter-spacing:0;text-transform:none;color:
 .mk-how textarea{font:13px/1.5 var(--mono);min-height:90px}
 .mk-prob{border-left:3px solid var(--warn);padding:2px 0 2px 12px;margin:8px 0;font-size:14px}.mk-prob ul{margin:6px 0 10px;padding-left:18px;color:var(--muted)}
 #mk-drop.over{border-color:var(--acc);border-style:dashed}
-.mk-bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.mk-bar i{display:block;height:100%;background:var(--acc);border-radius:99px}
+.mk-bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.mk-bar i{display:block;height:100%;background:var(--acc);border-radius:99px}.mk-bar.busy i{width:30%;animation:mkbusy 1.6s ease-in-out infinite alternate}@keyframes mkbusy{to{transform:translateX(233%)}}@media (prefers-reduced-motion:reduce){.mk-bar.busy i{animation:none;width:100%;opacity:.4}}
 .mk-peek{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
 .mk-peek summary{font-weight:600;color:var(--muted)}
 .mk-peek textarea{font:12.5px/1.5 var(--mono);margin-top:10px;min-height:260px}
@@ -2419,7 +2419,7 @@ onmessage = e => { const d = e.data; line = line.then(async () => {
 <script>/* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.27.0';
+const APP_VERSION = '2.27.1';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -9379,7 +9379,7 @@ function viewMake(){
   const dz = $('#mk-drop'); if (dz) { dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); }; dz.ondragleave = () => dz.classList.remove('over'); dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); if (e.dataTransfer.files.length) mkTake(a, [...e.dataTransfer.files]); }; }
   const go = i => { MK.step = Math.max(0, Math.min(n, i)); mkSave(); viewMake(); const f = $('.mk-card input:not([type=checkbox]):not([type=date]),.mk-card textarea'); if (f && MK.step < n && !f.value) f.focus(); };
   if (MK.step === n - 1) { if (MH.st) mhPaint(); else mhLoad().then(() => MH.st && MK.step === n - 1 && location.hash.startsWith('#/make') ? viewMake() : mhPaint()); }
-  const next = async () => { const e = s && (MK.step === n - 1 && a.how === 'here' ? await mhGo(a) : s.ok(a)); if (!e && s && a.how === 'here' && (MK.step === n || s === STEPS[n - 1])) return; if (e) { $('#mk-err').textContent = e; return; } go(MK.step + 1); };
+  const next = async () => { if (MH.busy) return; const e = s && (MK.step === n - 1 && a.how === 'here' ? await mhPress(a) : s.ok(a)); if (!e && s && a.how === 'here' && (MK.step === n || s === STEPS[n - 1])) return; if (e) { $('#mk-err').textContent = e; return; } go(MK.step + 1); };
   app().oninput = e => { const f = e.target.dataset.f; if (f) { a[f] = e.target.value; if (f === 'chapters') a.scope = a.chapters.trim() ? 'some' : 'all'; mkSave(); if (f === 'subject') $$('[data-pick=' + f + ']').forEach(b => b.classList.toggle('on', slug(b.dataset.v) === slug(a[f]))); } };
   app().onchange = e => { const t = e.target; if (t.dataset.c) { a[t.dataset.c] = t.checked; mkSave(); if (t.dataset.c === 'own' && a.how === 'here' && MK.step === n - 1) mhPaint(); } if (t.dataset.mat) { a.mats[t.dataset.mat] = t.checked; mkSave(); } };
   $$('[data-more]').forEach(d => d.ontoggle = () => { (MK.open = MK.open || {})[d.dataset.more] = d.open; });
@@ -9593,8 +9593,12 @@ async function mhGo(a){
   try {
     const id = await Cloud.rpc('maker_start', {p_brief: mhBrief(a), p_files: MH.files.map(f => ({mime: f.mime, data: f.data, kind: f.kind === 'syllabus' || f.kind === 'notes' ? f.kind : 'paper', name: (mhShaky(f) && !f.ok ? 'Unchecked: ' : '') + (f.kind === 'scheme' && !/^Marking scheme/.test(f.name) ? 'Marking scheme: ' + f.name : f.name)}))});
     mhGot()[id] = {id: '', n: 0}; savePrefs(); MH.files = []; MH.run = id; MH.w = null; MK.step = STEPS.length; mkSave(); mhKick(id); viewMake(); mhWatch();
-  } catch(e) { return e.message; } finally { MH.busy = false; }
+  } catch(e) { return e.code === '57014' ? 'The server was too slow to save your files, so nothing was started. Press Make it again, or keep only the pages you need.' : e.message; } finally { MH.busy = false; }
   return '';
+}
+async function mhPress(a){   // big files take a few seconds to send, so the button says so and can't be pressed twice
+  const b = $('[data-mk=next]'), say = $('#mk-err'), was = b && b.innerHTML; if (b) { b.disabled = true; b.textContent = MH.files.length ? 'Sending your files…' : 'Starting…'; } if (say) say.textContent = '';
+  try { return await mhGo(a); } finally { if (b && b.isConnected) { b.disabled = false; b.innerHTML = was; } }
 }
 const mhKick = run => mhFn({do: 'go', run}).catch(() => {});   // starts the next turn at once instead of waiting for the server's clock
 
@@ -9610,7 +9614,7 @@ function mhView(){
   const parts = w.plan ? [['Your files', J.filter(j => j.c < 0)], ...w.plan.chapters.map((c, i) => [c.title, J.filter(j => j.c === i)])].filter(x => x[1].length) : [];
   const look = J.filter(j => j.kind === 'check' && j.state === 'done').flatMap(j => j.problems || []).filter(x => x.startsWith('Look at')).map(x => x.replace(/^[^:]*: /, ''));
   return `<div class="mk-done" id="mhw"><h2>${end ? 'Your module is ready' : bad ? 'It stopped' : w.plan ? 'Writing your module' : 'Reading the syllabus and planning the lessons'}</h2>
-    ${w.plan ? `<div class="mk-bar" role="progressbar" aria-label="How much is done" aria-valuemin="0" aria-valuemax="${J.length}" aria-valuenow="${done}"><i style="width:${J.length ? Math.round(100 * done / J.length) : 2}%"></i></div>` : ''}
+    ${w.plan ? `<div class="mk-bar" role="progressbar" aria-label="How much is done" aria-valuemin="0" aria-valuemax="${J.length}" aria-valuenow="${done}"><i style="width:${J.length ? Math.round(100 * done / J.length) : 2}%"></i></div>` : end || bad || why ? '' : '<div class="mk-bar busy" aria-hidden="true"><i></i></div>'}
     <p class="${bad ? 'mk-err' : 'muted'}" role="status">${end ? `It's in your library. ${look.length ? '' : 'Every question was answered a second time to check the key.'}` : bad ? esc(w.note) : why || (w.plan ? `${done} of ${J.length} pieces done. Open a lesson as soon as it's finished. You can close this page: it carries on, and what's done is saved.` : 'This takes a minute or two. You can close this page: it carries on.')}</p>
     ${look.length ? `<div class="mk-prob"><b>Check these answers yourself</b><ul>${look.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
     <div class="row">${end && m ? `<a class="btn pri" href="#/m/${esc(m.id)}">Open the module</a><button class="btn" data-mh="share">Share it on the marketplace</button>` : ''}${bad ? '<button class="btn pri" data-mh="again">Carry on</button>' : ''}${end ? '' : '<button class="btn ghost" data-mh="stop">Stop and delete it</button>'}<button class="btn ghost" data-mh="new">Make another</button></div>

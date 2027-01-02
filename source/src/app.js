@@ -1,7 +1,7 @@
 /* zeroBloat — offline learning app. Module format: see MODULE_FORMAT.md */
 (function(){
 'use strict';
-const APP_VERSION = '2.27.1';
+const APP_VERSION = '2.28.0';
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -998,6 +998,7 @@ function route(){
     if (parts[0] === 'class') return viewClass(parts.slice(1));
     if (parts[0] === 'settings') return viewSettings();
     if (parts[0] === 'make') return viewMake();
+    if (parts[0] === 'making') return viewMaking(parts[1]);
     if (parts[0] === 'account') return viewAccount(parts[1]);
     if (parts[0] === 'market') return viewMarket(parts[1]);
     if (parts[0] === 'm') {

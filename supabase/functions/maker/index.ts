@@ -31,7 +31,7 @@ async function turn(t: J) {
   const at = Date.now(), p = t.p as Project, id = { p_run: t.run, p_lease: t.lease }, off = new AbortController();
   p.id = moduleId(p.brief); p.sources.forEach((s, i) => { s.data = t.files[i] || ""; });
   const strip = () => ({ ...p, sources: p.sources.map((s) => ({ ...s, data: "" })) });
-  let had = -1; const lessons = () => p.jobs.filter((j) => j.kind === "lesson" && j.state === "done").length;
+  let had = -1; const lessons = () => p.jobs.filter((j) => (j.kind === "lesson" || j.kind === "cards") && j.state === "done").length;
   const save = async (how?: string, x: J = {}) => {
     if (how && p.stat) p.stat.secs += Math.round((Date.now() - at) / 1000);
     const n = lessons(), out = p.plan && how !== "done" && n !== had ? { p_out: assemble(p, true) } : {}; had = n;

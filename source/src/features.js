@@ -23,7 +23,8 @@ function buildGlossary(){
   const seen = new Map(); GLOSS = [];
   const add = (t, o) => { const k = t.toLowerCase(); if (t.length < 2 || seen.has(k)) return; seen.set(k, GLOSS.length); GLOSS.push({term: t, ...o}); };
   subjects().forEach(m => {
-    (m.glossary||[]).forEach(g => add(g.term, {aliases: g.aliases||[], def: g.def || stripMd(g.md).slice(0, 220), md: g.md || g.def, mid: m.id, cid: g.chapter, sid: g.lesson}));
+    (m.glossary||[]).forEach(g => { const x = /(?:^|\n)\W*meaning\W*:\W*(\S[\s\S]*)/i.exec(g.md || g.def || ''), d = x && x[1].trim(), short = w => w === w.toLowerCase() && g.term.length - w.length > 2 && w.split(' ').every((p, i) => (g.term.toLowerCase().split(' ')[i] || '').startsWith(p));   // an AI sometimes puts a joke before the meaning, or makes up short forms such as "sys"
+      add(g.term, {aliases: (g.aliases||[]).filter(w => !short(w)), def: d ? stripMd(d).slice(0, 220) : g.def || stripMd(g.md).slice(0, 220), md: d || g.md || g.def, mid: m.id, cid: g.chapter, sid: g.lesson}); });
     m.chapters.forEach(c => c.mug.forEach(x => { const t = termFromMug(x.q); if (t) add(t, {aliases: [], def: stripMd(x.a).split(/(?<=[.!?])\s/)[0].slice(0, 240), md: x.a, mid: m.id, cid: c.id}); }));
   });
   const words = [];
